@@ -22,6 +22,16 @@
         <file alias="Glossary.qml">Glossary.qml</file>
         <file alias="Cards.qml">Cards.qml</file>
         <file alias="Tarot.js">Tarot.js</file>
+        <file alias="ChartsPage.qml">ChartsPage.qml</file>
+        <file alias="ChartWheel.qml">ChartWheel.qml</file>
+        <file alias="PersonForm.qml">PersonForm.qml</file>
+        <file alias="FamousSearch.qml">FamousSearch.qml</file>
+        <file alias="Pairs.qml">Pairs.qml</file>
+        <file alias="Glyphs.js">Glyphs.js</file>
+        <file alias="Places.js">Places.js</file>
+        <file alias="astro/Chart.mjs">astro/Chart.mjs</file>
+        <file alias="astro/Synastry.mjs">astro/Synastry.mjs</file>
+        <file alias="astro/lib/astronomy.mjs">astro/lib/astronomy.mjs</file>
         <file alias="Garden.js">Garden.js</file>
         <file alias="Year.js">Year.js</file>
         <file alias="Moon.js">Moon.js</file>

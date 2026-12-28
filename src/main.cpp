@@ -11,6 +11,7 @@
 #include <QUrl>
 
 #include "backend.h"
+#include "charts.h"
 #include "fonts.h"
 #include "look.h"
 #include "theme.h"
@@ -40,6 +41,7 @@ int main(int argc, char *argv[]) {
     Look look(&theme);
     Backend backend;
     Weather weather;
+    Charts charts;
 
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
@@ -48,6 +50,7 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("look", &look);
     engine.rootContext()->setContextProperty("backend", &backend);
     engine.rootContext()->setContextProperty("weather", &weather);
+    engine.rootContext()->setContextProperty("charts", &charts);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;

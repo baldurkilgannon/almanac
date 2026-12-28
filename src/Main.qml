@@ -26,6 +26,7 @@ ApplicationWindow {
         { key: "almanac", label: qsTr("Today") },
         { key: "garden", label: qsTr("Garden") },
         { key: "tarot", label: qsTr("Tarot") },
+        { key: "charts", label: qsTr("Charts") },
         { key: "horoscope", label: qsTr("Horoscope") },
         { key: "moon", label: qsTr("Moon") },
         { key: "dictionary", label: qsTr("Dictionary") },
@@ -34,9 +35,15 @@ ApplicationWindow {
     readonly property bool clear: !help.opened && !info.opened
     readonly property bool onToday: page === 0 && clear
     readonly property bool onTarot: page === 2 && clear
-    readonly property bool onDictionary: page === 5 && clear
+    readonly property bool onDictionary: pages[page].key === "dictionary" && clear
+    readonly property bool onCharts: pages[page].key === "charts" && clear && !!chartsShown
     // Single keys are letters while something is being typed.
-    readonly property bool typing: garden.typing || dictionary.typing || lookPage.typing
+    readonly property bool typing: garden.typing || dictionary.typing || lookPage.typing || (!!chartsShown && chartsShown.typing)
+    readonly property var chartsShown: chartsPage.item
+
+    // The astronomy is only loaded once somebody looks at a chart.
+    onPageChanged: if (pages[page].key === "charts") chartsPage.active = true
+    function go(key) { page = pages.findIndex(p => p.key === key) }
 
     function showCard(index) {
         page = 2
@@ -59,7 +66,11 @@ ApplicationWindow {
     Shortcut { sequence: "5"; enabled: !win.typing; onActivated: win.page = 4 }
     Shortcut { sequence: "6"; enabled: !win.typing; onActivated: win.page = 5 }
     Shortcut { sequence: "7"; enabled: !win.typing; onActivated: win.page = 6 }
-    Shortcut { sequence: "/"; enabled: !win.typing && win.clear; onActivated: { win.page = 5; dictionary.search() } }
+    Shortcut { sequence: "8"; enabled: !win.typing; onActivated: win.page = 7 }
+    Shortcut { sequence: "C"; enabled: win.onCharts && !win.typing; onActivated: chartsShown.compare() }
+    Shortcut { sequence: "Up"; enabled: win.onCharts && !win.typing; onActivated: chartsShown.step(-1) }
+    Shortcut { sequence: "Down"; enabled: win.onCharts && !win.typing; onActivated: chartsShown.step(1) }
+    Shortcut { sequence: "/"; enabled: !win.typing && win.clear; onActivated: { win.go("dictionary"); dictionary.search() } }
     Shortcut { sequence: "I"; enabled: win.onToday; onActivated: almanac.explain(almanac.shown) }
     Shortcut { sequence: "Up"; enabled: win.onDictionary; onActivated: dictionary.step(-1) }
     Shortcut { sequence: "Down"; enabled: win.onDictionary; onActivated: dictionary.step(1) }
@@ -139,6 +150,7 @@ ApplicationWindow {
                     AlmanacPage { id: almanac }
                     GardenPage { id: garden; now: almanac.now }
                     TarotPage { id: tarot }
+                    Loader { id: chartsPage; active: false; source: "qrc:/ChartsPage.qml" }
                     HoroscopePage {}
                     MoonPage {}
                     DictionaryPage { id: dictionary }
@@ -210,7 +222,7 @@ ApplicationWindow {
                     Material.roundedScale: theme.radius
                     onClicked: {
                         info.close()
-                        win.page = 5
+                        win.go("dictionary")
                         dictionary.show(info.entry.key)
                     }
                 }
@@ -243,10 +255,11 @@ ApplicationWindow {
 
             Repeater {
                 model: [
-                    { keys: "1 – 7", action: qsTr("Go to a page, in the order of the list") },
+                    { keys: "1 – 8", action: qsTr("Go to a page, in the order of the list") },
                     { keys: "/", action: qsTr("Look something up") },
                     { keys: "I", action: qsTr("More about the holiday") },
-                    { keys: "↑ ↓", action: qsTr("Another deck, or another word") },
+                    { keys: "↑ ↓", action: qsTr("Another deck, chart or word") },
+                    { keys: "C", action: qsTr("One chart, or two compared") },
                     { keys: "U", action: qsTr("Use the deck") },
                     { keys: "L", action: qsTr("See the cards one by one, or go back") },
                     { keys: "← →", action: qsTr("Go round the year, or through the cards") },
