@@ -9,9 +9,15 @@ the Omarchy bar.
   the feasts and named moons coming up. Solstices and equinoxes are worked out on
   your computer, to within a couple of minutes. South of the equator the wheel turns the other way
   round; the hemisphere is set on the Moon page.
-- **Weather:** pick a town for the next twelve hours and the week. Choose the forecast source, turn on rain radar, keep links to weather sites, and share the town with Omarchy's own weather or the forecast with other programs.
+- **Weather:** pick a town for the next twelve hours, the week and the day's sunrise and sunset. Choose the forecast source, turn on rain radar, keep links to weather sites, and share the town with Omarchy's own weather or the forecast with other programs.
 - **Garden:** uses the town from Weather to show the next twelve hours and the week's weather (click a day for more), its usual frost dates and rough
   growing zone, what to sow and plant now, and the old rules for planting by the Moon.
+  The day's work puts the best watering times and the other jobs on a graph from
+  sunrise to sunset, for today or tomorrow, with a desktop reminder for any of them.
+- **Fishing and Hunting:** the day's light, wind, air pressure and the Moon's feeding
+  times (a tradition, not science), tides, and shooting light by the usual half-hour
+  rule. No service lists every season, so you enter your own, with a link to the
+  official agency of each US state. Either page can be hidden in Settings.
 - **Animals:** the birds and animals people see most around your town this month, which of
   them are best seen now, and what twenty familiar ones were said to foretell.
 - **Tarot:** look through decks and pick one. Click a card for its upright and reversed
@@ -20,6 +26,7 @@ the Omarchy bar.
   its wheel, planets, houses and what they mean. Compare any two for compatibility: how
   they rate for spark, warmth, talk and staying power against random couples, and the links
   behind it. Charts with a birth time are exact to a few hundredths of a degree.
+- **Moon:** tonight's phase, when it rises and sets, and a graph of high and low tide.
 - **Horoscope and Moon:** change how they look. Changes show on the bar straight away.
 - **Night sky:** look around from inside the Dome. Drag to turn and scroll to zoom.
   The compass shows azimuth clockwise from true north and altitude above the horizon.
@@ -90,6 +97,8 @@ for Search or Enter and need at least two characters. Neither keeps a search his
 | Other forecast sources | Choosing one under Weather, Sources and sharing: Open-Meteo with a customer key, [OpenWeather](https://openweathermap.org), [Pirate Weather](https://pirateweather.net) or the [US National Weather Service](https://www.weather.gov). It then gets the forecast requests above instead, same rounding, plus your key if it needs one. At most 100 requests a day go to a source with a key. | The forecast, as above. The key goes in your keyring through `secret-tool` and nowhere else; without it, the key is forgotten when the app closes. Daily counts are in `~/.local/state/almanac/requests.json`. |
 | [RainViewer](https://www.rainviewer.com) radar | Off until you turn it on. While Weather is in view it asks for the list of pictures at most every ten minutes, and for up to four map squares round the town for each of six pictures. The squares are about 300 km wide or less. | The list and squares in `radar` in the app cache, for a day. Free for personal use. |
 | [Open-Meteo archive](https://archive-api.open-meteo.com) | The same checks ask once for twenty complete years of daily lows if the town has no frost and zone estimates. Same rounding. | Just the estimates in the same cache, until the town changes or the cache is cleared. |
+| [NOAA tide predictions](https://tidesandcurrents.noaa.gov) | Show tides, under Moon or Fishing, turns this on. While tides are in view it sends the number of the nearest US tide station, or the one you picked, for eleven days of high and low water. One request about every eight days. The list of stations comes with Almanac, so your town isn't sent. | The times in `tides.json` in the app cache. Turn off deletes them. |
+| [Open-Meteo sea levels](https://marine-api.open-meteo.com) | The same switch, for a town outside the US with no NOAA station within 80 km. Sends its coordinates to two decimal places, at most once a day while tides are in view, or once a month for a town inland. | The same file. |
 | [iNaturalist sightings](https://www.inaturalist.org) | Look around turns this on. While Animals is in view, up to four requests per attempt send coordinates to one decimal place and a 50 km radius. Birds and other animals each have one query for this month and one for all months. | Two lists in `wildlife.json` in the app cache, reused for the same rounded position and calendar month. Turn off deletes them. |
 | iNaturalist descriptions and photos | With Look around on, opening a sighting sends its taxon number to iNaturalist. The same answer gives the photo address. Almanac requests the medium image from `inaturalist-open-data.s3.amazonaws.com` or `static.inaturalist.org` only when a license code and credit are present. | The description and credit stay in the open entry. The image goes in the photo cache. |
 | Wikipedia and Wikimedia Commons | **Show a picture** sends the English article title to `en.wikipedia.org` for a page summary and asks `upload.wikimedia.org` for the thumbnail. **Always show pictures** does this on opening animal and plant entries. Neither request includes your location or search text. | The summary and thumbnail share the photo cache. |

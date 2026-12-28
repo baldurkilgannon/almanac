@@ -1,10 +1,10 @@
 .pragma library
 
 // The pictures on the sheet pixels.png, eight to a row; tools/pixels.py draws it.
-var SIZE = 32
+var SIZE = 64
 var NAMES = [
-    "almanac", "animals", "bat", "bee", "beetle", "blueBird", "butterfly", "charts", "coyote", "cricket", "crow", "deer", "dictionary", "duck", "fox",
-    "frog", "garden", "goose", "grayBird", "greenBird", "hawk", "hedgehog", "horoscope", "lizard", "look", "moon", "otter", "owl", "paw", "rabbit",
+    "almanac", "animals", "bat", "bee", "beetle", "blueBird", "butterfly", "charts", "coyote", "cricket", "crow", "deer", "dictionary", "duck", "fishing", "fox",
+    "frog", "garden", "goose", "grayBird", "greenBird", "hawk", "hedgehog", "horoscope", "hunting", "lizard", "look", "moon", "otter", "owl", "paw", "rabbit",
     "raccoon", "redBird", "sky", "snake", "sparrow", "squirrel", "swan", "tarot", "turtle", "weather_cloud", "weather_fog", "weather_night",
     "weather_nightpartly", "weather_partly", "weather_rain", "weather_snow", "weather_storm", "weather_sun", "whiteBird", "yellowBird"
 ]

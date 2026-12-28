@@ -33,6 +33,8 @@ class Look : public QObject {
     // Off hides those pages, and their words in the dictionary.
     Q_PROPERTY(bool tarot READ tarot WRITE setTarot NOTIFY contentsChanged)
     Q_PROPERTY(bool astrology READ astrology WRITE setAstrology NOTIFY contentsChanged)
+    Q_PROPERTY(bool fishing READ fishing WRITE setFishing NOTIFY contentsChanged)
+    Q_PROPERTY(bool hunting READ hunting WRITE setHunting NOTIFY contentsChanged)
     // The sidebar shows only its pictures.
     Q_PROPERTY(bool alwaysPictures READ alwaysPictures WRITE setAlwaysPictures NOTIFY alwaysPicturesChanged)
     Q_PROPERTY(bool skyDome READ skyDome WRITE setSkyDome NOTIFY skyDomeChanged)
@@ -85,6 +87,10 @@ public:
     void setTarot(bool on);
     bool astrology() const { return m_astrology; }
     void setAstrology(bool on);
+    bool fishing() const { return m_fishing; }
+    void setFishing(bool on);
+    bool hunting() const { return m_hunting; }
+    void setHunting(bool on);
 
     // Reads the installed themes again.
     Q_INVOKABLE void refresh();
@@ -114,7 +120,7 @@ private:
     bool m_narrow = false;
     bool m_alwaysPictures = false;
     bool m_skyDome = true;
-    bool m_tarot = true, m_astrology = true;
+    bool m_tarot = true, m_astrology = true, m_fishing = true, m_hunting = true;
     QString m_style = "pixel", m_pictures;
     double m_zoom = 1;
     QHash<QString, QColor> m_own;

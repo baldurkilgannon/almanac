@@ -17,6 +17,8 @@
 #include "photos.h"
 #include "theme.h"
 #include "translator.h"
+#include "outdoors.h"
+#include "tides.h"
 #include "weather.h"
 #include "wildlife.h"
 
@@ -44,6 +46,8 @@ int main(int argc, char *argv[]) {
     Backend backend;
     Weather weather;
     Wildlife wildlife(&weather);
+    Tides tides(&weather);
+    Outdoors outdoors;
     Charts charts;
 
     Photos photos;
@@ -56,6 +60,8 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("weather", &weather);
     engine.rootContext()->setContextProperty("wildlife", &wildlife);
     engine.rootContext()->setContextProperty("photos", &photos);
+    engine.rootContext()->setContextProperty("tides", &tides);
+    engine.rootContext()->setContextProperty("outdoors", &outdoors);
     engine.rootContext()->setContextProperty("charts", &charts);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())

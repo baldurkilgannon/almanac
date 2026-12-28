@@ -68,6 +68,12 @@ Flickable {
             text: frost ? qsTr("Frost on %1: down to %2. Cover anything tender.")
                 .arg(weather.dayName(frost.date, "dddd")).arg(Garden.degrees(frost.low, weather.imperial).toLocaleString(Qt.locale(), "f", 0) + "°") : ""
         }
+        Loader {
+            active: root.visible && root.placed
+            visible: active
+            Layout.fillWidth: true
+            source: "qrc:/GardenDay.qml"
+        }
         ColumnLayout {
             visible: root.placed && !!root.climate.years
             Layout.fillWidth: true

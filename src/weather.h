@@ -37,7 +37,7 @@ class Weather : public QObject {
     // now: { temperature, code, offset (of the town's clock from UTC, seconds) };
     // days: today on, { date, code, high, low, rain, chance } and, where known, feelsHigh,
     // feelsLow, wind, windFrom, gusts, uv, humidity, sunrise, sunset; hours: from the start of
-    // today, { time, temperature, code, chance, light }. Times are the town's own clock.
+    // today, { time, temperature, code, chance, light, wind, windFrom, pressure }. Times are the town's own clock.
     Q_PROPERTY(QVariantMap now READ now NOTIFY changed)
     Q_PROPERTY(QVariantList days READ days NOTIFY changed)
     Q_PROPERTY(QVariantList hours READ hours NOTIFY changed)
@@ -89,6 +89,8 @@ public:
     QString problem() const { return m_forecastProblem.isEmpty() ? m_archiveProblem : m_forecastProblem; }
 
     Q_INVOKABLE double townHour(double ms) const;
+    Q_INVOKABLE double wall(double ms) const;
+    Q_INVOKABLE double real(double wallMs) const;
     Q_INVOKABLE QString clock(double ms) const;
     Q_INVOKABLE QString dayName(double ms, const QString &format) const;
     Q_INVOKABLE void setForeground(bool active);

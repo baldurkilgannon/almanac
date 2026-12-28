@@ -276,6 +276,19 @@ double Weather::townHour(double ms) const {
     return std::floor((ms + offset * 1000.0) / 3600000) * 3600000;
 }
 
+// Between a moment and the town's clock, written as if it were UTC.
+double Weather::wall(double ms) const {
+    const auto time = QDateTime::fromMSecsSinceEpoch(qint64(ms), QTimeZone::UTC);
+    const int offset = m_zone.isValid() ? m_zone.offsetFromUtc(time)
+        : m_now.contains("offset") ? m_now.value("offset").toInt() : QTimeZone::systemTimeZone().offsetFromUtc(time);
+    return ms + offset * 1000.0;
+}
+
+double Weather::real(double wallMs) const {
+    const double guess = wallMs - (wall(wallMs) - wallMs);
+    return wallMs - (wall(guess) - guess);
+}
+
 QString Weather::clock(double ms) const {
     return QLocale().toString(QDateTime::fromMSecsSinceEpoch(qint64(ms), QTimeZone::UTC).time(), QLocale::ShortFormat);
 }
@@ -454,7 +467,7 @@ void Weather::requestSource(const QString &name, const QString &key, bool testin
         query.addQueryItem("current", "temperature_2m,weather_code,is_day");
         query.addQueryItem("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,"
                                     "apparent_temperature_max,apparent_temperature_min,wind_speed_10m_max,wind_direction_10m_dominant,wind_gusts_10m_max,uv_index_max,sunrise,sunset");
-        query.addQueryItem("hourly", "temperature_2m,weather_code,precipitation_probability,relative_humidity_2m,is_day");
+        query.addQueryItem("hourly", "temperature_2m,weather_code,precipitation_probability,relative_humidity_2m,is_day,wind_speed_10m,wind_direction_10m,pressure_msl");
         query.addQueryItem("timezone", "auto");
         query.addQueryItem("forecast_days", "7");
         query.addQueryItem("past_days", "7");

@@ -142,6 +142,13 @@ Flickable {
             sourceComponent: Forecast { full: true }
         }
 
+        Loader {
+            active: root.visible && root.placed
+            visible: active
+            Layout.fillWidth: true
+            source: "qrc:/SunToday.qml"
+        }
+
         Radar {
             visible: root.placed && weather.radar.enabled
             Layout.fillWidth: true

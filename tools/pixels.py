@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Draws src/pixels.png, the sheet of small pictures: 32 by 32 pixels each, eight to a
+"""Draws src/pixels.png, the sheet of small pictures: 64 by 64 pixels each, eight to a
 row, in the order of NAMES in src/Pixels.js.   tools/pixels.py [sheet.png]
-Needs Pillow and numpy. Every part is a shape lit by a low
-warm sun from the upper left, in six muted tones, without outlines."""
+Needs Pillow and numpy. Shapes are given on a 32 by 32 grid and drawn twice as fine.
+Each is lit by a low warm sun from the upper left, in muted tones, with the grain of
+what it is: fur and feathers in strokes, wood and stone in specks, clouds in billows."""
 import os, sys
 import numpy as np
 from PIL import Image
 
-N = 32
-Y, X = np.mgrid[0:N, 0:N] + 0.5
+N, FINE = 64, 2
+Y, X = (np.mgrid[0:N, 0:N] + 0.5) / FINE
 # Dark to light; shadows lean to violet and lights to yellow.
 RAMPS = {k: [tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in v.split()] for k, v in dict(
     gold='3d2a2a 6b4630 99693a c2924e ddb873 f2dca4', orange='3a2228 653428 8f4d30 b56c3e d2935c ecc18c', red='2e1c2a 54262e 7b3a38 9f5647 bf7c62 dcab8a',
@@ -17,6 +18,27 @@ RAMPS = {k: [tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in v.split()] f
     dark='1f1a22 33292c 4b3b38 665248 877060 b09a80', tan='43363a 6b5650 927a68 b59c80 d0bb9a eadcbc', cream='4c4c58 73737a 9c9a98 c2bcb0 ddd6c4 f3ecd8',
     steel='22283a 374252 53616e 78878e a2adac d0d3c8', coal='11131c 1b1f2a 292f3b 3c444f 586068 868a88', night='0d1426 14203a 1f3050 33496a 566c86 8a9ba6').items()}
 LIGHT = np.array([-0.52, -0.66, 0.54])
+SMOOTH = {'gold', 'violet', 'blue', 'night', 'pink', 'coal'}
+GREY = np.array([.3, .59, .11])
+
+
+# Every colour a little greyer than its ramp, and any shade between two tones.
+def shade(ramp, tone):
+    ramp, tone = np.array(RAMPS[ramp], float), np.clip(tone, 0, 5)
+    low = np.floor(tone).astype(int)
+    c = ramp[low] + (ramp[np.minimum(low + 1, 5)] - ramp[low]) * (tone - low)[..., None]
+    return np.clip(c * .86 + (c @ GREY)[..., None] * .14, 0, 255).astype(np.uint8)
+
+
+# Noise from -1 to 1, drawn out `long` pixels along an angle.
+def grain(seed, long=1, turn=0.0, soft=0):
+    n = np.random.default_rng(seed).normal(size=(N, N))
+    for _ in range(soft):
+        n = (np.roll(n, 1, 0) + np.roll(n, -1, 0) + np.roll(n, 1, 1) + np.roll(n, -1, 1) + n) / 5
+    if long > 1:
+        dx, dy = np.cos(np.radians(turn)), np.sin(np.radians(turn))
+        n = sum(np.roll(n, (round(k * dy), round(k * dx)), (0, 1)) for k in range(long)) / long
+    return np.clip(n / (n.std() * 2), -1, 1)
 
 
 def E(cx, cy, rx, ry=None, turn=0):
@@ -56,38 +78,61 @@ def flip(m):
 class Picture:
     def __init__(self):
         self.a = np.zeros((N, N, 4), np.uint8)
+        self.count, self.turn, self.rough = 0, 24, None
+
+    # How this one's surfaces are: strokes at an angle, of a strength.
+    def coat(self, turn, rough=.55):
+        self.turn, self.rough = turn, rough
 
     def ink(self, m, ramp, tone):
-        self.a[m] = (*RAMPS[ramp][tone], 255)
+        self.count += 1
+        t = tone + (0 if ramp in SMOOTH else .22 * grain(self.count + 900, 2, self.turn))
+        self.a[m] = np.dstack([shade(ramp, t * np.ones((N, N))), np.full((N, N), 255, np.uint8)])[m]
 
     # A rounded part; `edge` is the tone of its outline (None for none), `lift` lightens it.
     def put(self, m, ramp, edge=0, lift=0.0, round_=1.0):
         if not m.any():
             return
-        out = np.argwhere(~np.pad(m, 1)) - 0.5
+        out = (np.argwhere(~np.pad(m, 1)) - 0.5) / FINE
         d = np.sqrt(((X[..., None] - out[:, 1]) ** 2 + (Y[..., None] - out[:, 0]) ** 2).min(-1)) * m
         t = np.clip(d / max(d.max(), 1), 0, 1)
         high = np.sqrt(1 - (1 - t) ** 2) * d.max() * round_
-        for _ in range(2):
+        for _ in range(7):
             p = np.pad(high, 1, mode='edge')
             high = (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:] + 2 * high) / 6
-        gy, gx = np.gradient(high)
+        self.count += 1
+        gy, gx = np.gradient(high, 1 / FINE)
         lit = (-gx * LIGHT[0] - gy * LIGHT[1] + LIGHT[2]) / np.sqrt(gx ** 2 + gy ** 2 + 1)
-        tone = np.clip(np.round(2.0 + 2.7 * lit + lift), 1, 5).astype(int)
-        for i in range(1, 6):
-            self.ink(m & (tone == i), ramp, i)
-        # The far edge falls into shadow and the near one catches the sun.
+        # Strokes for a coat, billows for a cloud, next to nothing on what is polished.
+        if ramp in SMOOTH and self.rough is None: g = .1 * grain(self.count, 1, 0, 2)
+        elif self.rough is None: g = .38 * grain(self.count, 1, 0, 1)
+        else: g = self.rough * (grain(self.count, 5, self.turn) + .5 * grain(self.count + 50, 2, self.turn - 20))
+        tone = 1.9 + 2.75 * lit + lift + g * np.clip(d, 0, 1.5) / 1.5
+        # Light bounced from the ground lifts the far edge a touch; what lies under is dark.
+        ys = np.where(m.any(1))[0]; tall = max(1, ys[-1] - ys[0])
+        tone -= .55 * np.clip((np.arange(N)[:, None] - ys[0]) / tall, 0, 1) ** 2
         if edge is not None:
             q = np.pad(m, 1)
-            self.ink(m & ~(q[2:, 1:-1] & q[1:-1, 2:]), ramp, 1)
-            self.ink(m & ~q[:-2, 1:-1] & q[2:, 1:-1] & (tone >= 3), ramp, 5)
+            tone = np.where(m & ~(q[2:, 1:-1] & q[1:-1, 2:]), np.minimum(tone, 1.1), tone)
+            tone = np.where(m & ~q[:-2, 1:-1] & q[2:, 1:-1] & (tone >= 2.6), tone + .8, tone)
+            # A soft shadow on whatever it lies over.
+            s = np.pad(m, 3)
+            fall = (s[2:-4, 2:-4] | s[1:-5, 1:-5]) & ~m & (self.a[..., 3] > 0)
+            self.a[fall, :3] = (self.a[fall, :3] * .72).astype(np.uint8)
+        # Half tones only, so it stays a drawing in pixels.
+        tone = np.round(np.clip(tone, .4, 5) * 2.5) / 2.5
+        self.a[m] = np.dstack([shade(ramp, tone), np.full((N, N), 255, np.uint8)])[m]
 
     def dots(self, ramp, tone, *p):
         for x, y in zip(p[::2], p[1::2]):
-            self.a[y, x] = (*RAMPS[ramp][tone], 255)
+            x, y = int(x * FINE), int(y * FINE)
+            self.a[y:y + FINE, x:x + FINE] = (*shade(ramp, np.array(float(tone))), 255)
+            if tone < 5: self.a[y + FINE - 1, x + FINE - 1, 3] = 255
 
+    # Dark and wet, with the sky in it.
     def eye(self, x, y, big=1):
-        self.dots('coal', 0, x, y)
+        self.ink(E(x + .5, y + .5, 1.02, .8), 'coal', 0)
+        self.a[int(y * FINE), int(x * FINE)] = (*shade('steel', np.array(3.6)), 255)
 
     def star(self, x, y, ramp='gold', big=1):
         self.dots(ramp, 5, x, y)
@@ -98,8 +143,14 @@ class Picture:
 ALL = {}
 
 
+# The way each coat lies; anything else is wood, stone, leaf or cloud.
+COATS = dict(owl=(80, .5), hawk=(70, .5), squirrel=(60, .55), deer=(20, .4), rabbit=(35, .5), bat=(75, .4), otter=(40, .5), raccoon=(35, .6), paw=(80, .3),
+             hedgehog=(-40, .6), frog=(0, .15), lizard=(80, .15), snake=(20, .2))
+
+
 def picture(f):
     p = Picture()
+    if f.__name__ in COATS: p.coat(*COATS[f.__name__])
     f(p)
     ALL[f.__name__.rstrip('_')] = p.a
     return f
@@ -161,7 +212,7 @@ def bird(body='brown', wing='dark', breast='red', belly='cream', beak='dark', ey
 for name, how in dict(animals=(), sparrow=('brown', 'dark', 'tan', 'cream', 'dark', None, 'orange'), crow=('coal', 'coal', 'coal', 'coal', 'steel', 'steel'), blueBird=('blue', 'blue', 'orange'),
                       redBird=('red', 'red', 'red', 'orange', 'gold'), yellowBird=('gold', 'coal', 'gold', 'cream', 'orange', None, 'coal'), whiteBird=('cream', 'steel', 'cream', 'cream', 'orange'),
                       grayBird=('steel', 'steel', 'cream', 'cream', 'coal'), greenBird=('green', 'green', 'teal', 'cream', 'coal')).items():
-    q = Picture(); bird(*how)(q); ALL[name] = q.a
+    q = Picture(); q.coat(-34, .45); bird(*how)(q); ALL[name] = q.a
 
 
 @picture
@@ -269,7 +320,7 @@ def waterfowl(head, back, side, neck, long_=0, bill='gold'):
 
 
 for name, how in dict(duck=('green', 'dark', 'steel', 'cream'), goose=('coal', 'dark', 'brown', 'coal', 1, 'coal'), swan=('cream', 'cream', 'cream', 'cream', 1, 'orange')).items():
-    q = Picture(); waterfowl(*how)(q)
+    q = Picture(); q.coat(12, .35); waterfowl(*how)(q)
     if name == 'goose': q.ink(E(21, 8.3, 2, 1.6), 'cream', 5)
     ALL[name] = q.a
 
@@ -288,7 +339,7 @@ def ground(p, y=29):
 
 
 def legs(p, ramp, tone, *each):
-    for i, (x, y, foot) in enumerate(each): p.ink(L(1.9, x, y, x + (foot - x) * .3, (y + 29) / 2, foot, 29), ramp, tone + i % 2)
+    for i, (x, y, foot) in enumerate(each): p.ink(L(2.3, x, y, x + (foot - x) * .2, y + 3.4) | L(1.15, x, y, x + (foot - x) * .3 - .5, (y + 29) / 2, foot, 28.6) | L(1.5, foot, 28.8, foot + .8, 28.8), ramp, tone + i % 2)
 
 
 @picture
@@ -316,7 +367,7 @@ def vixen(coat, sock, tip):
 
 
 for name, how in (('fox', ('orange', 'coal', 'cream')), ('coyote', ('brown', 'brown', 'coal'))):
-    q = Picture(); vixen(*how)(q); ALL[name] = q.a
+    q = Picture(); q.coat(22, .5); vixen(*how)(q); ALL[name] = q.a
 
 
 @picture
@@ -407,7 +458,7 @@ def hedgehog(p):
     for k in range(5):
         for x in range(9 + k % 2 * 2, 29, 4):
             y = 10 + k * 3
-            if r[min(31, y), min(31, x)] < 10: p.ink(L(.9, x, y + 2, x + 2, y), 'tan', 3); p.dots('dark', 0, min(31, x + 1), y + 2)
+            if r[min(31, y) * FINE, min(31, x) * FINE] < 10: p.ink(L(.9, x, y + 2, x + 2, y), 'tan', 3); p.dots('dark', 0, min(31, x + 1), y + 2)
     p.put(E(9, 22, 7, 5.6) | P(1, 23, 8, 17, 8, 26), 'tan'); p.put(E(18, 27, 10, 2.4), 'tan'); p.put(E(12.5, 16.5, 2.6), 'brown'); p.eye(7, 20); p.put(E(2, 23, 1.7), 'coal')
     for x in (10, 22): p.ink(R(x, 28, 4, 2), 'brown', 1)
 
@@ -432,15 +483,17 @@ def cloud(p, dy=0, ramp='cream', lift=0.0, dx=0):
 
 
 def sunny(p, cx, cy, r, far):
-    for k in range(8):
-        a = np.pi * k / 4; p.put(L(2.2, cx + (r + 2.4) * np.cos(a), cy + (r + 2.4) * np.sin(a), cx + far * np.cos(a), cy + far * np.sin(a)), 'orange', 2, 1)
-    p.put(E(cx, cy, r), 'gold', 2, .6)
+    d = np.hypot(X - cx, Y - cy)
+    for y, x in np.argwhere((d < far) & (p.a[..., 3] == 0)):
+        near = 1 - max(0, d[y, x] - r) / (far - r)
+        p.a[y, x] = (*shade('gold', np.array(3 + 1.6 * near)), int(np.floor(near ** 1.7 * 9) / 9 * 190))
+    p.put(E(cx, cy, r), 'gold', None, 1.3, .35); p.ink(E(cx - r * .12, cy - r * .12, r * .62), 'gold', 5); p.ink(E(cx - r * .15, cy - r * .15, r * .4), 'cream', 5)
 
 
 @picture
-def weather_sun(p): sunny(p, 16, 16, 8, 14.4)
+def weather_sun(p): sunny(p, 16, 16, 7.6, 15.6)
 @picture
-def weather_partly(p): sunny(p, 20, 11, 6, 10.6); cloud(p, 6, dx=-1)
+def weather_partly(p): sunny(p, 20.5, 10.5, 5.8, 11); cloud(p, 6, dx=-1)
 @picture
 def weather_cloud(p): cloud(p, 1, 'steel', -.3, 1); cloud(p, 5, dx=-1)
 @picture
@@ -450,24 +503,53 @@ def weather_fog(p):
 @picture
 def weather_rain(p):
     cloud(p, -3, 'steel', .2)
-    for x, y in ((8, 22), (15, 23), (22, 22), (5, 27), (12, 28), (19, 27)): p.ink(L(1.8, x + 1.6, y, x, y + 3), 'blue', 3); p.dots('blue', 5, x, y + 2)
+    for x, y in ((6, 20.5), (10, 22), (14, 20.5), (18, 22), (22, 20.5), (26, 21.5), (4, 26), (8, 27.5), (12, 26), (16, 27.5), (20, 26), (24, 27)): p.ink(L(.6, x + 1.7, y - .6, x, y + 3.6), 'blue', 3); p.ink(L(.6, x + .5, y + 2.4, x, y + 3.6), 'blue', 5)
 @picture
 def weather_snow(p):
     cloud(p, -3)
-    for x, y in ((7, 23), (16, 23), (25, 23), (11, 28), (21, 28)): p.star(x, y, 'blue'); p.dots('blue', 2, x - 1, y - 1, x + 1, y + 1, x - 1, y + 1, x + 1, y - 1)
+    for i, (x, y) in enumerate(((6, 21.5), (11, 24), (15.5, 21.8), (20, 24.5), (25, 21.6), (8, 28), (14, 28.6), (18, 30), (23.6, 28.4), (28, 26), (3.6, 25.6))): p.ink(E(x, y, .95 if i % 3 else 1.3), 'blue', 4); p.ink(E(x - .2, y - .2, .6), 'cream', 5)
 @picture
 def weather_storm(p):
-    cloud(p, -3, 'coal', .6); p.put(P(16, 17, 22, 17, 18.5, 22, 22.5, 22, 12.5, 31.5, 15, 25, 11, 25), 'gold', 1, 1)
+    cloud(p, -3, 'coal', .6); b = (17.5, 18, 15, 22, 17.6, 23.4, 13.6, 27.4, 15, 28.4, 12, 31.4); p.ink(L(1.9, *b), 'gold', 3); p.ink(L(.8, *b), 'cream', 5); p.ink(L(.6, 17.6, 23.4, 21, 26, 20.4, 28.6) | L(.6, 15, 22, 11.6, 24.4), 'gold', 4)
 
 
 def crescent(p, x, y, r):
-    p.put(E(x, y, r) & ~E(x + r * .55, y - r * .35, r * .82), 'cream', None, .5)
+    disc, lit = E(x, y, r), ~E(x + r * .5, y - r * .3, r * .98)
+    p.ink(disc, 'night', 2); p.put(disc, 'night', None, .5, .4); q = Picture(); q.coat(0, .22); q.put(disc, 'cream', None, .7, .45)
+    for a, b, c, d in ((-.55, -.1, .22, .3), (-.3, .45, .26, .16), (-.62, .35, .12, .1), (-.2, .75, .2, .1)): q.ink(E(x + a * r, y + b * r, c * r, d * r), 'cream', 3)
+    p.a[disc & lit] = q.a[disc & lit]
 
 
 @picture
-def weather_night(p): crescent(p, 14, 17, 11); p.star(23, 9, 'cream', 2); p.star(27, 19, 'blue'); p.star(17, 14, 'blue')
+def weather_night(p): crescent(p, 14, 17, 11); p.star(23, 9, 'cream', 2); p.star(27, 19, 'blue');
 @picture
 def weather_nightpartly(p): crescent(p, 20, 10, 8.6); p.star(28, 5, 'cream'); cloud(p, 6, dx=-1)
+
+
+# A trout, turned a little to the light, with rings where it broke the water.
+@picture
+def fishing(p):
+    p.ink(E(16, 26.5, 15, 3.4), 'blue', 1); p.ink(E(15, 26, 11, 2.2) & ~E(15, 26, 9.6, 1.6), 'blue', 3); p.ink(E(15, 26, 5.5, 1) & ~E(15, 26, 4.4, .6), 'blue', 4)
+    p.put(P(4, 13, 0.5, 6, 1.5, 14, 1, 22, 6, 17), 'brown'); p.put(P(13, 9.5, 17, 4.5, 21, 9), 'brown', 0, .2); p.put(P(8, 11, 9, 8.5, 11, 10.5), 'orange')
+    body = P(3, 13.4, 8, 10.6, 14, 8.6, 20, 8.4, 26, 10.4, 30.6, 14, 30, 15.8, 26, 18.6, 20, 20.4, 13, 19.8, 8, 17.6, 3, 16.4)
+    p.coat(0, .18); p.put(body, 'teal', 0, .2, .8); p.ink(body & (Y > 16.8) & (Y < 18.4), 'pink', 3); p.ink(body & (Y >= 18.2), 'cream', 3)
+    p.ink(body & (np.abs(Y - 14.6 + .05 * (X - 16)) < .9) & (X < 25), 'pink', 3)
+    for x, y in ((8, 12), (10, 11), (12, 12.6), (13, 10), (15, 11.4), (17, 9.8), (18, 12.4), (20, 10.6), (22, 12), (23, 9.8), (7, 14), (11, 16.2), (15, 16), (19, 16.2)): p.ink(E(x + .3, y + .3, .55), 'coal', 1)
+    p.ink(L(.7, 25, 10.8, 24, 14, 25, 18), 'dark', 1); p.ink(L(.6, 30, 15, 27.4, 16), 'coal', 1); p.eye(26.6, 12)
+    p.put(P(20, 17, 16.5, 22.5, 22.5, 18.6), 'orange'); p.put(P(12, 19, 10, 22.6, 14.4, 20), 'orange')
+
+
+# A stag on a ridge at first light.
+@picture
+def hunting(p):
+    scene(p, ('blue', 3), ('steel', 3), ('pink', 4), ('orange', 4), ('gold', 4))
+    p.ink(FRAME & (Y > 17 + 2.4 * np.sin(X / 3.6) - .16 * X), 'violet', 3); p.ink(FRAME & (Y > 20 + 1.5 * np.sin(X / 4 + 2)), 'violet', 1)
+    p.ink(FRAME & (Y > 26 - 2.2 * np.sin(X / 9)), 'night', 0)
+    pines(p, 'night', 1, 27, (3, 13), (6, 9), (28, 11)); s = 'coal'
+    p.ink(E(16, 17.4, 5.2, 2.7, -3) | P(18, 17, 20, 11.6, 23, 11, 21.4, 18.6) | P(20.6, 11.6, 22.6, 9.4, 26.4, 11.2, 26, 12.4, 22.6, 12.6), s, 0)
+    p.ink(L(1.1, 12.4, 18, 11.4, 21.4, 12, 25) | L(1.1, 13.8, 18.6, 13.8, 22, 14.4, 25) | L(1.1, 19, 18.6, 18.8, 22, 19, 25) | L(1.1, 20, 18, 21, 21.4, 20.6, 25), s, 0)
+    p.ink(L(.8, 21.6, 10, 20, 7.6, 20.2, 4, 22, 2.4) | L(.7, 20, 7.4, 17.6, 5.6) | L(.7, 20.1, 5.2, 18.4, 3) | L(.8, 22.8, 10, 24.6, 7.8, 25.2, 4.4, 24.2, 2.4) | L(.7, 24.8, 7.2, 27.4, 5.8) | L(.7, 25.2, 5, 27, 3.2), s, 0)
+    p.ink(L(.6, 13, 15, 18, 15.2) | L(.6, 19.6, 11.6, 18.4, 15), 'orange', 3)
 
 
 NAMES = sorted(ALL)

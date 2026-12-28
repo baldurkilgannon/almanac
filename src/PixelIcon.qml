@@ -28,7 +28,9 @@ Item {
         visible: root.index >= 0 && root.drawing === ""
         source: "qrc:/pixels.png"
         sourceClipRect: Qt.rect(Math.max(0, root.index) % 8 * Pixels.SIZE, Math.floor(Math.max(0, root.index) / 8) * Pixels.SIZE, Pixels.SIZE, Pixels.SIZE)
-        smooth: false
+        // Too small for whole pixels, it is scaled down evenly instead.
+        smooth: root.whole < root.side * 0.6
+        mipmap: smooth
     }
     Loader {
         active: root.drawing !== ""

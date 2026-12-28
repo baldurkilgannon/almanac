@@ -56,6 +56,8 @@ static bool meteo(const QJsonObject &root, Forecast &out) {
         if (std::isfinite(code)) hour["code"] = int(code);
         if (std::isfinite(chance)) hour["chance"] = chance;
         if (const auto light = hourNumber("is_day", i); std::isfinite(light)) hour["light"] = light != 0;
+        for (const auto &[name, key] : {std::pair("wind", "wind_speed_10m"), std::pair("windFrom", "wind_direction_10m"), std::pair("pressure", "pressure_msl")})
+            if (const double value = hourNumber(key, i); std::isfinite(value)) hour[name] = value;
         hours << hour;
     }
     QVariantList days;
@@ -158,6 +160,7 @@ static bool oneCall(const QJsonObject &root, Forecast &out) {
         copy(values, "windFrom", row[pirate ? "windBearing" : "wind_deg"]);
         copy(values, "humidity", row["humidity"], pirate ? 100 : 1);
         copy(values, "uv", row[pirate ? "uvIndex" : "uvi"]);
+        copy(values, "pressure", row["pressure"]);
         if (pirate) {
             copy(values, "rain", row["precipIntensity"]);
             if (icon.endsWith("-night") || icon.endsWith("-day")) values["light"] = icon.endsWith("-day");

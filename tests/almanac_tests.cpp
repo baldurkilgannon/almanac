@@ -34,8 +34,10 @@
 #include "fonts.h"
 #include "charts.h"
 #include "look.h"
+#include "outdoors.h"
 #include "photos.h"
 #include "theme.h"
+#include "tides.h"
 #include "translator.h"
 #include "weather.h"
 #include "wildlife.h"
@@ -202,6 +204,22 @@ struct FakeWeather {
             return bytes;
         }
         const QDate today = QDate::currentDate();
+        if (line.startsWith("/noaa")) {
+            // Six hours apart, from a day ago on.
+            QStringList rows;
+            const auto start = QDateTime::currentDateTimeUtc().addDays(-1);
+            for (int i = 0; i < 40; ++i)
+                rows << QString(R"({"t":"%1","v":"%2","type":"%3"})").arg(start.addSecs(i * 21600).toString("yyyy-MM-dd HH:mm"), i % 2 ? "1.5" : "-0.1", i % 2 ? "H" : "L");
+            return ("{\"predictions\":[" + rows.join(',') + "]}").toUtf8();
+        }
+        if (line.startsWith("/marine")) {
+            QStringList times, levels;
+            for (int i = -24; i < 192; ++i) {
+                times << today.startOfDay(QTimeZone::UTC).addSecs(i * 3600).toString("\"yyyy-MM-ddTHH:mm\"");
+                levels << (line.contains("latitude=1.00") ? "null" : QString::number(std::sin(i * M_PI / 6), 'f', 4));
+            }
+            return ("{\"hourly\":{\"time\":[" + times.join(',') + "],\"sea_level_height_msl\":[" + levels.join(',') + "]}}").toUtf8();
+        }
         if (line.startsWith("/search"))
             return R"({"results":[{"name":"Testby","admin1":"North","country":"Denmark","country_code":"DK","latitude":55.12345,"longitude":10.98765},{"name":"<b>Odd</b>","latitude":1,"longitude":2},{"name":"Nowhere"}]})";
         QStringList dates, lows, zeros;
@@ -235,6 +253,10 @@ struct FakeWeather {
         write(dir + "/horoscope/data/cities.tsv", "Europe/Copenhagen\tAmerica/New_York\ntestby\tTestby\t\tNorth\t\tDK\t55.5\t12.25\t0\nnewtown\tNewtown\t\tOhio\tOH\tUS\t40\t-75\t1\n");
         write(dir + "/horoscope/i18n/en.json", R"({"natal.Sun.aries":"You start things.","tab.today":"no"})");
         return {dir + "/state/birth.json", dir + "/data/people.json", dir + "/horoscope", QString("http://127.0.0.1:%1/wiki").arg(server.serverPort())};
+    }
+    Tides::Paths tidePaths(const QString &dir) const {
+        const QString root = QString("http://127.0.0.1:%1").arg(server.serverPort());
+        return {dir + "/config/tides.json", dir + "/cache/tides.json", root + "/noaa", root + "/marine"};
     }
     Wildlife::Paths wildPaths(const QString &dir) const {
         return {dir + "/config/wildlife.json", dir + "/cache/wildlife.json", QString("http://127.0.0.1:%1/wild").arg(server.serverPort())};
@@ -1065,6 +1087,188 @@ private slots:
         QVERIFY(!QFile::exists(dir.path() + "/cache/wildlife.json"));
     }
 
+    void tidesAskOnlyWhenOnAndInView() {
+        QTemporaryDir dir;
+        FakeWeather service;
+        Weather weather(service.paths(dir.path()));
+        weather.choose({{"name", "Testby"}, {"country", "US"}, {"latitude", 38.8894}, {"longitude", -77.0352}});
+        QTRY_VERIFY(!weather.busy());
+        {
+            Tides tides(&weather, service.tidePaths(dir.path()));
+            tides.view(true);
+            QTest::qWait(50);
+            QVERIFY(service.asked.filter("/noaa").isEmpty() && tides.station().isEmpty());
+            tides.setOn(true);
+            QCOMPARE(tides.source(), QString("NOAA"));
+            QCOMPARE(tides.station()["id"].toString(), QString("8594900"));
+            QTRY_VERIFY(!tides.tides().isEmpty());
+            // The station's number goes out, not where the town is.
+            QCOMPARE(service.asked.filter("/noaa").size(), 1);
+            QVERIFY(service.asked.last().contains("station=8594900") && !service.asked.last().contains("38.") && !service.asked.last().contains("77."));
+            tides.refresh();
+            QVERIFY(!tides.busy());
+        }
+        {
+            // Kept for next time, and for that station only.
+            Tides tides(&weather, service.tidePaths(dir.path()));
+            QCOMPARE(tides.tides().size(), 40);
+            tides.view(true);
+            QVERIFY(!tides.busy());
+            tides.search("san fran");
+            QVERIFY(!tides.found().isEmpty());
+            service.broken = true;
+            tides.pick(tides.found().first().toMap()["id"].toString());
+            QVERIFY(tides.tides().isEmpty() && tides.picked());
+            QTRY_VERIFY(tides.failed());
+            tides.refresh();
+            QVERIFY(!tides.busy());
+            service.broken = false;
+            tides.pick({});
+            QCOMPARE(tides.station()["id"].toString(), QString("8594900"));
+            QTRY_VERIFY(!tides.tides().isEmpty());
+            // Out of view, a new town isn't asked about.
+            tides.view(false);
+            const auto before = service.asked.filter("/marine").size();
+            weather.choose({{"name", "Coast"}, {"country", "DK"}, {"latitude", 55.1234}, {"longitude", 10.9876}});
+            QCOMPARE(tides.source(), QString("Open-Meteo"));
+            QTest::qWait(50);
+            QCOMPARE(service.asked.filter("/marine").size(), before);
+            tides.view(true);
+            QTRY_VERIFY(!tides.tides().isEmpty());
+            QVERIFY(service.asked.filter("/marine").last().contains("latitude=55.12&longitude=10.99"));
+            QVERIFY(!tides.inland());
+            weather.choose({{"name", "Dry"}, {"country", "XX"}, {"latitude", 1}, {"longitude", 25}});
+            QTRY_VERIFY(tides.inland());
+            QVERIFY(!tides.failed());
+            tides.setOn(false);
+            QVERIFY(tides.source().isEmpty() && !QFile::exists(dir.path() + "/cache/tides.json"));
+        }
+    }
+
+    void tidesAreReadRight() {
+        const auto list = Tides::predictions(R"({"predictions":[{"t":"2026-12-28 03:58","v":"-0.1","type":"L"},{"t":"2026-12-28 10:02","v":"0.9","type":"H"},{"t":"bad","v":"1","type":"H"},{"t":"2026-12-28 12:00","v":"x","type":"H"}]})");
+        QCOMPARE(list.size(), 2);
+        QCOMPARE(list[0].toMap()["time"].toDouble(), double(QDateTime(QDate(2026, 12, 28), QTime(3, 58), QTimeZone::UTC).toMSecsSinceEpoch()));
+        QVERIFY(!list[0].toMap()["high"].toBool() && list[1].toMap()["high"].toBool());
+        QVERIFY(Tides::predictions(R"({"error":{"message":"No data"}})").isEmpty());
+        // A twelve hour wave whose top falls between two hours.
+        QStringList times, levels;
+        for (int i = 0; i < 24; ++i) {
+            times << QString("\"2026-12-28T%1:00\"").arg(i, 2, 10, QChar('0'));
+            levels << QString::number(2 * std::sin((i - 0.4) * M_PI / 6), 'f', 5);
+        }
+        bool sea = false;
+        const auto turns = Tides::turns(("{\"hourly\":{\"time\":[" + times.join(',') + "],\"sea_level_height_msl\":[" + levels.join(',') + "]}}").toUtf8(), &sea);
+        QVERIFY(sea);
+        QCOMPARE(turns.size(), 4);
+        const double start = QDateTime(QDate(2026, 12, 28), QTime(0, 0), QTimeZone::UTC).toMSecsSinceEpoch();
+        QVERIFY(turns[0].toMap()["high"].toBool() && !turns[1].toMap()["high"].toBool());
+        QVERIFY(qAbs(turns[0].toMap()["time"].toDouble() - start - 3.4 * 3600000) < 120000);
+        QVERIFY(qAbs(turns[0].toMap()["height"].toDouble() - 2) < 0.01);
+        QVERIFY(Tides::turns("<html>", &sea).isEmpty() && sea);
+        QVERIFY(Tides::turns(R"({"hourly":{"time":["2026-12-28T00:00"],"sea_level_height_msl":[null]}})", &sea).isEmpty() && !sea);
+    }
+
+    void seasonsAndReminders() {
+        QTemporaryDir dir;
+        const Outdoors::Paths paths{dir.path() + "/config/seasons.json", dir.path() + "/timer", dir.path() + "/reminders"};
+        {
+            Outdoors outdoors(paths);
+            QVERIFY(outdoors.late());
+            QVERIFY(!outdoors.add("", "2027-01-01", "2027-02-01", false) && !outdoors.add("Deer", "2027-02-01", "2027-01-01", false));
+            QVERIFY(!outdoors.add("Deer", "2027-02-30", "2027-03-01", false) && !outdoors.add("Deer", "2027-01-01", "2029-01-01", false));
+            QVERIFY(outdoors.add("Deer, bow", "2026-10-01", "2027-01-15", false) && outdoors.add("Trout", "2026-04-01", "2026-09-30", true));
+            outdoors.setLate(false);
+            QCOMPARE(outdoors.days("2026-12-28", "2027-01-15"), 18);
+            QCOMPARE(outdoors.days("2026-12-28", "2026-12-28"), 0);
+        }
+        Outdoors outdoors(paths);
+        QVERIFY(!outdoors.late());
+        QCOMPARE(outdoors.seasons().size(), 2);
+        QCOMPARE(outdoors.seasons()[0].toMap()["name"].toString(), QString("Trout"));
+        QVERIFY(outdoors.seasons()[0].toMap()["fishing"].toBool());
+        outdoors.remove(5);
+        outdoors.remove(0);
+        QCOMPARE(outdoors.seasons().size(), 1);
+
+        // At a time by the clock, with the words kept out of the command.
+        const auto when = QDateTime(QDate(2026, 12, 29), QTime(6, 5), QTimeZone::UTC).toMSecsSinceEpoch();
+        const auto words = Outdoors::reminder("omarchy-reminder-5m-1", when, "Water; $(id)", "/run/x");
+        QVERIFY(words.contains("--on-calendar=2026-12-29 06:05:00 UTC") && words.contains("Water; $(id)"));
+        QVERIFY(!words[words.indexOf("-c") + 1].contains("Water"));
+        QSignalSpy reminded(&outdoors, &Outdoors::reminded);
+        const double soon = QDateTime::currentMSecsSinceEpoch() + 3600000;
+        outdoors.remind(soon, "Hoe");
+        QTRY_COMPARE(reminded.size(), 1);
+        QVERIFY(!reminded.takeFirst()[1].toBool() && QDir(paths.reminders).isEmpty());
+        write(paths.timer, "#!/bin/bash\nprintf '%s\\n' \"$@\" > '" + dir.path().toUtf8() + "/called'\n");
+        QFile::setPermissions(paths.timer, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        outdoors.remind(soon, "Hoe");
+        QTRY_COMPARE(reminded.size(), 1);
+        QVERIFY(reminded.takeFirst()[1].toBool() && !QDir(paths.reminders).isEmpty());
+        QVERIFY(lines(dir.path() + "/called") > 8);
+        outdoors.remind(soon - 7200000, "Late");
+        QVERIFY(!reminded.takeFirst()[1].toBool());
+    }
+
+    void dayInTheGardenAndTheField() {
+        QTemporaryDir dir;
+        QFile script(dir.path() + "/Check.mjs");
+        QVERIFY(script.open(QIODevice::WriteOnly));
+        script.write(R"(
+import * as Day from 'qrc:/Day.mjs'
+const HOUR = 3600000, near = (ms, hour, minute) => Math.abs(ms - Date.UTC(2026, 5, 21, hour, minute)) < 2.5 * 60000
+export function sun() {
+    // Greenwich at midsummer: up at 3:43 and down at 20:21, by the almanacs.
+    const d = Day.day(Date.UTC(2026, 5, 21), { latitude: 51.48, longitude: 0 })
+    if (!near(d.rise, 3, 43) || !near(d.set, 20, 21) || !(d.dawn < d.rise && d.dusk > d.set && d.noon > d.rise)) return "sun"
+    const far = Day.day(Date.UTC(2026, 5, 21), { latitude: 78, longitude: 15 })
+    if (far.rise !== 0 || far.set !== 0 || far.dawn !== 0) return "midnight sun"
+    // Overhead and underfoot are half a lunar day apart.
+    if (d.over && d.under && Math.abs(Math.abs(d.over - d.under) - 12.42 * HOUR) > 0.3 * HOUR) return "moon"
+    const f = Day.feeding(d)
+    if (f.length < 3 || f.some(x => x.to - x.from !== (x.major ? 2 : 1) * HOUR)) return "feeding"
+    const plain = { rise: 6 * HOUR, set: 18 * HOUR, over: 12 * HOUR, under: 0, moonrise: 0, moonset: 0 }
+    if (Day.rating(plain, 0.25) !== 1 || Day.rating(plain, 0.5) !== 3 || Day.rating(Object.assign({}, plain, { over: 6.5 * HOUR }), 0) !== 4) return "rating"
+    return ""
+})");
+        script.close();
+        QQmlEngine engine;
+        const auto days = engine.importModule(dir.path() + "/Check.mjs");
+        QVERIFY2(!days.isError(), qPrintable(days.toString()));
+        QCOMPARE(days.property("sun").call().toString(), QString());
+
+        QQmlComponent component(&engine);
+        component.setData(R"(import QtQml
+import 'qrc:/Outdoors.js' as Outdoors
+QtObject { function check() {
+    const HOUR = 3600000, day = { rise: 6 * HOUR, noon: 13 * HOUR, set: 20 * HOUR }
+    const hours = (warm, wet) => Array.from({ length: 24 }, (_, i) => ({ time: i * HOUR, temperature: warm - Math.abs(i - 15), chance: wet === i ? 80 : 0 }))
+    const w = (high, before, today, next) => Outdoors.watering(day, hours(high), high, before, today, next)
+    if (w(28, 2, 0, 0).state !== "water" || w(28, 2, 0, 0).short !== 23 || w(28, 2, 8, 4).state !== "rain" || w(28, 24, 1, 1).state !== "enough" || w(2, 0, 0, 0).state !== "frozen" || w(10, 0, 0, 0).state !== "cool") return "state"
+    // A forecast without rain still says when.
+    const unknown = w(30, NaN, undefined, undefined)
+    if (unknown.state !== "water" || !isNaN(unknown.short) || unknown.best.from !== 5.5 * HOUR || !(unknown.best.to >= 7 * HOUR && unknown.best.to <= 9.5 * HOUR) || !unknown.avoid || unknown.avoid.to > unknown.second.from || unknown.avoid.from < unknown.best.to || w(14, 0, 0, 0).avoid) return "times"
+    const keys = (high, low, growing, wet, sow) => Outdoors.chores(day, hours(high, wet), high, low, growing, sow || [], []).map(c => c.key).join(" ")
+    if (keys(28, 15, true, -1) !== "harvest prune shade hoe slugs") return keys(28, 15, true, -1)
+    if (keys(5, 0, false, -1) !== "indoors") return keys(5, 0, false, -1)
+    if (!keys(12, 1, true, -1, [1]).includes("sow") || !keys(12, 1, true, -1).includes("cover") || !keys(15, 9, true, 12).includes("beforeRain") || keys(15, 9, true, 6).includes("beforeRain")) return "chores"
+    if (Outdoors.rows([{ from: 0, to: 5 }, { from: 3, to: 6 }, { from: 5, to: 9 }]).map(b => b.row).join("") !== "010") return "rows"
+    const tides = [{ time: 0, height: 0 }, { time: 6, height: 2 }]
+    if (Math.abs(Outdoors.height(tides, 3) - 1) > 1e-9 || Outdoors.height(tides, 6) !== 2 || !isNaN(Outdoors.height(tides, 7))) return "tide"
+    const air = [0, 3, 6].map(i => ({ time: i * HOUR, pressure: 1010 - i }))
+    if (Outdoors.pressure(air, 3 * HOUR) !== -6 || !isNaN(Outdoors.pressure([], 0))) return "pressure"
+    const us = { country: "US", region: "Pennsylvania, United States" }
+    if (Object.keys(Outdoors.AGENCIES).length !== 50 || Outdoors.agency(us, true) === Outdoors.agency(us, false) || Outdoors.agency({ country: "DK", region: "Georgia" }, false) !== "") return "agency"
+    return ""
+} })", {});
+        std::unique_ptr<QObject> outdoors(component.create());
+        QVERIFY2(outdoors, qPrintable(component.errorString()));
+        QVariant result;
+        QMetaObject::invokeMethod(outdoors.get(), "check", Q_RETURN_ARG(QVariant, result));
+        QCOMPARE(result.toString(), QString());
+    }
+
     void skyAgreesWithTheAstronomy() {
         QTemporaryDir dir;
         QFile script(dir.path() + "/Check.mjs");
@@ -1154,7 +1358,7 @@ export function riseChecks() {
         QCOMPARE(result.toString(), QString("owl crow sparrow sparrow butterfly coyote butterfly otter raccoon"));
         // A place on the sheet for every name.
         QMetaObject::invokeMethod(pictures.get(), "rows", Q_RETURN_ARG(QVariant, result));
-        QCOMPARE(QImage(":/pixels.png").size(), QSize(256, 32 * result.toInt()));
+        QCOMPARE(QImage(":/pixels.png").size(), QSize(512, 64 * result.toInt()));
     }
 
     void gardenJobsReachOverNewYear() {
@@ -1691,6 +1895,11 @@ export function riseChecks() {
 
         PhotoNetwork network(service);
         Photos photos(dir.filePath("photos"), &network);
+        Tides tides(&weather, service.tidePaths(dir.path()));
+        const QString timer = dir.path() + "/timer";
+        write(timer, "#!/bin/bash\n");
+        QFile::setPermissions(timer, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        Outdoors outdoors({dir.path() + "/seasons.json", timer, dir.path() + "/reminders"});
         QQmlApplicationEngine engine;
         engine.rootContext()->setContextProperty("photos", &photos);
         QStringList warnings;
@@ -1705,6 +1914,8 @@ export function riseChecks() {
         engine.rootContext()->setContextProperty("weather", &weather);
         engine.rootContext()->setContextProperty("charts", &charts);
         engine.rootContext()->setContextProperty("wildlife", &wildlife);
+        engine.rootContext()->setContextProperty("tides", &tides);
+        engine.rootContext()->setContextProperty("outdoors", &outdoors);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
@@ -1716,6 +1927,9 @@ export function riseChecks() {
         const auto click = [&](const QString &name) {
             auto *target = item(window->contentItem(), name);
             QVERIFY2(target, qPrintable(name));
+            // Once the page has settled, or the click lands where the thing just was.
+            for (QPointF was(-1, -1); was != target->mapToScene({0, 0}); QTest::qWait(25))
+                was = target->mapToScene({0, 0});
             QTest::mouseClick(window, Qt::LeftButton, {}, target->mapToScene(QPointF(target->width() / 2, target->height() / 2)).toPoint());
         };
         const auto setting = [&](const char *plugin, const char *key) {
@@ -1808,7 +2022,53 @@ export function riseChecks() {
         QTRY_COMPARE(closer->property("index").toInt(), 1);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!closer->property("visible").toBool());
+        QVERIFY(item(window->contentItem(), "sunrise")->property("text").toString().size() > 3);
+
+        // Tomorrow's garden work, with a reminder for a job.
+        QTest::keyClick(window, Qt::Key_3);
+        QTRY_VERIFY(item(window->contentItem(), "gardenChart"));
+        QTest::qWait(100);
+        click("gardenDay.1");
+        QTRY_VERIFY(!item(window->contentItem(), "watering")->property("text").toString().isEmpty());
+        QVERIFY(item(window->contentItem(), "gardenChart")->isVisible());
+        auto *chart = item(window->contentItem(), "gardenChart");
+        QVERIFY(!chart->property("jobs").toList().isEmpty());
+
+        // Fishing: tides only once asked for, then a season of one's own, typed.
         QTest::keyClick(window, Qt::Key_5);
+        QTRY_VERIFY(item(window->contentItem(), "showTides"));
+        QTest::qWait(150);
+        QVERIFY(service.asked.filter("/marine").isEmpty());
+        QMetaObject::invokeMethod(item(window->contentItem(), "showTides"), "clicked");
+        QTRY_VERIFY(!tides.tides().isEmpty());
+        QTRY_VERIFY(item(window->contentItem(), "tideNow")->property("text").toString().contains("water"));
+        const auto write_ = [&](const char *field, const char *text) {
+            item(window->contentItem(), field)->forceActiveFocus();
+            for (const char *c = text; *c; ++c)
+                QTest::keyClick(window, *c);
+        };
+        write_("seasonName", "Pike 5q");
+        write_("seasonFrom", "2020-01-01");
+        write_("seasonTo", "2020-02-30");
+        QTest::keyClick(window, Qt::Key_Return);
+        QVERIFY(item(window->contentItem(), "seasonWrong")->isVisible());
+        QTest::keyClick(window, Qt::Key_Backspace);
+        QTest::keyClick(window, Qt::Key_Backspace);
+        write_("seasonTo", "20");
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(outdoors.seasons().size(), 1);
+        QCOMPARE(outdoors.seasons()[0].toMap()["name"].toString(), QString("Pike 5q"));
+        QTRY_COMPARE(item(window->contentItem(), "season.0")->property("text").toString(), QString("Closed"));
+        QTest::keyClick(window, Qt::Key_6);
+        QTRY_VERIFY(item(window->contentItem(), "legalLight"));
+        QVERIFY(!item(window->contentItem(), "seasonName") || outdoors.seasons().size() == 1);
+        const QString light = item(window->contentItem(), "legalLight")->property("text").toString();
+        outdoors.setLate(false);
+        QVERIFY(item(window->contentItem(), "legalLight")->property("text").toString() != light);
+        look.setHunting(false);
+        QTRY_VERIFY(!item(window->contentItem(), "page.hunting")->isVisible());
+        look.setHunting(true);
+        QTest::keyClick(window, Qt::Key_9);
 
         QVERIFY(!item(window->contentItem(), "nextHours"));
 
@@ -1843,7 +2103,7 @@ export function riseChecks() {
         QVERIFY(!large->isVisible());
 
         // Add the user and a friend by typing, then compare the two.
-        QTest::keyClick(window, Qt::Key_6);
+        QTest::keyClick(window, Qt::Key_0);
         QTRY_VERIFY(item(window->contentItem(), "addYou"));
         const auto type = [&](const char *field, const char *text) {
             auto *target = item(window->contentItem(), field);
@@ -1894,7 +2154,7 @@ export function riseChecks() {
         click("reallyRemove");
         QTRY_COMPARE(charts.people().size(), 1);
 
-        QTest::keyClick(window, Qt::Key_7);
+        click("page.horoscope");
         QTRY_VERIFY(item(window->contentItem(), "wheel")->isVisible());
         click("wheelColors.elements");
         QTRY_COMPARE(setting("horoscope", "wheelColors").toString(), QString("elements"));
@@ -1903,12 +2163,12 @@ export function riseChecks() {
         QTRY_COMPARE(setting("horoscope", "lines").toBool(), false);
         click("page.moon");
         QTRY_VERIFY(item(window->contentItem(), "moon")->isVisible());
-        click("hemisphere.south");
+        QMetaObject::invokeMethod(item(window->contentItem(), "hemisphere.south"), "clicked");
         QTRY_COMPARE(setting("moon", "hemisphere").toString(), QString("south"));
         QCOMPARE(backend.problem(), QString());
 
         // The sky needs a town; then the night can be moved and the stars asked.
-        QTest::keyClick(window, Qt::Key_9);
+        QTest::keyClick(window, Qt::Key_8);
         QTRY_VERIFY(item(window->contentItem(), "sky"));
         auto *dome = item(window->contentItem(), "skyDome");
         auto *finder = item(window->contentItem(), "finder");

@@ -96,17 +96,34 @@ Flickable {
         }
 
         Title { text: qsTr("What to show"); small: true }
-        PixelSwitch {
-            objectName: "showTarot"
-            text: qsTr("Tarot")
-            checked: look.tarot
-            onToggled: look.tarot = checked
-        }
-        PixelSwitch {
-            objectName: "showAstrology"
-            text: qsTr("Astrology: horoscope, birth charts and zodiac signs")
-            checked: look.astrology
-            onToggled: look.astrology = checked
+        GridLayout {
+            columns: 2
+            columnSpacing: 24
+            rowSpacing: 0
+            PixelSwitch {
+                objectName: "showTarot"
+                text: qsTr("Tarot")
+                checked: look.tarot
+                onToggled: look.tarot = checked
+            }
+            PixelSwitch {
+                objectName: "showFishing"
+                text: qsTr("Fishing")
+                checked: look.fishing
+                onToggled: look.fishing = checked
+            }
+            PixelSwitch {
+                objectName: "showAstrology"
+                text: qsTr("Astrology: horoscope, birth charts and zodiac signs")
+                checked: look.astrology
+                onToggled: look.astrology = checked
+            }
+            PixelSwitch {
+                objectName: "showHunting"
+                text: qsTr("Hunting")
+                checked: look.hunting
+                onToggled: look.hunting = checked
+            }
         }
         Text_ { opacity: 0.65; text: qsTr("Turning one off hides it here. Nothing is deleted, and the desktop's bar doesn't change.") }
 

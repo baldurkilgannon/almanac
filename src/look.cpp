@@ -53,6 +53,8 @@ void Look::load() {
     m_skyDome = saved.value("skyDome").toBool(true);
     m_tarot = saved.value("tarot").toBool(true);
     m_astrology = saved.value("astrology").toBool(true);
+    m_fishing = saved.value("fishing").toBool(true);
+    m_hunting = saved.value("hunting").toBool(true);
     if (const QString style = saved.value("style").toString(); styles.contains(style))
         m_style = style;
     if (const QString set = saved.value("pictures").toString(); pictureSets.contains(set))
@@ -100,6 +102,8 @@ void Look::save() {
     settings.insert("alwaysPictures", m_alwaysPictures);
     settings.insert("tarot", m_tarot);
     settings.insert("astrology", m_astrology);
+    settings.insert("fishing", m_fishing);
+    settings.insert("hunting", m_hunting);
     settings.insert("style", m_style);
     settings.insert("pictures", m_pictures);
     settings.insert("zoom", m_zoom);
@@ -245,6 +249,22 @@ void Look::setAstrology(bool on) {
     if (on == m_astrology)
         return;
     m_astrology = on;
+    m_saving.start();
+    emit contentsChanged();
+}
+
+void Look::setFishing(bool on) {
+    if (on == m_fishing)
+        return;
+    m_fishing = on;
+    m_saving.start();
+    emit contentsChanged();
+}
+
+void Look::setHunting(bool on) {
+    if (on == m_hunting)
+        return;
+    m_hunting = on;
     m_saving.start();
     emit contentsChanged();
 }

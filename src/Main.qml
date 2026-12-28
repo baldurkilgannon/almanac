@@ -24,6 +24,9 @@ ApplicationWindow {
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
 
     property int page: 0
+    // The time, a minute old at most while anybody looks.
+    property real minute: Date.now()
+    Timer { interval: 60000; repeat: true; running: win.foreground; triggeredOnStart: true; onTriggered: win.minute = Date.now() }
     property bool ready: false
     Component.onCompleted: ready = true
     readonly property bool foreground: ready && visible && active && visibility !== Window.Minimized
@@ -33,16 +36,18 @@ ApplicationWindow {
         { key: "weather", label: qsTr("Weather") },
         { key: "garden", label: qsTr("Garden") },
         { key: "animals", label: qsTr("Animals") },
+        { key: "fishing", label: qsTr("Fishing") },
+        { key: "hunting", label: qsTr("Hunting") },
+        { key: "moon", label: qsTr("Moon") },
+        { key: "sky", label: qsTr("Night sky") },
         { key: "tarot", label: qsTr("Tarot") },
         { key: "charts", label: qsTr("Charts") },
         { key: "horoscope", label: qsTr("Horoscope") },
-        { key: "moon", label: qsTr("Moon") },
-        { key: "sky", label: qsTr("Night sky") },
         { key: "dictionary", label: qsTr("Dictionary") },
         { key: "look", label: qsTr("Settings") }
     ]
     // Some people would rather do without these.
-    function wanted(key) { return key === "tarot" ? look.tarot : key === "charts" || key === "horoscope" ? look.astrology : true }
+    function wanted(key) { return key === "tarot" ? look.tarot : key === "charts" || key === "horoscope" ? look.astrology : key === "fishing" ? look.fishing : key === "hunting" ? look.hunting : true }
     readonly property var tabs: pages.map((p, i) => i).filter(i => wanted(pages[i].key))
     function open(nth) { if (nth < tabs.length) page = tabs[nth] }
     onTabsChanged: if (!wanted(pages[page].key)) page = 0
@@ -53,6 +58,7 @@ ApplicationWindow {
     readonly property bool onCharts: pages[page].key === "charts" && clear && !!chartsShown
     // Single keys are letters while something is being typed.
     readonly property bool typing: weatherPage.typing || dictionary.typing || lookPage.typing || (!!chartsShown && chartsShown.typing) || (!!skyPage.item && skyPage.item.typing)
+        || [fishingPage, huntingPage, moonPage].some(p => !!p.item && p.item.typing)
     readonly property bool onSky: pages[page].key === "sky" && clear && !!skyPage.item
     readonly property var chartsShown: chartsPage.item
 
@@ -60,6 +66,9 @@ ApplicationWindow {
     onPageChanged: {
         if (pages[page].key === "charts") chartsPage.active = true
         if (pages[page].key === "sky") skyPage.active = true
+        if (pages[page].key === "moon") moonPage.active = true
+        if (pages[page].key === "fishing") fishingPage.active = true
+        if (pages[page].key === "hunting") huntingPage.active = true
     }
     // The night sky on the whole screen, with nothing round it.
     readonly property bool immersive: pages[page].key === "sky" && !!skyPage.item && skyPage.item.immersive
@@ -177,6 +186,7 @@ ApplicationWindow {
                                 id: icon
                                 anchors.left: parent.left
                                 anchors.leftMargin: 6
+                                height: Math.min(implicitHeight, tab.height)
                                 anchors.verticalCenter: parent.verticalCenter
                                 picture: tab.modelData.key === "weather" ? "weather_partly" : tab.modelData.key === "animals" && lines ? "page_animals" : tab.modelData.key
                                 ink: win.page === tab.index ? theme.accent : theme.foreground
@@ -250,11 +260,13 @@ ApplicationWindow {
                     WeatherPage { id: weatherPage }
                     GardenPage { id: garden; now: almanac.now }
                     AnimalsPage { id: animals; now: almanac.now }
+                    Loader { id: fishingPage; active: false; Component.onCompleted: setSource("qrc:/OutdoorPage.qml", { fishing: true }) }
+                    Loader { id: huntingPage; active: false; Component.onCompleted: setSource("qrc:/OutdoorPage.qml", { fishing: false }) }
+                    Loader { id: moonPage; active: false; source: "qrc:/MoonPage.qml" }
+                    Loader { id: skyPage; active: false; source: "qrc:/SkyPage.qml" }
                     TarotPage { id: tarot }
                     Loader { id: chartsPage; active: false; source: "qrc:/ChartsPage.qml" }
                     Loader { active: look.astrology; source: "qrc:/HoroscopePage.qml" }
-                    MoonPage {}
-                    Loader { id: skyPage; active: false; source: "qrc:/SkyPage.qml" }
                     DictionaryPage { id: dictionary; objectName: "dictionaryPage" }
                     LookPage { id: lookPage }
                 }

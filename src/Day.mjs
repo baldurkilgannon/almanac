@@ -1,0 +1,35 @@
+// The sun's and moon's day over a place, and the feeding times anglers and hunters
+// work out from the moon. Everything is in milliseconds, 0 for what doesn't happen.
+
+import { Body, Observer, SearchAltitude, SearchHourAngle, SearchRiseSet } from "./astro/lib/astronomy.mjs"
+
+const HOUR = 3600000, DAY = 86400000
+
+// The day that starts at `start`, the place's own midnight.
+export function day(start, place) {
+    const seer = new Observer(place.latitude, place.longitude, 0), from = new Date(start)
+    const time = found => found && found.date.getTime() < start + DAY ? found.date.getTime() : 0
+    const over = (body, angle) => time(SearchHourAngle(body, seer, angle, from).time)
+    return {
+        start,
+        dawn: time(SearchAltitude(Body.Sun, seer, 1, from, 1, -6)), rise: time(SearchRiseSet(Body.Sun, seer, 1, from, 1)),
+        noon: over(Body.Sun, 0),
+        set: time(SearchRiseSet(Body.Sun, seer, -1, from, 1)), dusk: time(SearchAltitude(Body.Sun, seer, -1, from, 1, -6)),
+        moonrise: time(SearchRiseSet(Body.Moon, seer, 1, from, 1)), moonset: time(SearchRiseSet(Body.Moon, seer, -1, from, 1)),
+        over: over(Body.Moon, 0), under: over(Body.Moon, 12)
+    }
+}
+
+// Two hours round the moon overhead and underfoot, one round its rising and setting.
+export function feeding(day) {
+    return [["over", 1], ["under", 1], ["moonrise", 0.5], ["moonset", 0.5]].filter(([key]) => day[key] > 0)
+        .map(([key, half]) => ({ key, major: half === 1, at: day[key], from: day[key] - half * HOUR, to: day[key] + half * HOUR }))
+        .sort((a, b) => a.at - b.at)
+}
+
+// 1 to 4: better near new and full moon, and when a feeding time meets sunrise or sunset.
+export function rating(day, phase) {
+    const pull = Math.abs(Math.cos(2 * Math.PI * phase))
+    const meets = feeding(day).some(f => [day.rise, day.set].some(sun => sun > 0 && Math.abs(f.at - sun) < HOUR))
+    return 1 + (pull > 0.5 ? 1 : 0) + (pull > 0.9 ? 1 : 0) + (meets ? 1 : 0)
+}
