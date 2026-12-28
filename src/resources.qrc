@@ -1,5 +1,14 @@
 <RCC>
     <qresource prefix="/">
+        <file>providers.h</file>
+        <file>providers.cpp</file>
+        <file>radar.h</file>
+        <file>radar.cpp</file>
+        <file>photos.h</file>
+        <file>photos.cpp</file>
+        <file>Photo.qml</file>
+        <file>requests.h</file>
+        <file>jsonfile.h</file>
         <file alias="Main.qml">Main.qml</file>
         <file alias="Choice.qml">Choice.qml</file>
         <file alias="Setting.qml">Setting.qml</file>
@@ -11,9 +20,10 @@
         <file alias="AlmanacPage.qml">AlmanacPage.qml</file>
         <file alias="YearWheel.qml">YearWheel.qml</file>
         <file alias="Title.qml">Title.qml</file>
+        <file>WeatherPage.qml</file>
+        <file>Radar.qml</file>
         <file alias="GardenPage.qml">GardenPage.qml</file>
         <file alias="Forecast.qml">Forecast.qml</file>
-        <file alias="WeatherIcon.qml">WeatherIcon.qml</file>
         <file alias="LookPage.qml">LookPage.qml</file>
         <file alias="ColorWheel.qml">ColorWheel.qml</file>
         <file alias="DictionaryPage.qml">DictionaryPage.qml</file>
@@ -32,10 +42,20 @@
         <file alias="astro/Chart.mjs">astro/Chart.mjs</file>
         <file alias="astro/Synastry.mjs">astro/Synastry.mjs</file>
         <file alias="astro/lib/astronomy.mjs">astro/lib/astronomy.mjs</file>
+        <file alias="pixels.png">pixels.png</file>
+        <file alias="Panel.qml">Panel.qml</file>
+        <file alias="PixelButton.qml">PixelButton.qml</file>
+        <file alias="PixelField.qml">PixelField.qml</file>
+        <file alias="PixelSlider.qml">PixelSlider.qml</file>
+        <file alias="PixelSwitch.qml">PixelSwitch.qml</file>
+        <file alias="MeteorArea.qml">MeteorArea.qml</file>
+        <file alias="HourStrip.qml">HourStrip.qml</file>
+        <file alias="DayWeather.qml">DayWeather.qml</file>
         <file alias="PixelIcon.qml">PixelIcon.qml</file>
         <file alias="Pixels.js">Pixels.js</file>
         <file alias="AnimalsPage.qml">AnimalsPage.qml</file>
         <file alias="SkyPage.qml">SkyPage.qml</file>
+        <file alias="SkyDome.qml">SkyDome.qml</file>
         <file alias="Sky.mjs">Sky.mjs</file>
         <file alias="SkyData.js">SkyData.js</file>
         <file alias="Garden.js">Garden.js</file>
@@ -47,6 +67,16 @@
         <file alias="fonts/IMFellEnglish-Regular.ttf">fonts/IMFellEnglish-Regular.ttf</file>
         <file alias="fonts/AtkinsonHyperlegible-Regular.ttf">fonts/AtkinsonHyperlegible-Regular.ttf</file>
         <file alias="fonts/AtkinsonHyperlegible-Bold.ttf">fonts/AtkinsonHyperlegible-Bold.ttf</file>
+        <file alias="fonts/PixelifySans.ttf">fonts/PixelifySans.ttf</file>
+        <file alias="fonts/VT323.ttf">fonts/VT323.ttf</file>
+        <file alias="fonts/EBGaramond.ttf">fonts/EBGaramond.ttf</file>
+        <file alias="fonts/Inter.ttf">fonts/Inter.ttf</file>
+        <file alias="fonts/Nunito.ttf">fonts/Nunito.ttf</file>
+        <file alias="fonts/Lexend.ttf">fonts/Lexend.ttf</file>
+        <file alias="fonts/NotoSansSymbols-signs.ttf">fonts/NotoSansSymbols-signs.ttf</file>
+        <file alias="fonts/NotoSansSymbols2-sun.ttf">fonts/NotoSansSymbols2-sun.ttf</file>
+        <file alias="LineIcons.js">LineIcons.js</file>
+        <file alias="PixelSelect.qml">PixelSelect.qml</file>
         <file alias="almanac.svg">../share/almanac.svg</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/da.json">i18n/da.json</file>

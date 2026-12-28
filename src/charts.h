@@ -1,5 +1,7 @@
 #pragma once
 
+#include "requests.h"
+
 #include <QDate>
 #include <QFileSystemWatcher>
 #include <QNetworkAccessManager>
@@ -76,6 +78,7 @@ private:
     bool write(const QString &path, const QByteArray &json) const;
     bool writePeople(const QVariantList &others) const;
     QNetworkReply *ask(const QList<QPair<QString, QString>> &query);
+    QJsonDocument answer(QNetworkReply *reply);
     void settle(const QString &trouble);
 
     Paths m_paths;
@@ -85,6 +88,7 @@ private:
     QString m_trouble;
     QFileSystemWatcher m_watcher;
     QTimer m_debounce;
+    Retry m_retry;
     QNetworkAccessManager m_network;
     QPointer<QNetworkReply> m_reply;
 };

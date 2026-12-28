@@ -10,7 +10,8 @@ Item {
     readonly property bool typing: field.activeFocus
     property bool byLetter: false
     property string chosen: "wheel"
-    readonly property var all: glossary.entries.concat(cards.entries())
+    readonly property var hidden: (look.tarot ? [] : ["tarot", "card"]).concat(look.astrology ? [] : ["sign", "planet", "house", "aspect", "chart"])
+    readonly property var all: glossary.entries.concat(look.tarot ? cards.entries() : []).filter(e => !hidden.includes(e.group))
     readonly property var entry: all.find(e => e.key === chosen) || all[0]
     readonly property var matching: {
         const wanted = field.text.trim().toLocaleLowerCase()
@@ -77,7 +78,7 @@ Item {
                 Layout.maximumWidth: 270
                 Layout.fillHeight: true
                 spacing: 12
-                TextField {
+                PixelField {
                     id: field
                     objectName: "search"
                     Layout.fillWidth: true
@@ -100,13 +101,12 @@ Item {
                     boundsBehavior: Flickable.StopAtBounds
                     model: root.rows
                     ScrollBar.vertical: ScrollBar {}
-                    delegate: Rectangle {
+                    delegate: Panel {
                         id: row
                         required property var modelData
                         readonly property bool heading: modelData.heading !== undefined
                         width: ListView.view.width
                         height: heading ? 40 : 32
-                        radius: Math.min(4, theme.radius)
                         color: !heading && modelData.key === root.entry.key ? theme.colors.selection : "transparent"
                         Label {
                             anchors.fill: parent
@@ -135,10 +135,9 @@ Item {
                     width: parent.width
                     spacing: 12
                     Entry { objectName: "entry"; Layout.fillWidth: true; Layout.maximumWidth: 620; entry: root.entry }
-                    Button {
+                    PixelButton {
                         visible: root.entry.card !== undefined
                         text: qsTr("See the card")
-                        Material.roundedScale: theme.radius
                         onClicked: win.showCard(root.entry.card)
                     }
                 }

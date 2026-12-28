@@ -7,12 +7,14 @@ ApplicationWindow {
     id: win
     width: 1060
     height: 760
-    minimumWidth: 800
-    minimumHeight: 460
+    minimumWidth: 800 * look.zoom
+    minimumHeight: 460 * look.zoom
     visible: true
     title: "Almanac"
     color: theme.background
     font.family: look.textFont
+    // Figures of one width, so tables and times line up.
+    font.features: ({ "tnum": 1 })
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -22,8 +24,13 @@ ApplicationWindow {
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
 
     property int page: 0
+    property bool ready: false
+    Component.onCompleted: ready = true
+    readonly property bool foreground: ready && visible && active && visibility !== Window.Minimized
+    onForegroundChanged: weather.setForeground(foreground)
     readonly property var pages: [
         { key: "almanac", label: qsTr("Today") },
+        { key: "weather", label: qsTr("Weather") },
         { key: "garden", label: qsTr("Garden") },
         { key: "animals", label: qsTr("Animals") },
         { key: "tarot", label: qsTr("Tarot") },
@@ -32,15 +39,20 @@ ApplicationWindow {
         { key: "moon", label: qsTr("Moon") },
         { key: "sky", label: qsTr("Night sky") },
         { key: "dictionary", label: qsTr("Dictionary") },
-        { key: "look", label: qsTr("Look") }
+        { key: "look", label: qsTr("Settings") }
     ]
-    readonly property bool clear: !help.opened && !info.opened
+    // Some people would rather do without these.
+    function wanted(key) { return key === "tarot" ? look.tarot : key === "charts" || key === "horoscope" ? look.astrology : true }
+    readonly property var tabs: pages.map((p, i) => i).filter(i => wanted(pages[i].key))
+    function open(nth) { if (nth < tabs.length) page = tabs[nth] }
+    onTabsChanged: if (!wanted(pages[page].key)) page = 0
+    readonly property bool clear: !help.opened && !info.opened && !dayWeather.opened
     readonly property bool onToday: pages[page].key === "almanac" && clear
     readonly property bool onTarot: pages[page].key === "tarot" && clear
     readonly property bool onDictionary: pages[page].key === "dictionary" && clear
     readonly property bool onCharts: pages[page].key === "charts" && clear && !!chartsShown
     // Single keys are letters while something is being typed.
-    readonly property bool typing: garden.typing || dictionary.typing || lookPage.typing || (!!chartsShown && chartsShown.typing)
+    readonly property bool typing: weatherPage.typing || dictionary.typing || lookPage.typing || (!!chartsShown && chartsShown.typing) || (!!skyPage.item && skyPage.item.typing)
     readonly property bool onSky: pages[page].key === "sky" && clear && !!skyPage.item
     readonly property var chartsShown: chartsPage.item
 
@@ -49,7 +61,14 @@ ApplicationWindow {
         if (pages[page].key === "charts") chartsPage.active = true
         if (pages[page].key === "sky") skyPage.active = true
     }
-    function go(key) { page = pages.findIndex(p => p.key === key) }
+    // The night sky on the whole screen, with nothing round it.
+    readonly property bool immersive: pages[page].key === "sky" && !!skyPage.item && skyPage.item.immersive
+    onImmersiveChanged: {
+        if (immersive) { before = visibility; showFullScreen() }
+        else visibility = before === Window.FullScreen || before === Window.Hidden ? Window.Windowed : before
+    }
+    property int before: Window.Windowed
+    function go(key) { if (wanted(key)) page = pages.findIndex(p => p.key === key) }
 
     function showCard(index) {
         go("tarot")
@@ -65,16 +84,21 @@ ApplicationWindow {
 
     Shortcut { sequence: "?"; enabled: !win.typing; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Q"; enabled: !win.typing; onActivated: Qt.quit() }
-    Shortcut { sequence: "1"; enabled: !win.typing; onActivated: win.page = 0 }
-    Shortcut { sequence: "2"; enabled: !win.typing; onActivated: win.page = 1 }
-    Shortcut { sequence: "3"; enabled: !win.typing; onActivated: win.page = 2 }
-    Shortcut { sequence: "4"; enabled: !win.typing; onActivated: win.page = 3 }
-    Shortcut { sequence: "5"; enabled: !win.typing; onActivated: win.page = 4 }
-    Shortcut { sequence: "6"; enabled: !win.typing; onActivated: win.page = 5 }
-    Shortcut { sequence: "7"; enabled: !win.typing; onActivated: win.page = 6 }
-    Shortcut { sequence: "8"; enabled: !win.typing; onActivated: win.page = 7 }
-    Shortcut { sequence: "9"; enabled: !win.typing; onActivated: win.page = 8 }
-    Shortcut { sequence: "0"; enabled: !win.typing; onActivated: win.page = 9 }
+    Shortcut { sequence: "1"; enabled: !win.typing; onActivated: win.open(0) }
+    Shortcut { sequence: "2"; enabled: !win.typing; onActivated: win.open(1) }
+    Shortcut { sequence: "3"; enabled: !win.typing; onActivated: win.open(2) }
+    Shortcut { sequence: "4"; enabled: !win.typing; onActivated: win.open(3) }
+    Shortcut { sequence: "5"; enabled: !win.typing; onActivated: win.open(4) }
+    Shortcut { sequence: "6"; enabled: !win.typing; onActivated: win.open(5) }
+    Shortcut { sequence: "7"; enabled: !win.typing; onActivated: win.open(6) }
+    Shortcut { sequence: "8"; enabled: !win.typing; onActivated: win.open(7) }
+    Shortcut { sequence: "9"; enabled: !win.typing; onActivated: win.open(8) }
+    Shortcut {
+        sequence: ","
+        enabled: !win.typing
+        onActivated: win.go("look")
+    }
+    Shortcut { sequence: "0"; enabled: !win.typing; onActivated: win.open(9) }
     Shortcut { sequence: "B"; enabled: !win.typing; onActivated: look.narrow = !look.narrow }
     Shortcut { sequence: "C"; enabled: win.onCharts && !win.typing; onActivated: chartsShown.compare() }
     Shortcut { sequence: "Up"; enabled: win.onCharts && !win.typing; onActivated: chartsShown.step(-1) }
@@ -83,10 +107,24 @@ ApplicationWindow {
     Shortcut { sequence: "I"; enabled: win.onToday; onActivated: almanac.explain(almanac.shown) }
     Shortcut { sequence: "Up"; enabled: win.onDictionary; onActivated: dictionary.step(-1) }
     Shortcut { sequence: "Down"; enabled: win.onDictionary; onActivated: dictionary.step(1) }
-    Shortcut { sequence: "Left"; enabled: win.onSky; onActivated: skyPage.item.shift(-1) }
-    Shortcut { sequence: "Right"; enabled: win.onSky; onActivated: skyPage.item.shift(1) }
-    Shortcut { sequence: "Up"; enabled: win.onSky; onActivated: skyPage.item.another(-1) }
-    Shortcut { sequence: "Down"; enabled: win.onSky; onActivated: skyPage.item.another(1) }
+    Shortcut { sequence: "Left"; enabled: win.onSky && !win.typing; onActivated: skyPage.item.shift(-1) }
+    Shortcut { sequence: "Right"; enabled: win.onSky && !win.typing; onActivated: skyPage.item.shift(1) }
+    Shortcut { sequence: "Up"; enabled: win.onSky && !win.typing; onActivated: skyPage.item.another(-1) }
+    Shortcut { sequence: "Down"; enabled: win.onSky && !win.typing; onActivated: skyPage.item.another(1) }
+    Shortcut { sequence: "V"; enabled: win.onSky && !win.typing; onActivated: look.skyDome = !look.skyDome }
+    Shortcut { sequence: "M"; enabled: win.onSky && !win.typing; onActivated: skyPage.item.immerse() }
+    Shortcut { sequence: "Escape"; enabled: win.onSky && win.immersive; onActivated: skyPage.item.immersive = false }
+    Shortcut { sequence: "F"; enabled: win.onSky && !win.typing; onActivated: skyPage.item.wide = !skyPage.item.wide }
+    Shortcut { sequence: "N"; enabled: win.onSky && !win.typing; onActivated: skyPage.item.face(0) }
+    Shortcut { sequence: "E"; enabled: win.onSky && !win.typing; onActivated: skyPage.item.face(90) }
+    Shortcut { sequence: "S"; enabled: win.onSky && !win.typing; onActivated: skyPage.item.face(180) }
+    Shortcut { sequence: "W"; enabled: win.onSky && !win.typing; onActivated: skyPage.item.face(270) }
+    Shortcut { sequence: "Shift+Left"; enabled: win.onSky && !win.typing; onActivated: skyPage.item.turn(-1, 0) }
+    Shortcut { sequence: "Shift+Right"; enabled: win.onSky && !win.typing; onActivated: skyPage.item.turn(1, 0) }
+    Shortcut { sequence: "Shift+Up"; enabled: win.onSky && !win.typing; onActivated: skyPage.item.turn(0, 1) }
+    Shortcut { sequence: "Shift+Down"; enabled: win.onSky && !win.typing; onActivated: skyPage.item.turn(0, -1) }
+    Shortcut { sequences: ["+", "="]; enabled: win.onSky && !win.typing; onActivated: skyPage.item.zoom(0.8) }
+    Shortcut { sequence: "-"; enabled: win.onSky && !win.typing; onActivated: skyPage.item.zoom(1.25) }
     Shortcut { sequence: "Left"; enabled: win.onToday; onActivated: almanac.step(-1) }
     Shortcut { sequence: "Right"; enabled: win.onToday; onActivated: almanac.step(1) }
     Shortcut { sequence: "Up"; enabled: win.onTarot; onActivated: tarot.pick(-1) }
@@ -100,7 +138,10 @@ ApplicationWindow {
     // Right-to-left languages mirror the window; the Translator sets the
     // application's layout direction.
     Item {
-        anchors.fill: parent
+        width: parent.width / look.zoom
+        height: parent.height / look.zoom
+        scale: look.zoom
+        transformOrigin: Item.TopLeft
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
 
@@ -108,10 +149,11 @@ ApplicationWindow {
             anchors.fill: parent
             spacing: 0
 
-            Rectangle {
+            Panel {
+                visible: !win.immersive
                 Layout.preferredWidth: look.narrow ? 60 : 180
                 Layout.fillHeight: true
-                color: theme.colors.lighter_background || theme.background
+                notch: 0
 
                 Column {
                     anchors.fill: parent
@@ -119,15 +161,16 @@ ApplicationWindow {
                     spacing: 2
                     Repeater {
                         model: win.pages
-                        delegate: Rectangle {
+                        delegate: Panel {
                             id: tab
                             required property int index
                             required property var modelData
                             objectName: "page." + modelData.key
+                            visible: win.tabs.includes(index)
                             width: parent.width
-                            height: Math.min(44, (parent.height - 52) / win.pages.length - 2)
-                            radius: Math.min(4, theme.radius)
-                            color: win.page === index ? theme.colors.selection : "transparent"
+                            height: Math.min(44, (parent.height - 52) / win.tabs.length - 2)
+                            color: win.page === index ? theme.colors.selection : over.containsMouse ? Qt.alpha(theme.colors.selection, 0.45) : "transparent"
+                            edge: win.page === index ? Qt.alpha(theme.accent, 0.55) : "transparent"
                             Accessible.role: Accessible.PageTab
                             Accessible.name: modelData.label
                             PixelIcon {
@@ -135,7 +178,8 @@ ApplicationWindow {
                                 anchors.left: parent.left
                                 anchors.leftMargin: 6
                                 anchors.verticalCenter: parent.verticalCenter
-                                picture: tab.modelData.key
+                                picture: tab.modelData.key === "weather" ? "weather_partly" : tab.modelData.key === "animals" && lines ? "page_animals" : tab.modelData.key
+                                ink: win.page === tab.index ? theme.accent : theme.foreground
                             }
                             Label {
                                 visible: !look.narrow
@@ -175,12 +219,11 @@ ApplicationWindow {
                         opacity: 0.6
                         elide: Text.ElideRight
                     }
-                    Rectangle {
+                    Panel {
                         id: fold
                         objectName: "fold"
                         Layout.preferredWidth: look.narrow ? 44 : 36
                         Layout.preferredHeight: 36
-                        radius: Math.min(4, theme.radius)
                         color: foldOver.containsMouse ? theme.colors.selection : "transparent"
                         Accessible.role: Accessible.Button
                         Accessible.name: tip
@@ -204,14 +247,15 @@ ApplicationWindow {
                     Layout.fillHeight: true
                     currentIndex: win.page
                     AlmanacPage { id: almanac }
+                    WeatherPage { id: weatherPage }
                     GardenPage { id: garden; now: almanac.now }
                     AnimalsPage { id: animals; now: almanac.now }
                     TarotPage { id: tarot }
                     Loader { id: chartsPage; active: false; source: "qrc:/ChartsPage.qml" }
-                    HoroscopePage {}
+                    Loader { active: look.astrology; source: "qrc:/HoroscopePage.qml" }
                     MoonPage {}
                     Loader { id: skyPage; active: false; source: "qrc:/SkyPage.qml" }
-                    DictionaryPage { id: dictionary }
+                    DictionaryPage { id: dictionary; objectName: "dictionaryPage" }
                     LookPage { id: lookPage }
                 }
 
@@ -233,10 +277,9 @@ ApplicationWindow {
                             text: qsTr("That didn't work: %1").arg(backend.problem)
                             color: theme.colors.red || theme.foreground
                         }
-                        Button {
+                        PixelButton {
                             text: qsTr("Dismiss")
                             flat: true
-                            Material.roundedScale: theme.radius
                             onClicked: backend.dismissProblem()
                         }
                     }
@@ -261,28 +304,45 @@ ApplicationWindow {
         }
         anchors.centerIn: Overlay.overlay
         Overlay.modal: Rectangle { color: Qt.alpha("black", 0.6) }
-        width: Math.min(560, win.width - 80)
+        width: Math.min(560, win.width / look.zoom - 80)
+        scale: look.zoom
+        enter: Transition {}
+        exit: Transition {}
         modal: true
         focus: true
         padding: 28
-        background: Rectangle {
+        background: Panel {
             color: theme.background
-            border.color: theme.accent
-            radius: theme.radius
+            edge: theme.accent
+            notch: 4
+            density: 0
         }
         contentItem: ColumnLayout {
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
             spacing: 12
-            Entry { id: explained; objectName: "explained"; Layout.fillWidth: true }
+            Flickable {
+                id: explanation
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(contentHeight, win.height / look.zoom - 160)
+                contentHeight: explained.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar {}
+                Entry {
+                    id: explained
+                    objectName: "explained"
+                    width: parent.width
+                    onEntryChanged: explanation.contentY = 0
+                }
+            }
             RowLayout {
                 Layout.fillWidth: true
-                Button {
+                PixelButton {
                     objectName: "toDictionary"
-                    visible: !!info.entry && info.entry.key !== ""
+                    visible: !!info.entry && dictionary.all.some(e => e.key === info.entry.key)
                     flat: true
                     text: qsTr("Open in the dictionary")
-                    Material.roundedScale: theme.radius
                     onClicked: {
                         info.close()
                         win.go("dictionary")
@@ -290,23 +350,29 @@ ApplicationWindow {
                     }
                 }
                 Item { Layout.fillWidth: true }
-                Button { objectName: "closeInfo"; text: qsTr("Close"); Material.roundedScale: theme.radius; onClicked: info.close() }
+                PixelButton { objectName: "closeInfo"; text: qsTr("Close"); onClicked: info.close() }
             }
         }
     }
 
+    DayWeather { id: dayWeather; objectName: "dayWeather" }
+
     Popup {
         id: help
         objectName: "help"
+        scale: look.zoom
+        enter: Transition {}
+        exit: Transition {}
         anchors.centerIn: Overlay.overlay
         Overlay.modal: Rectangle { color: Qt.alpha("black", 0.6) }
         modal: true
         focus: true
         padding: 24
-        background: Rectangle {
+        background: Panel {
             color: theme.background
-            border.color: theme.colors.selection
-            radius: theme.radius
+            edge: theme.colors.selection
+            notch: 4
+            density: 0
         }
 
         ColumnLayout {
@@ -318,24 +384,31 @@ ApplicationWindow {
 
             Repeater {
                 model: [
+                    { keys: ",", action: qsTr("Settings") },
                     { keys: "1 – 9, 0", action: qsTr("Go to a page, in the order of the list") },
                     { keys: "B", action: qsTr("Sidebar with or without names") },
                     { keys: "/", action: qsTr("Look something up") },
                     { keys: "I", action: qsTr("More about the holiday") },
                     { keys: "↑ ↓", action: qsTr("Another deck, chart, word or night") },
-                    { keys: "C", action: qsTr("One chart, or two compared") },
-                    { keys: "U", action: qsTr("Use the deck") },
-                    { keys: "L", action: qsTr("See the cards one by one, or go back") },
+                    { keys: "C", action: qsTr("One chart, or two compared"), page: "charts" },
+                    { keys: "U", action: qsTr("Use the deck"), page: "tarot" },
+                    { keys: "L", action: qsTr("See the cards one by one, or go back"), page: "tarot" },
                     { keys: "← →", action: qsTr("Go round the year, through the cards or the night") },
+                    { keys: "V", action: qsTr("The night sky as a dome or a circle") },
+                    { keys: "N E S W", action: qsTr("Face that way") },
+                    { keys: "Shift ← ↑ → ↓", action: qsTr("Look around the dome") },
+                    { keys: "+ −", action: qsTr("Zoom the dome") },
+                    { keys: "M", action: qsTr("The dome on the whole screen") },
+                    { keys: "F", action: qsTr("Night sky with or without details") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
                     { keys: "Q", action: qsTr("Quit") }
-                ]
+                ].filter(k => win.wanted(k.page))
                 delegate: RowLayout {
                     required property var modelData
                     spacing: 24
 
                     Label {
-                        Layout.preferredWidth: 96
+                        Layout.preferredWidth: 120
                         text: modelData.keys
                         color: theme.accent
                         font.bold: true

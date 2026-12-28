@@ -5,8 +5,8 @@ import QtQuick.Layouts
 import "Sky.mjs" as Sky
 import "SkyData.js" as Data
 
-// The whole sky over the town as a round chart held overhead: the middle is
-// straight up and the rim is the horizon.
+// The sky over the town, from inside the dome or as a round chart held overhead:
+// the middle of the chart is straight up and its rim is the horizon.
 Item {
     id: root
 
@@ -27,6 +27,32 @@ Item {
     // The direction at the bottom of the chart, the one you are looking in.
     property real facing: placed && place.latitude < 0 ? 0 : 180
     property bool names: true
+    readonly property bool dome: look.skyDome
+    // The dome over the whole page.
+    property bool wide: false
+    // The dome on the whole screen. Only the dome: the circle has its page.
+    property bool immersive: false
+    onDomeChanged: if (!dome) immersive = false
+    function immerse() {
+        if (!placed) return
+        if (!root.dome) look.skyDome = true
+        immersive = !immersive
+    }
+    readonly property var showers: seer && shown ? Sky.showers(shown).map(s => Object.assign(s, { at: stands({ tell: "shower", what: s }, shown) })) : []
+    // The night of a shower's peak, once its corner of the sky is well up.
+    function showShower(key, ms) {
+        now = Date.now()
+        night = 0
+        night = Math.round((ms - 11 * Sky.HOUR - noon) / Sky.DAY)
+        shown = noon + 15 * Sky.HOUR
+        const found = Sky.showers(shown).find(s => s.key === key)
+        if (found) dome.aim({ tell: "shower", what: found })
+    }
+    readonly property bool typing: finder.activeFocus
+    // How light the sky is, from 0 at night to 1 by day, and its color: black at
+    // night, blue as the Sun comes near. Always a sky, on light themes too.
+    readonly property real light: Math.max(0, Math.min(1, (sunUp + 14) / 14))
+    readonly property color air: Qt.rgba(0.03 + 0.17 * light, 0.05 + 0.29 * light, 0.11 + 0.47 * light, 1)
     readonly property var bodies: seer && shown ? ["Sun", "Moon"].concat(Sky.PLANETS).map(b => Sky.where(b, shown, seer)) : []
     readonly property real sunUp: bodies.length > 0 ? bodies[0].up : -90
     readonly property var colors: ({ Sun: "#ffd860", Moon: "#f2ede0", Mercury: "#b8b0a4", Venus: "#fff6d8", Mars: "#f07850", Jupiter: "#f0d0a0", Saturn: "#e8c468" })
@@ -52,7 +78,11 @@ Item {
     function start() {
         now = Date.now()
         night = 0
-        if (!seer) return
+        if (!seer || !times) {
+            immersive = false
+            dome.release()
+            return
+        }
         const dusk = times.dark || times.dusk
         shown = Sky.where("Sun", now, seer).up < -8 ? now : dusk ? dusk + 30 * Sky.MINUTE : noon + 11 * Sky.HOUR
     }
@@ -61,9 +91,39 @@ Item {
         shown += by * Sky.DAY
     }
     function shift(hours) { shown = Math.max(noon, Math.min(noon + Sky.DAY, shown + hours * Sky.HOUR)) }
+    function starSize(magnitude) { return magnitude < 0.6 ? 5 : magnitude < 1.8 ? 4 : magnitude < 3 ? 3 : magnitude < 4 ? 2 : 1 }
+    function starTint(tint) { return tint < 0 ? "#bcd0ff" : tint < 0.5 ? "#f4f6ff" : tint < 1 ? "#fff0d0" : "#ffc890" }
+    // A planet is a plus sign of pixels, so it isn't taken for a star.
+    function pixelDisk(ctx, spot, size, color) {
+        const third = size / 3.5
+        ctx.fillStyle = color
+        ctx.fillRect(Math.round(spot.x - size / 2), Math.round(spot.y - size / 2 + third), size, Math.round(size - 2 * third))
+        ctx.fillRect(Math.round(spot.x - size / 2 + third), Math.round(spot.y - size / 2), Math.round(size - 2 * third), size)
+        ctx.fillRect(Math.round(spot.x - size / 2 + 1), Math.round(spot.y - size / 2 + 1), size - 2, size - 2)
+    }
+
+    // Something in the sky is { tell: "body", "star" or "constellation", what }.
+    function nameOf(thing) { return thing.tell === "body" ? bodyName(thing.what.body) : thing.tell === "star" ? thing.what[1] : thing.tell === "shower" ? glossary.entry(thing.what.key).name : thing.what.name }
+    function stands(thing, ms) {
+        if (thing.tell === "body") return Sky.where(thing.what.body, ms, seer)
+        if (thing.tell === "shower") return Sky.apparent(Sky.pointer(ms, seer)(thing.what.place[0], thing.what.place[1]))
+        const i = thing.what[0] * 4, at = thing.tell === "star" ? [Data.STARS[i], Data.STARS[i + 1]] : thing.what.at
+        return Sky.apparent(Sky.pointer(ms, seer)(at[0], at[1]))
+    }
+    function risesAt(thing) { return Sky.rises(shown, ms => stands(thing, ms).up) }
+    // By name, in this language or English: those that begin with it, then any.
+    function find(text) {
+        const word = text.trim().toLowerCase()
+        if (!word) return null
+        const all = ["Moon", "Sun"].concat(Sky.PLANETS).map(b => ({ tell: "body", what: { body: b }, names: [bodyName(b), b] }))
+            .concat(Data.NAMED.map(s => ({ tell: "star", what: s, names: [s[1]] })), Data.CONSTELLATIONS.map(c => ({ tell: "constellation", what: c, names: [c.name, c.en] })))
+        const fits = test => all.find(one => one.names.some(n => test(n.toLowerCase())))
+        const found = fits(n => n === word) || fits(n => n.startsWith(word)) || fits(n => n.includes(word))
+        return found ? { tell: found.tell, what: found.what } : null
+    }
     function above(up) { return qsTr("%1° up").arg(Math.round(up).toLocaleString(Qt.locale(), "f", 0)) }
 
-    Component.onCompleted: start()
+    Component.onCompleted: Qt.callLater(start)
     onSeerChanged: Qt.callLater(start)
 
     component Text_: Label {
@@ -81,25 +141,73 @@ Item {
         spacing: 16
         Title { Layout.fillWidth: true; text: qsTr("Night sky") }
         Text_ { text: qsTr("Pick a town to see the stars and planets above it.") }
-        Button { text: qsTr("Pick a town"); Material.roundedScale: theme.radius; onClicked: win.go("garden") }
+        PixelButton { text: qsTr("Pick a town"); onClicked: win.go("weather") }
     }
 
     RowLayout {
         visible: root.placed
         anchors.fill: parent
-        anchors.margins: 28
+        anchors.margins: root.immersive ? 0 : 28
         spacing: 28
 
         ColumnLayout {
-            Layout.fillWidth: false
+            Layout.fillWidth: root.dome && (root.wide || root.immersive)
             Layout.minimumWidth: 0
-            Layout.preferredWidth: Math.min(root.width * 0.56, root.height - 170)
+            Layout.preferredWidth: root.dome ? root.width * 0.64 : Math.min(root.width * 0.56, root.height - 220)
             Layout.fillHeight: true
             spacing: 12
+
+            RowLayout {
+                visible: !root.immersive
+                Layout.fillWidth: true
+                spacing: 12
+                Choice {
+                    objectName: "skyView"
+                    options: [{ value: true, label: qsTr("Dome") }, { value: false, label: qsTr("Circle") }]
+                    value: root.dome
+                    onChosen: value => look.skyDome = value
+                }
+                PixelField {
+                    id: finder
+                    objectName: "finder"
+                    visible: root.dome
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 60
+                    placeholderText: missed ? qsTr("Nothing by that name") : qsTr("Find a star or planet")
+                    property bool missed: false
+                    onTextEdited: missed = false
+                    onAccepted: {
+                        const found = root.find(text)
+                        missed = !found && text.trim() !== ""
+                        text = ""
+                        if (!found) return
+                        dome.aim(found)
+                        focus = false
+                    }
+                    Keys.onEscapePressed: { text = ""; missed = false; focus = false }
+                }
+                PixelButton { objectName: "immerse"; visible: root.dome; flat: true; text: qsTr("Immerse"); onClicked: root.immerse() }
+                PixelButton {
+                    objectName: "wide"
+                    visible: root.dome
+                    flat: true
+                    text: root.wide ? qsTr("Show details") : qsTr("Hide details")
+                    onClicked: root.wide = !root.wide
+                }
+            }
+            SkyDome {
+                id: dome
+                objectName: "skyDome"
+                visible: root.dome
+                sky: root
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+            }
 
             Item {
                 id: chart
                 objectName: "sky"
+                visible: !root.dome
                 Layout.fillWidth: true
                 Layout.preferredHeight: width
                 readonly property real middle: width / 2
@@ -115,17 +223,16 @@ Item {
                     id: canvas
                     objectName: "chartOfSky"
                     anchors.fill: parent
-                    readonly property var ready: [root.shown, root.facing, root.names, root.seer, chart.width, win.font.family]
+                    readonly property var ready: visible && win.foreground && [root.shown, root.facing, root.names, root.seer, chart.width, win.font.family]
                     // What was drawn where, for the mouse: { x, y, reach, tell }.
                     property var spots: []
-                    onReadyChanged: requestPaint()
+                    onReadyChanged: if (ready) requestPaint()
                     onPaint: {
                         const ctx = getContext("2d"), found = []
                         ctx.reset()
                         if (!root.seer || !root.shown) return
-                        const c = chart.middle, turn = Sky.turner(root.shown, root.seer), light = Math.max(0, Math.min(1, (root.sunUp + 14) / 14))
-                        // Black at night, blue as the Sun comes near. Always a sky, on light themes too.
-                        ctx.fillStyle = Qt.rgba(0.03 + 0.17 * light, 0.05 + 0.29 * light, 0.11 + 0.47 * light, 1)
+                        const c = chart.middle, turn = Sky.turner(root.shown, root.seer), light = root.light
+                        ctx.fillStyle = root.air
                         ctx.beginPath()
                         ctx.arc(c, c, chart.rim, 0, Math.PI * 2)
                         ctx.fill()
@@ -169,8 +276,8 @@ Item {
                             if (magnitude > 5 - 6 * light) break
                             const p = turn(Data.STARS[i], Data.STARS[i + 1])
                             if (p.up < 0) continue
-                            const spot = chart.at(p), tint = Data.STARS[i + 3], size = magnitude < 0.6 ? 5 : magnitude < 1.8 ? 4 : magnitude < 3 ? 3 : magnitude < 4 ? 2 : 1
-                            ctx.fillStyle = tint < 0 ? "#bcd0ff" : tint < 0.5 ? "#f4f6ff" : tint < 1 ? "#fff0d0" : "#ffc890"
+                            const spot = chart.at(p), size = root.starSize(magnitude)
+                            ctx.fillStyle = root.starTint(Data.STARS[i + 3])
                             ctx.globalAlpha = magnitude < 3 ? 1 : 0.75
                             ctx.fillRect(Math.round(spot.x - size / 2), Math.round(spot.y - size / 2), size, size)
                         }
@@ -190,12 +297,7 @@ Item {
                         for (const body of root.bodies.slice().reverse()) {
                             if (body.up < 0) continue
                             const spot = chart.at(body), size = body.body === "Sun" || body.body === "Moon" ? 14 : 7
-                            // A planet is a plus sign of pixels, so it isn't taken for a star.
-                            ctx.fillStyle = root.colors[body.body]
-                            const third = size / 3.5
-                            ctx.fillRect(Math.round(spot.x - size / 2), Math.round(spot.y - size / 2 + third), size, Math.round(size - 2 * third))
-                            ctx.fillRect(Math.round(spot.x - size / 2 + third), Math.round(spot.y - size / 2), Math.round(size - 2 * third), size)
-                            ctx.fillRect(Math.round(spot.x - size / 2 + 1), Math.round(spot.y - size / 2 + 1), size - 2, size - 2)
+                            root.pixelDisk(ctx, spot, size, root.colors[body.body])
                             found.push({ x: spot.x, y: spot.y, reach: 14, tell: "body", what: body })
                             ctx.font = "12px '" + win.font.family + "'"
                             ctx.textAlign = "left"
@@ -239,7 +341,8 @@ Item {
                     onClicked: mouse => { if (!moved) root.tell(mouse.x, mouse.y) }
                 }
             }
-            Slider {
+            PixelSlider {
+                visible: !root.immersive
                 objectName: "hour"
                 Layout.fillWidth: true
                 from: root.noon
@@ -250,17 +353,19 @@ Item {
                 Accessible.name: qsTr("Time")
             }
             Flow {
+                visible: !root.immersive
                 Layout.fillWidth: true
                 spacing: 6
-                Button { objectName: "nightBefore"; flat: true; text: qsTr("Night before"); Material.roundedScale: theme.radius; onClicked: root.another(-1) }
-                Button { objectName: "nightAfter"; flat: true; text: qsTr("Night after"); Material.roundedScale: theme.radius; onClicked: root.another(1) }
-                Button { objectName: "skyNow"; flat: true; text: qsTr("Now"); Material.roundedScale: theme.radius; onClicked: { root.now = Date.now(); root.night = 0; root.shown = root.now } }
-                Button { flat: true; text: root.names ? qsTr("Hide names") : qsTr("Show names"); Material.roundedScale: theme.radius; onClicked: root.names = !root.names }
+                PixelButton { objectName: "nightBefore"; flat: true; text: qsTr("Night before"); onClicked: root.another(-1) }
+                PixelButton { objectName: "nightAfter"; flat: true; text: qsTr("Night after"); onClicked: root.another(1) }
+                PixelButton { objectName: "skyNow"; flat: true; text: qsTr("Now"); onClicked: { root.now = Date.now(); root.night = 0; root.shown = root.now } }
+                PixelButton { flat: true; text: root.names ? qsTr("Hide names") : qsTr("Show names"); onClicked: root.names = !root.names }
             }
-            Item { Layout.fillHeight: true }
+            Item { visible: !root.dome; Layout.fillHeight: true }
         }
 
         Flickable {
+            visible: !(root.dome && (root.wide || root.immersive))
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentHeight: side.implicitHeight
@@ -274,9 +379,9 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 6
-                    Title { Layout.fillWidth: true; text: qsTr("Night sky") }
+                    Title { Layout.fillWidth: true; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 15; wrapMode: Text.NoWrap; text: qsTr("Night sky") }
                     Text_ { objectName: "skyTime"; color: theme.accent; text: root.shown ? root.day(root.shown, "ddd d MMMM") + ", " + root.clock(root.shown) : "" }
-                    Text_ { textFormat: Text.PlainText; opacity: 0.75; text: root.placed ? qsTr("Over %1. Hold it above your head, and drag it round to face another way.").arg(root.place.name) : "" }
+                    Text_ { textFormat: Text.PlainText; opacity: 0.75; text: !root.placed ? "" : root.dome ? qsTr("Over %1. Drag to look around and scroll to zoom. Directions are from true north, which can be some degrees off a magnetic compass.").arg(root.place.name) : qsTr("Over %1. Hold it above your head, and drag it round to face another way.").arg(root.place.name) }
                     Text_ { visible: root.sunUp > -6; opacity: 0.75; text: root.sunUp > 0 ? qsTr("The Sun is up now, so the stars are hidden.") : qsTr("It isn't dark yet; only the brightest show.") }
                 }
                 Text_ {
@@ -299,7 +404,7 @@ Item {
                         opacity: modelData.from ? 1 : 0.55
                         HoverHandler { id: over; cursorShape: Qt.PointingHandCursor; enabled: planet.modelData.from > 0 }
                         // Goes to when it stands highest.
-                        TapHandler { enabled: planet.modelData.from > 0; onTapped: root.shown = planet.modelData.best }
+                        TapHandler { enabled: planet.modelData.from > 0; onTapped: { root.shown = planet.modelData.best; if (root.dome) dome.aim({ tell: "body", what: { body: planet.modelData.body } }) } }
                         RowLayout {
                             spacing: 8
                             Rectangle { Layout.preferredWidth: 10; Layout.preferredHeight: 10; color: root.colors[planet.modelData.body]; border.color: Qt.alpha(theme.foreground, 0.3) }
@@ -335,25 +440,37 @@ Item {
                             text: event.modelData.kind === "shower" ? root.day(event.modelData.ms, "d MMMM yyyy") + "  ·  " + (event.modelData.moon < 0.4 ? qsTr("dark sky, good year") : qsTr("bright Moon"))
                                 : root.day(event.modelData.ms, "d MMMM yyyy") + ", " + root.clock(event.modelData.ms)
                         }
+                        PixelButton { objectName: "show." + event.modelData.key; visible: root.dome && event.modelData.kind === "shower"; flat: true; text: qsTr("Show where"); font.pixelSize: 12; onClicked: root.showShower(event.modelData.key, event.modelData.ms) }
                     }
                 }
             }
         }
     }
 
+    // The keyboard's way round the dome.
+    function turn(across, up) { if (root.dome) dome.nudge(across, up) }
+    function face(direction) { if (root.dome) dome.face(direction); else facing = direction }
+    function zoom(by) { if (root.dome) dome.zoom(by) }
+
     // What is nearest the pointer, planets before stars before constellations.
-    function tell(x, y) {
-        for (const kind of ["body", "star", "constellation"]) {
-            const near = canvas.spots.filter(s => s.tell === kind && Math.hypot(s.x - x, s.y - y) < s.reach).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]
-            if (!near) continue
-            const what = near.what
-            if (kind === "body") info.tell(Object.assign({ group: "sky", key: "", icon: what.body === "Sun" ? "almanac" : what.body === "Moon" ? "moon" : "sky", name: bodyName(what.body) }, about[what.body]), qsTr("In the %1, %2").arg(way(what.way)).arg(above(what.up)))
-            else if (kind === "star") {
-                const home = Data.CONSTELLATIONS.find(c => c.id === what[2])
-                info.tell({ group: "sky", key: "", icon: "sky", name: what[1], wiki: what[3], text: qsTr("A star in the constellation %1. Its magnitude is %2; the lower the number, the brighter it is, and the faintest you can see is about 6.").arg(home ? home.name : what[2]).arg(Data.STARS[what[0] * 4 + 2].toLocaleString(Qt.locale(), "f", 1)) },
-                    qsTr("In the %1, %2").arg(way(near.way)).arg(above(near.up)))
-            } else info.tell({ group: "sky", key: "", icon: "sky", name: what.name, wiki: what.wiki, text: qsTr("A constellation, one of the 88 the whole sky is divided into.") }, what.en !== what.name ? what.en : "")
-            return
+    function nearest(spots, x, y) {
+        for (const kind of ["body", "star", "shower", "constellation"]) {
+            const near = spots.filter(s => s.tell === kind && Math.hypot(s.x - x, s.y - y) < s.reach).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]
+            if (near) return near
         }
+        return null
+    }
+    function tell(x, y) {
+        const near = nearest(canvas.spots, x, y)
+        if (near) explain(near.tell === "body" ? Object.assign({}, near, { up: near.what.up, way: near.what.way }) : near)
+    }
+    function explain(thing) {
+        if (thing.tell === "shower") return info.show(thing.what.key)
+        const what = thing.what, stands = thing.tell === "constellation" ? "" : thing.up < 0 ? qsTr("Below the horizon") : qsTr("In the %1, %2").arg(way(thing.way)).arg(above(thing.up))
+        if (thing.tell === "body") info.tell(Object.assign({ group: "sky", key: "", icon: what.body === "Sun" ? "almanac" : what.body === "Moon" ? "moon" : "sky", name: bodyName(what.body) }, about[what.body]), stands)
+        else if (thing.tell === "star") {
+            const home = Data.CONSTELLATIONS.find(c => c.id === what[2])
+            info.tell({ group: "sky", key: "", icon: "sky", name: what[1], wiki: what[3], text: qsTr("A star in the constellation %1. Its magnitude is %2; the lower the number, the brighter it is, and the faintest you can see is about 6.").arg(home ? home.name : what[2]).arg(Data.STARS[what[0] * 4 + 2].toLocaleString(Qt.locale(), "f", 1)) }, stands)
+        } else info.tell({ group: "sky", key: "", icon: "sky", name: what.name, wiki: what.wiki, text: qsTr("A constellation, one of the 88 the whole sky is divided into.") }, what.en !== what.name ? what.en : "")
     }
 }

@@ -14,6 +14,7 @@
 #include "charts.h"
 #include "fonts.h"
 #include "look.h"
+#include "photos.h"
 #include "theme.h"
 #include "translator.h"
 #include "weather.h"
@@ -45,6 +46,7 @@ int main(int argc, char *argv[]) {
     Wildlife wildlife(&weather);
     Charts charts;
 
+    Photos photos;
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);
@@ -53,6 +55,7 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("backend", &backend);
     engine.rootContext()->setContextProperty("weather", &weather);
     engine.rootContext()->setContextProperty("wildlife", &wildlife);
+    engine.rootContext()->setContextProperty("photos", &photos);
     engine.rootContext()->setContextProperty("charts", &charts);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())

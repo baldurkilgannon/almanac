@@ -52,7 +52,7 @@ ColumnLayout {
         if (person && !place) townField.lookUp()
     }
 
-    component Field: TextField {
+    component Field: PixelField {
         Layout.fillWidth: true
         Layout.maximumWidth: 420
         font.family: win.font.family
@@ -86,13 +86,12 @@ ColumnLayout {
         spacing: 0
         Repeater {
             model: root.matches
-            Button {
+            PixelButton {
                 id: match
                 required property int index
                 required property var modelData
                 objectName: "townMatch." + index
                 flat: true
-                Material.roundedScale: theme.radius
                 contentItem: Label { textFormat: Text.PlainText; text: match.modelData.name; verticalAlignment: Text.AlignVCenter }
                 onClicked: root.choose(modelData)
             }
@@ -101,15 +100,14 @@ ColumnLayout {
     Text_ { objectName: "personProblem"; visible: root.problem !== ""; color: theme.colors.red || theme.foreground; text: root.problems[root.problem] || "" }
     RowLayout {
         spacing: 12
-        Button {
+        PixelButton {
             id: saveButton
             objectName: "savePerson"
             text: qsTr("Show the chart")
             highlighted: true
-            Material.roundedScale: theme.radius
             onClicked: root.submit()
             contentItem: Label { text: saveButton.text; color: theme.accentForeground; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
         }
-        Button { text: qsTr("Cancel"); flat: true; Material.roundedScale: theme.radius; onClicked: root.cancelled() }
+        PixelButton { text: qsTr("Cancel"); flat: true; onClicked: root.cancelled() }
     }
 }

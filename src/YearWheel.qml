@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import "Year.js" as Year
 import "Moon.js" as Moon
 
 // The year as a wheel, from the winter solstice at the top and round with the
@@ -27,14 +26,10 @@ Item {
         return Qt.point(middle + Math.cos(a) * r, middle + Math.sin(a) * r)
     }
 
-    onNowChanged: canvas.requestPaint()
-    onPointsChanged: canvas.requestPaint()
-    onChosenChanged: canvas.requestPaint()
-    onInkChanged: canvas.requestPaint()
-    onHandChanged: canvas.requestPaint()
-
     Canvas {
         id: canvas
+        readonly property var ready: visible && win.foreground && [root.now, root.points, root.chosen, root.ink, root.hand]
+        onReadyChanged: if (ready) requestPaint()
         anchors.fill: parent
         onPaint: {
             const ctx = getContext("2d"), c = root.middle, r = root.rim

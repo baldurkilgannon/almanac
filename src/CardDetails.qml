@@ -66,10 +66,10 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 8
                 Label { visible: root.width > 760; Layout.fillWidth: true; horizontalAlignment: Text.AlignLeft; opacity: 0.65; text: qsTr("%1 of %2").arg((root.index + 1).toLocaleString(Qt.locale(), "f", 0)).arg((78).toLocaleString(Qt.locale(), "f", 0)) }
-                Button { flat: true; text: qsTr("Previous"); Material.roundedScale: theme.radius; onClicked: root.step(-1) }
-                Button { objectName: "nextCard"; flat: true; text: qsTr("Next"); Material.roundedScale: theme.radius; onClicked: root.step(1) }
+                PixelButton { flat: true; text: qsTr("Previous"); onClicked: root.step(-1) }
+                PixelButton { objectName: "nextCard"; flat: true; text: qsTr("Next"); onClicked: root.step(1) }
                 Item { Layout.fillWidth: !(root.width > 760) }
-                Button { objectName: "closeCard"; text: qsTr("Close"); Material.roundedScale: theme.radius; onClicked: root.closed() }
+                PixelButton { objectName: "closeCard"; text: qsTr("Close"); onClicked: root.closed() }
             }
             Flickable {
                 id: words
@@ -90,15 +90,14 @@ Rectangle {
                         spacing: 8
                         Repeater {
                             model: root.card ? cards.links(root.card) : []
-                            Rectangle {
+                            Panel {
                                 id: chip
                                 required property var modelData
                                 objectName: "chip." + modelData.key
                                 width: word.implicitWidth + 20
                                 height: 30
-                                radius: Math.min(4, theme.radius)
                                 color: over.hovered ? theme.colors.selection : "transparent"
-                                border.color: Qt.alpha(theme.foreground, 0.35)
+                                edge: Qt.alpha(theme.foreground, 0.35)
                                 Label { id: word; anchors.centerIn: parent; text: chip.modelData.name; font.pixelSize: 13 }
                                 HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: info.show(chip.modelData.key) }
@@ -118,10 +117,9 @@ Rectangle {
                             text: qsTr("Scenes are described as in the Rider-Waite-Smith deck; other decks draw them their own way.")
                         }
                     }
-                    Button {
+                    PixelButton {
                         objectName: "cardWikipedia"
                         text: qsTr("Read more on Wikipedia")
-                        Material.roundedScale: theme.radius
                         onClicked: Qt.openUrlExternally(glossary.link(Tarot.article(root.card)))
                     }
                 }

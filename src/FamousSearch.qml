@@ -23,7 +23,7 @@ ColumnLayout {
     Text_ { opacity: 0.75; text: qsTr("The name you type is sent to wikidata.org, the database behind Wikipedia. It knows birth dates but not times, so these charts have no houses or rising sign.") }
     RowLayout {
         spacing: 12
-        TextField {
+        PixelField {
             id: field
             objectName: "famousName"
             Layout.preferredWidth: 360
@@ -33,7 +33,7 @@ ColumnLayout {
             onAccepted: charts.search(text)
             Keys.onEscapePressed: root.cancelled()
         }
-        Button { text: qsTr("Search"); enabled: field.text.trim().length > 1 && !charts.busy; Material.roundedScale: theme.radius; onClicked: charts.search(field.text) }
+        PixelButton { text: qsTr("Search"); enabled: field.text.trim().length > 1 && !charts.busy; onClicked: charts.search(field.text) }
     }
     Text_ {
         objectName: "famousTrouble"
@@ -41,7 +41,7 @@ ColumnLayout {
         text: charts.busy ? qsTr("Looking…") : ({
             nobody: qsTr("Nobody by that name with a known birth date."), nodate: qsTr("Their exact birth date isn't known, or it is before 1600."),
             young: qsTr("Only adults can be added from here."),
-            network: qsTr("Wikidata didn't answer. Are you online?"), disk: qsTr("It couldn't be saved. Is the disk full?")
+            network: qsTr("Wikidata didn't answer. Wait a while and try again."), disk: qsTr("It couldn't be saved. Is the disk full?")
         })[charts.trouble] || ""
     }
     Repeater {
@@ -71,5 +71,5 @@ ColumnLayout {
             TapHandler { onTapped: charts.add(hit.modelData.id) }
         }
     }
-    Button { text: qsTr("Cancel"); flat: true; Material.roundedScale: theme.radius; onClicked: root.cancelled() }
+    PixelButton { text: qsTr("Cancel"); flat: true; onClicked: root.cancelled() }
 }

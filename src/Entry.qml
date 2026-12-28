@@ -25,7 +25,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         spacing: 14
-        PixelIcon { visible: picture !== ""; Layout.preferredWidth: 48; Layout.preferredHeight: 48; picture: root.entry && root.entry.icon || "" }
+        PixelIcon { visible: picture !== ""; Layout.preferredWidth: 64; Layout.preferredHeight: 64; picture: root.entry && root.entry.icon || "" }
         Title {
             objectName: "entryName"
             Layout.fillWidth: true
@@ -41,6 +41,7 @@ ColumnLayout {
         color: theme.accent
         text: root.note
     }
+    Photo { Layout.fillWidth: true; entry: root.entry }
     Label {
         objectName: "entryText"
         Layout.fillWidth: true
@@ -50,10 +51,9 @@ ColumnLayout {
         textFormat: Text.PlainText
         text: root.entry ? root.entry.text : ""
     }
-    Button {
+    PixelButton {
         objectName: "wikipedia"
         text: qsTr("Read more on Wikipedia")
-        Material.roundedScale: theme.radius
         onClicked: Qt.openUrlExternally(root.link)
         ToolTip.visible: hovered
         ToolTip.delay: 600

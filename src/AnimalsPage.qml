@@ -23,13 +23,15 @@ Flickable {
     contentHeight: column.implicitHeight + 56
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ScrollBar {}
-    onVisibleChanged: if (visible) wildlife.refresh()
+    readonly property bool viewing: visible && win.foreground
+    onViewingChanged: wildlife.setViewing(viewing)
+    Component.onCompleted: wildlife.setViewing(viewing)
 
     Connections {
         target: wildlife
-        function onTold(id, text, article) {
-            if (!root.asked || root.asked.id !== id || !info.visible || info.entry.name !== root.asked.name) return
-            info.entry = Object.assign({}, info.entry, { text: text || qsTr("Nothing more is known here. Try Wikipedia."), wiki: article || root.asked.latin })
+        function onTold(id, text, article, photo) {
+            if (!root.asked || root.asked.id !== id || !info.visible || !info.entry || info.entry.name !== root.asked.name) return
+            info.entry = Object.assign({}, info.entry, { photo: photo, text: text || qsTr("Nothing more is known here. Try Wikipedia."), wiki: article || root.asked.latin })
         }
     }
 
@@ -38,7 +40,7 @@ Flickable {
         horizontalAlignment: Text.AlignLeft
         wrapMode: Text.Wrap
     }
-    component Tile: Rectangle {
+    component Tile: Panel {
         id: tile
         property string picture
         property string name
@@ -46,7 +48,6 @@ Flickable {
         signal picked()
         width: 246
         height: 52
-        radius: Math.min(4, theme.radius)
         color: over.hovered ? theme.colors.selection : "transparent"
         PixelIcon { id: icon; anchors.left: parent.left; anchors.leftMargin: 8; anchors.verticalCenter: parent.verticalCenter; picture: tile.picture }
         Column {
@@ -116,19 +117,18 @@ Flickable {
                 text: root.placed ? qsTr("See which birds and animals people meet around your town at this time of year. For that, its position, rounded to about ten kilometres, is sent once a month to inaturalist.org, where people all over the world share what they see.")
                     : qsTr("Pick a town to see which birds and animals are about near you at this time of year.")
             }
-            Button {
+            PixelButton {
                 objectName: "lookAround"
                 text: root.placed ? qsTr("Look around %1").arg(weather.place.name) : qsTr("Pick a town")
-                Material.roundedScale: theme.radius
-                onClicked: { if (root.placed) wildlife.on = true; else win.go("garden") }
+                onClicked: { if (root.placed) wildlife.on = true; else win.go("weather") }
             }
         }
         Text_ { visible: wildlife.busy && wildlife.birds.length === 0 && root.placed; opacity: 0.7; text: qsTr("Looking around…") }
         RowLayout {
             visible: wildlife.problem !== "" && !wildlife.busy
             Layout.fillWidth: true
-            Text_ { textFormat: Text.PlainText; color: theme.colors.red || theme.foreground; text: qsTr("That didn't work: %1").arg(wildlife.problem) }
-            Button { text: qsTr("Try again"); Material.roundedScale: theme.radius; onClicked: wildlife.refresh() }
+            Text_ { textFormat: Text.PlainText; color: theme.colors.red || theme.foreground; text: qsTr("Couldn't load the sightings. Wait a while and try again.") }
+            PixelButton { text: qsTr("Try again"); onClicked: wildlife.refresh() }
         }
 
         Seen { title: qsTr("Birds"); tag: "bird"; list: wildlife.birds }
@@ -166,7 +166,7 @@ Flickable {
                 text: qsTr("Sightings from %1, so the list leans towards what is easy to photograph.").arg('<a href="https://www.inaturalist.org/">iNaturalist</a>')
                 onLinkActivated: link => Qt.openUrlExternally(link)
             }
-            Button { objectName: "stopLooking"; flat: true; text: qsTr("Turn off"); Material.roundedScale: theme.radius; onClicked: wildlife.on = false }
+            PixelButton { objectName: "stopLooking"; flat: true; text: qsTr("Turn off"); onClicked: wildlife.on = false }
         }
     }
 }

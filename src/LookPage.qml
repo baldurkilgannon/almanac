@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
 
-// The colors and fonts of this window. The desktop keeps its own.
+// What is shown, and the style, colors and fonts of this window. The desktop keeps its own.
 Flickable {
     id: root
 
@@ -12,9 +12,22 @@ Flickable {
     readonly property color current: role === "accent" ? theme.accent : role === "background" ? theme.background : theme.foreground
     readonly property bool changed: look.theme !== "" || Object.keys(look.own).length > 0
         || look.titleFont !== look.titleFonts[0] || look.textFont !== look.textFonts[0]
-    readonly property var fontNames: ({ "monospace": qsTr("Desktop's font"), "IM FELL English": "Fell English", "Atkinson Hyperlegible": "Atkinson" })
+        || look.style !== "pixel" || look.pictures !== "" || look.zoom !== 1
+    readonly property var fontNames: ({ "monospace": qsTr("Desktop's font"), "IM FELL English": "Fell English", "Atkinson Hyperlegible": "Atkinson Hyperlegible" })
 
-    function fonts(families) { return families.map(f => ({ value: f, label: fontNames[f] || f, family: f })) }
+    readonly property var kinds: [
+        { label: qsTr("Pixel"), fonts: ["Manaspace", "Pixelify Sans", "VT323", "Departure Mono"] },
+        { label: qsTr("Old print"), fonts: ["IM FELL English", "EB Garamond", "Literata"] },
+        { label: qsTr("Clean"), fonts: ["Inter", "Nunito"] },
+        { label: qsTr("Easy to read"), fonts: ["Atkinson Hyperlegible", "Lexend"] },
+        { label: qsTr("Desktop"), fonts: ["monospace"] }
+    ]
+    function kind(family) { return kinds.find(k => k.fonts.includes(family)).label }
+    // By kind, starting with the one that goes with the title.
+    function fonts(families, first) {
+        const list = families.map(f => ({ value: f, label: fontNames[f] || f, family: f, group: kind(f) }))
+        return list.filter(f => f.group === first).concat(list.filter(f => f.group !== first))
+    }
 
     onVisibleChanged: if (visible) look.refresh()
     contentHeight: column.implicitHeight + 56
@@ -26,7 +39,7 @@ Flickable {
         horizontalAlignment: Text.AlignLeft
         wrapMode: Text.Wrap
     }
-    component Swatch: Rectangle {
+    component Swatch: Panel {
         id: swatch
         property string slug
         property string name
@@ -37,10 +50,8 @@ Flickable {
         objectName: "theme." + (slug || "desktop")
         width: 196
         height: 62
-        radius: Math.min(4, theme.radius)
         color: paper
-        border.width: on ? 3 : 1
-        border.color: on ? theme.accent : hover.hovered ? theme.foreground : Qt.alpha(theme.foreground, 0.25)
+        edge: on ? theme.accent : hover.hovered ? theme.foreground : Qt.alpha(theme.foreground, 0.25)
         Label {
             x: 12
             y: 10
@@ -73,19 +84,93 @@ Flickable {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
-                Title { Layout.fillWidth: true; text: qsTr("Look") }
-                Text_ { opacity: 0.75; text: qsTr("Only this window changes. Your desktop keeps its theme.") }
+                Title { Layout.fillWidth: true; text: qsTr("Settings") }
+                Text_ { opacity: 0.75; text: qsTr("Only this window changes. Your desktop stays as it is.") }
             }
-            Button {
+            PixelButton {
                 objectName: "resetLook"
-                text: qsTr("Reset everything")
+                text: qsTr("Reset the look")
                 enabled: root.changed
-                Material.roundedScale: theme.radius
                 onClicked: look.reset()
             }
         }
 
-        Title { text: qsTr("Theme"); small: true }
+        Title { text: qsTr("What to show"); small: true }
+        PixelSwitch {
+            objectName: "showTarot"
+            text: qsTr("Tarot")
+            checked: look.tarot
+            onToggled: look.tarot = checked
+        }
+        PixelSwitch {
+            objectName: "showAstrology"
+            text: qsTr("Astrology: horoscope, birth charts and zodiac signs")
+            checked: look.astrology
+            onToggled: look.astrology = checked
+        }
+        Text_ { opacity: 0.65; text: qsTr("Turning one off hides it here. Nothing is deleted, and the desktop's bar doesn't change.") }
+
+        Title { text: qsTr("Style"); small: true }
+        Flow {
+            Layout.fillWidth: true
+            spacing: 10
+            Repeater {
+                model: [{ key: "pixel", name: qsTr("Pixel"), font: "Manaspace" }, { key: "plain", name: qsTr("Plain"), font: "Inter" },
+                        { key: "paper", name: qsTr("Paper"), font: "IM FELL English" }, { key: "soft", name: qsTr("Soft"), font: "Nunito" },
+                        { key: "desktop", name: qsTr("Same as desktop"), font: "monospace" }]
+                Panel {
+                    id: sample
+                    required property var modelData
+                    objectName: "style." + modelData.key
+                    style: modelData.key
+                    width: 196
+                    height: 104
+                    edge: look.style === modelData.key ? theme.accent : sampleHover.hovered ? theme.foreground : Qt.alpha(theme.foreground, 0.28)
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: modelData.name
+                    Accessible.checked: look.style === modelData.key
+                    Label {
+                        x: 14
+                        y: 14
+                        width: parent.width - 28
+                        text: sample.modelData.name
+                        font.family: sample.modelData.font
+                        font.pixelSize: 18
+                        elide: Text.ElideRight
+                    }
+                    Row {
+                        x: 14
+                        y: 54
+                        spacing: 10
+                        Panel {
+                            style: sample.style
+                            width: 76
+                            height: 34
+                            color: theme.accent
+                            glow: Qt.darker(theme.accent, 1.08)
+                            edge: Qt.darker(theme.accent, 1.3)
+                            reach: 0.3
+                            Label { anchors.centerIn: parent; text: "Aa"; color: theme.accentForeground; font.family: sample.modelData.font }
+                        }
+                        PixelIcon { width: 32; height: 32; picture: "weather_partly"; lines: sample.modelData.key !== "pixel" }
+                    }
+                    HoverHandler { id: sampleHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: look.style = sample.modelData.key }
+                }
+            }
+        }
+        RowLayout {
+            spacing: 14
+            Label { text: qsTr("Pictures"); opacity: 0.75 }
+            Choice {
+                objectName: "pictures"
+                options: [{ value: "", label: qsTr("Go with the style") }, { value: "pixel", label: qsTr("Pixel") }, { value: "line", label: qsTr("Lines") }]
+                value: look.pictures
+                onChosen: value => look.pictures = value
+            }
+        }
+
+        Title { text: qsTr("Colors"); small: true }
         Flow {
             Layout.fillWidth: true
             spacing: 10
@@ -138,7 +223,7 @@ Flickable {
                         color: root.current
                         border.color: Qt.alpha(theme.foreground, 0.3)
                     }
-                    TextField {
+                    PixelField {
                         id: hex
                         objectName: "hex"
                         Layout.preferredWidth: 130
@@ -154,11 +239,10 @@ Flickable {
                         }
                         Keys.onEscapePressed: focus = false
                     }
-                    Button {
+                    PixelButton {
                         objectName: "clearColor"
                         text: qsTr("Use the theme's")
                         enabled: look.own[root.role] !== undefined
-                        Material.roundedScale: theme.radius
                         onClicked: look.clearColor(root.role)
                     }
                 }
@@ -172,27 +256,46 @@ Flickable {
         }
 
         Title { text: qsTr("Fonts"); small: true }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 8
-            Label { text: qsTr("Titles"); opacity: 0.75 }
-            Choice {
-                objectName: "titleFont"
-                options: root.fonts(look.titleFonts)
-                value: look.titleFont
-                onChosen: value => look.titleFont = value
+        GridLayout {
+            columns: column.width < 800 ? 1 : 3
+            columnSpacing: 16
+            rowSpacing: 8
+            ColumnLayout {
+                spacing: 6
+                Label { text: qsTr("Titles"); opacity: 0.75 }
+                PixelSelect {
+                    objectName: "titleFont"
+                    options: root.fonts(look.titleFonts, "")
+                    value: look.titleFont
+                    onChosen: value => look.titleFont = value
+                }
+            }
+            ColumnLayout {
+                spacing: 6
+                Label { text: qsTr("Text"); opacity: 0.75 }
+                PixelSelect {
+                    objectName: "textFont"
+                    options: root.fonts(look.textFonts, root.kind(look.titleFont))
+                    value: look.textFont
+                    onChosen: value => look.textFont = value
+                }
+            }
+            PixelButton {
+                objectName: "matchFont"
+                Layout.alignment: Qt.AlignBottom
+                Layout.bottomMargin: 4
+                enabled: look.textFont !== look.match(look.titleFont)
+                text: qsTr("Match the title")
+                onClicked: look.textFont = look.match(look.titleFont)
             }
         }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 8
-            Label { text: qsTr("Text"); opacity: 0.75 }
-            Choice {
-                objectName: "textFont"
-                options: root.fonts(look.textFonts)
-                value: look.textFont
-                onChosen: value => look.textFont = value
-            }
+
+        Title { text: qsTr("Size"); small: true }
+        Choice {
+            objectName: "zoom"
+            options: [{ value: 1, label: qsTr("Normal") }, { value: 1.2, label: qsTr("Large") }, { value: 1.4, label: qsTr("Larger") }]
+            value: look.zoom
+            onChosen: value => look.zoom = value
         }
     }
 }

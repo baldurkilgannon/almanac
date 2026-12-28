@@ -86,8 +86,23 @@ Charts::Charts(const Paths &paths, QObject *parent) : QObject(parent), m_paths(p
 }
 
 void Charts::reload() {
-    for (const QString &path : {m_paths.birth, QFileInfo(m_paths.birth).path()})
-        if (QFileInfo::exists(path) && !m_watcher.files().contains(path) && !m_watcher.directories().contains(path))
+    // The plugin may create its state folder after this window opens.
+    QStringList wanted;
+    for (const QString &file : {m_paths.birth, m_paths.people}) {
+        QString folder = QFileInfo(file).absolutePath();
+        while (!QFileInfo::exists(folder) && folder != "/")
+            folder = QFileInfo(folder).absolutePath();
+        if (folder != "/" && !wanted.contains(folder))
+            wanted << folder;
+        if (QFileInfo::exists(file))
+            wanted << file;
+    }
+    const auto watched = m_watcher.files() + m_watcher.directories();
+    for (const auto &path : watched)
+        if (!wanted.contains(path))
+            m_watcher.removePath(path);
+    for (const auto &path : std::as_const(wanted))
+        if (!watched.contains(path))
             m_watcher.addPath(path);
 
     QVariantList others;
@@ -222,8 +237,6 @@ bool Charts::remove(const QString &id) {
 QString Charts::towns() const { return QString::fromUtf8(readFile(m_paths.plugin + "/data/cities.tsv", 60000000)); }
 
 QNetworkReply *Charts::ask(const QList<QPair<QString, QString>> &query) {
-    if (m_reply)
-        m_reply->abort();
     m_trouble.clear();
     QUrl url(m_paths.wikidata);
     QUrlQuery items;
@@ -233,10 +246,24 @@ QNetworkReply *Charts::ask(const QList<QPair<QString, QString>> &query) {
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::UserAgentHeader, "Almanac/0.1");
     QNetworkReply *reply = m_network.get(request);
+    limitAnswer(reply, 1000000);
     connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
     m_reply = reply;
     emit foundChanged();
     return reply;
+}
+
+QJsonDocument Charts::answer(QNetworkReply *reply) {
+    if (reply != m_reply)
+        return {};
+    const auto result = reply->error() == QNetworkReply::NoError ? QJsonDocument::fromJson(reply->readAll()) : QJsonDocument();
+    if (!result.isObject() || result.object().contains("error")) {
+        m_retry.failed(reply);
+        settle("network");
+        return {};
+    }
+    m_retry.success();
+    return result;
 }
 
 void Charts::settle(const QString &trouble) {
@@ -246,13 +273,20 @@ void Charts::settle(const QString &trouble) {
 }
 
 void Charts::clearSearch() {
-    if (m_reply)
-        m_reply->abort();
+    if (m_reply) {
+        auto reply = m_reply.data();
+        m_reply.clear();
+        reply->abort();
+    }
     m_found.clear();
     settle({});
 }
 
 void Charts::search(const QString &name) {
+    if (busy())
+        return;
+    if (!m_retry.ready())
+        return settle("network");
     m_found.clear();
     // The search has a language of its own; a name is only ever a name.
     QString plain = name;
@@ -265,11 +299,10 @@ void Charts::search(const QString &name) {
                                 {"gsrsearch", plain + " haswbstatement:P31=Q5 haswbstatement:P569"},
                                 {"prop", "entityterms"}, {"wbetterms", "label|description"}, {"uselang", "en"}});
     connect(reply, &QNetworkReply::finished, this, [this, reply] {
-        if (reply != m_reply)
+        const auto result = answer(reply);
+        if (result.isNull())
             return;
-        if (reply->error() != QNetworkReply::NoError)
-            return settle("network");
-        const QJsonObject pages = QJsonDocument::fromJson(reply->read(1000000)).object().value("query").toObject().value("pages").toObject();
+        const QJsonObject pages = result.object().value("query").toObject().value("pages").toObject();
         QList<QPair<int, QVariantMap>> ranked;
         static const QRegularExpression shape("^Q[0-9]{1,12}$");
         for (const QJsonValue &value : pages) {
@@ -285,8 +318,8 @@ void Charts::search(const QString &name) {
     });
 }
 
-QDate Charts::birthDate(const QByteArray &json) {
-    const QJsonArray claims = QJsonDocument::fromJson(json).object().value("claims").toObject().value("P569").toArray();
+static QDate dateFromClaims(const QJsonObject &object) {
+    const QJsonArray claims = object.value("claims").toObject().value("P569").toArray();
     static const QRegularExpression shape("^\\+(\\d{4})-(\\d\\d)-(\\d\\d)T");
     QDate best;
     for (const QString rank : {"preferred", "normal"})
@@ -302,7 +335,15 @@ QDate Charts::birthDate(const QByteArray &json) {
     return best;
 }
 
+QDate Charts::birthDate(const QByteArray &json) {
+    return dateFromClaims(QJsonDocument::fromJson(json).object());
+}
+
 void Charts::add(const QString &id) {
+    if (busy())
+        return;
+    if (!m_retry.ready())
+        return settle("network");
     QVariantMap person;
     for (const QVariant &value : std::as_const(m_found))
         if (value.toMap().value("id") == id)
@@ -311,11 +352,10 @@ void Charts::add(const QString &id) {
         return;
     QNetworkReply *reply = ask({{"action", "wbgetclaims"}, {"format", "json"}, {"entity", id}, {"property", "P569"}});
     connect(reply, &QNetworkReply::finished, this, [this, reply, id, person] {
-        if (reply != m_reply)
+        const auto result = answer(reply);
+        if (result.isNull())
             return;
-        if (reply->error() != QNetworkReply::NoError)
-            return settle("network");
-        const QDate date = birthDate(reply->read(1000000));
+        const QDate date = dateFromClaims(result.object());
         if (!date.isValid() || date.year() < 1600 || date > QDate::currentDate())
             return settle("nodate");
         // Children of the famous are in there too, and are left alone.

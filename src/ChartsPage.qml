@@ -88,13 +88,12 @@ Item {
                 spacing: 2
                 boundsBehavior: Flickable.StopAtBounds
                 model: root.people
-                delegate: Rectangle {
+                delegate: Panel {
                     id: entry
                     required property var modelData
                     objectName: "person." + modelData.id
                     width: ListView.view.width
                     height: lines.implicitHeight + 18
-                    radius: Math.min(4, theme.radius)
                     color: root.person && root.mode === "" && modelData.id === root.person.id ? theme.colors.selection : "transparent"
                     Column {
                         id: lines
@@ -115,9 +114,9 @@ Item {
                     MouseArea { anchors.fill: parent; onClicked: root.choose(entry.modelData.id) }
                 }
             }
-            Button { objectName: "addYou"; visible: !root.haveYou; Layout.fillWidth: true; text: qsTr("Add yourself"); Material.roundedScale: theme.radius; onClicked: root.edit(true, null) }
-            Button { objectName: "addPerson"; Layout.fillWidth: true; text: qsTr("Add somebody"); Material.roundedScale: theme.radius; onClicked: root.edit(false, null) }
-            Button { objectName: "addFamous"; Layout.fillWidth: true; text: qsTr("Somebody famous"); Material.roundedScale: theme.radius; onClicked: root.mode = "famous" }
+            PixelButton { objectName: "addYou"; visible: !root.haveYou; Layout.fillWidth: true; text: qsTr("Add yourself"); onClicked: root.edit(true, null) }
+            PixelButton { objectName: "addPerson"; Layout.fillWidth: true; text: qsTr("Add somebody"); onClicked: root.edit(false, null) }
+            PixelButton { objectName: "addFamous"; Layout.fillWidth: true; text: qsTr("Somebody famous"); onClicked: root.mode = "famous" }
         }
 
         Flickable {
@@ -168,16 +167,16 @@ Item {
                             onChosen: value => root.comparing = value
                         }
                         Item { Layout.fillWidth: true }
-                        Button { objectName: "editPerson"; visible: !root.comparing; flat: true; text: qsTr("Edit"); Material.roundedScale: theme.radius; onClicked: root.edit(root.person.you, root.person) }
-                        Button { objectName: "removePerson"; visible: !root.comparing && !!root.person && !root.person.you; flat: true; text: qsTr("Remove"); Material.roundedScale: theme.radius; onClicked: root.removing = true }
+                        PixelButton { objectName: "editPerson"; visible: !root.comparing; flat: true; text: qsTr("Edit"); onClicked: root.edit(root.person.you, root.person) }
+                        PixelButton { objectName: "removePerson"; visible: !root.comparing && !!root.person && !root.person.you; flat: true; text: qsTr("Remove"); onClicked: root.removing = true }
                     }
                     RowLayout {
                         visible: root.removing && !root.comparing
                         Layout.fillWidth: true
                         spacing: 8
                         Text_ { text: root.person ? qsTr("Remove %1 and their birth details?").arg(root.nameOf(root.person)) : "" }
-                        Button { objectName: "reallyRemove"; text: qsTr("Remove"); Material.roundedScale: theme.radius; onClicked: { const id = root.person.id; root.choose(""); charts.remove(id) } }
-                        Button { text: qsTr("Keep"); flat: true; Material.roundedScale: theme.radius; onClicked: root.removing = false }
+                        PixelButton { objectName: "reallyRemove"; text: qsTr("Remove"); onClicked: { const id = root.person.id; root.choose(""); charts.remove(id) } }
+                        PixelButton { text: qsTr("Keep"); flat: true; onClicked: root.removing = false }
                     }
 
                     // One chart.
@@ -197,7 +196,7 @@ Item {
                             Layout.fillWidth: true
                             spacing: 10
                             Text_ { text: qsTr("The town's position is missing from these details, so the chart can't be worked out exactly. Pick the town again to put it right.") }
-                            Button { text: qsTr("Pick the town"); Material.roundedScale: theme.radius; onClicked: root.edit(root.person.you, root.person) }
+                            PixelButton { text: qsTr("Pick the town"); onClicked: root.edit(root.person.you, root.person) }
                         }
                         GridLayout {
                             visible: !!root.chart
@@ -295,6 +294,7 @@ Item {
                             ComboBox {
                                 id: with_
                                 objectName: "compareWith"
+                                background: Panel { implicitHeight: 44; edge: with_.activeFocus ? theme.accent : Qt.alpha(theme.foreground, 0.28) }
                                 Layout.fillWidth: true
                                 Layout.maximumWidth: 300
                                 model: root.others.map(p => root.nameOf(p))

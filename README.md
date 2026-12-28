@@ -9,7 +9,8 @@ the Omarchy bar.
   the feasts and named moons coming up. Solstices and equinoxes are worked out on
   your computer, to within a couple of minutes. South of the equator the wheel turns the other way
   round; the hemisphere is set on the Moon page.
-- **Garden:** pick a town to get the week's weather, its usual frost dates and rough
+- **Weather:** pick a town for the next twelve hours and the week. Choose the forecast source, turn on rain radar, keep links to weather sites, and share the town with Omarchy's own weather or the forecast with other programs.
+- **Garden:** uses the town from Weather to show the next twelve hours and the week's weather (click a day for more), its usual frost dates and rough
   growing zone, what to sow and plant now, and the old rules for planting by the Moon.
 - **Animals:** the birds and animals people see most around your town this month, which of
   them are best seen now, and what twenty familiar ones were said to foretell.
@@ -20,16 +21,24 @@ the Omarchy bar.
   they rate for spark, warmth, talk and staying power against random couples, and the links
   behind it. Charts with a birth time are exact to a few hundredths of a degree.
 - **Horoscope and Moon:** change how they look. Changes show on the bar straight away.
-- **Night sky:** the sky over your town, any time of any night: constellations, planets and
-  the Moon, when each planet is up, and the meteor showers and eclipses coming. Click
-  anything to see what it is, and drag the chart round to face another way. Times are in
-  your computer's time zone.
+- **Night sky:** look around from inside the Dome. Drag to turn and scroll to zoom.
+  The compass shows azimuth clockwise from true north and altitude above the horizon.
+  Click or search for a star, planet or constellation to follow it through the night.
+  Click empty sky to let go. Switch to Circle for the round chart held overhead.
+  Drag it round to face another way and click to learn about what you see.
+  Planet times, meteor showers and eclipses use your computer's time zone.
+  Immerse puts the dome on the whole screen. While a meteor shower is on, a lit box marks where its
+  meteors seem to come from; the streaks there are for show, not a count of the real ones.
 - **Dictionary:** what the holidays, moons, stars, animals, signs, planets, houses, cards and garden words
   mean, by subject or A to Z, each with a link to Wikipedia. Clicking a holiday or a moon
-  on the Today page explains it on the spot.
-- **Look:** the window follows the desktop's theme, or takes another installed Omarchy
-  theme, colors of your own from a color wheel, and one of four fonts each for titles and
-  text. The desktop itself is never changed. Kept in `~/.config/almanac/look.json`.
+  on the Today page explains it on the spot. Click a crop in Garden for its entry.
+  Animal and plant entries offer **Show a picture**. **Always show pictures** starts
+  off and is saved in `look.json`. The credit under a Wikimedia picture opens the article.
+- **Settings:** hide Tarot or Astrology if they aren't for you. Pick a style (Pixel, Plain,
+  Paper, Soft, or the desktop's own corners and font), pixel or line pictures, and the size
+  of everything. Colors follow the desktop's theme, another installed Omarchy theme, or a
+  color wheel. Eleven title fonts, each with a text font that goes with it. The desktop
+  itself is never changed. Kept in `~/.config/almanac/look.json`.
 
 ![Garden](docs/garden.png)
 
@@ -51,6 +60,7 @@ Any of them can be missing; its page says so.
 | Key | What it does |
 |---|---|
 | 1 – 9, 0 | Go to a page, in the order of the list |
+| , | Settings |
 | B | Sidebar with or without names |
 | / | Look something up in the dictionary |
 | I | More about the holiday |
@@ -59,31 +69,61 @@ Any of them can be missing; its page says so.
 | U | Use the deck |
 | L | See the cards one by one, or go back |
 | ← → | Go round the year, through the cards or the night |
+| M | The dome on the whole screen; Escape leaves |
+| V | Switch between Dome and Circle |
+| N E S W | Face north, east, south or west |
+| Shift + ← ↑ → ↓ | Look around the Dome |
+| + or − | Zoom in or out in the Dome |
+| F | Hide or show details in the Dome |
 | ? | Show or hide the shortcuts |
 | Q | Quit |
 
 ## What is sent where
 
-Nothing, until you search for a town. Then what you typed, and the position of the
-town you pick (rounded to about a kilometre), go to [Open-Meteo](https://open-meteo.com).
-The forecast is asked for again when you open or return to the window, at most once an
-hour. The town is kept in `~/.config/almanac/place.json`; "Forget my town" deletes it.
-Open-Meteo's free service is for non-commercial use.
+Nothing goes to a web service until you ask or enable a feature. Both searches wait
+for Search or Enter and need at least two characters. Neither keeps a search history.
 
-The Animals page asks nothing until you press "Look around". Then the town's position,
-rounded to about ten kilometres, goes to [iNaturalist](https://www.inaturalist.org) once a
-month, and the number of an animal when you click it. "Turn off" stops it and deletes the list.
-The night sky is worked out on your computer.
+| Service | What starts a request and what it sends | What Almanac keeps |
+| --- | --- | --- |
+| [Open-Meteo town search](https://geocoding-api.open-meteo.com) | One request per submitted town name, up to 80 characters. | Matches in memory. Picking a town saves it in `~/.config/almanac/place.json`. |
+| [Open-Meteo forecast](https://api.open-meteo.com) | Picking a town sends its coordinates to two decimal places. Opening or returning to the window checks for a forecast at least an hour old, dated in the future or saved without hours. One request if needed. Try again can ask sooner. | The last good forecast, including the past week's rain, in `weather.json` in the app cache. Times follow the town's clock. |
+| Other forecast sources | Choosing one under Weather, Sources and sharing: Open-Meteo with a customer key, [OpenWeather](https://openweathermap.org), [Pirate Weather](https://pirateweather.net) or the [US National Weather Service](https://www.weather.gov). It then gets the forecast requests above instead, same rounding, plus your key if it needs one. At most 100 requests a day go to a source with a key. | The forecast, as above. The key goes in your keyring through `secret-tool` and nowhere else; without it, the key is forgotten when the app closes. Daily counts are in `~/.local/state/almanac/requests.json`. |
+| [RainViewer](https://www.rainviewer.com) radar | Off until you turn it on. While Weather is in view it asks for the list of pictures at most every ten minutes, and for up to four map squares round the town for each of six pictures. The squares are about 300 km wide or less. | The list and squares in `radar` in the app cache, for a day. Free for personal use. |
+| [Open-Meteo archive](https://archive-api.open-meteo.com) | The same checks ask once for twenty complete years of daily lows if the town has no frost and zone estimates. Same rounding. | Just the estimates in the same cache, until the town changes or the cache is cleared. |
+| [iNaturalist sightings](https://www.inaturalist.org) | Look around turns this on. While Animals is in view, up to four requests per attempt send coordinates to one decimal place and a 50 km radius. Birds and other animals each have one query for this month and one for all months. | Two lists in `wildlife.json` in the app cache, reused for the same rounded position and calendar month. Turn off deletes them. |
+| iNaturalist descriptions and photos | With Look around on, opening a sighting sends its taxon number to iNaturalist. The same answer gives the photo address. Almanac requests the medium image from `inaturalist-open-data.s3.amazonaws.com` or `static.inaturalist.org` only when a license code and credit are present. | The description and credit stay in the open entry. The image goes in the photo cache. |
+| Wikipedia and Wikimedia Commons | **Show a picture** sends the English article title to `en.wikipedia.org` for a page summary and asks `upload.wikimedia.org` for the thumbnail. **Always show pictures** does this on opening animal and plant entries. Neither request includes your location or search text. | The summary and thumbnail share the photo cache. |
+| [Wikidata](https://www.wikidata.org) | In Somebody famous, one request for the submitted name and one for the selected result's ID to get a birth date. | Matches in memory. Adding someone saves the chart locally. |
 
-Birth details never leave your computer. Yours are the horoscope plugin's own
-(`~/.local/state/baldur.horoscope/birth.json`), so the bar follows a change; everybody
-else's are in `~/.local/share/almanac/people.json`, which only you can read. "Somebody
-famous" sends the name you type to [Wikidata](https://www.wikidata.org) and gets back a birth date.
+A failed request waits for another visit or action. During one run, successive failures
+make Almanac wait at least 1, 5, 15 and then 60 minutes between attempts. A rate limit
+(HTTP 429) means at least five minutes. A longer Retry-After wins. There is no retry
+timer. Even with constant returns, a failing forecast or archive can start at most
+four times in the first hour, then once an hour. Requests already sent can finish
+in the background. Further sightings requests wait until Animals is back in view.
 
-"Read more on Wikipedia" opens the article in your browser.
+Pictures use HTTPS, including redirects. Each download is limited to 3 MB.
+Almanac keeps the newest files in `$XDG_CACHE_HOME/almanac/photos` up to 40 MB,
+removing the oldest first. Turning off pictures stops automatic lookups. To clear
+saved pictures and summaries, delete that folder.
+
+The app cache defaults to `~/.cache/almanac`. Forget my town deletes the town,
+weather and sightings. Open-Meteo's free service is for non-commercial use.
+The night sky and the birth town search run locally. Your own birth details stay in
+`~/.local/state/baldur.horoscope/birth.json`, shared with the horoscope plugin.
+Other charts stay in `~/.local/share/almanac/people.json`, readable only by you.
+Wikipedia and source links open in your browser when clicked.
 
 Frost dates come from the lowest temperature of each day in the last twenty years. The
 growing zone uses the US hardiness scale, but is an estimate, not the official map.
+
+## The forecast for other programs
+
+With "Save the forecast for other apps" on, each new forecast is written to
+`~/.local/state/almanac/weather.json`, readable only by you: `source`, `updated`
+(milliseconds since 1970), `now`, `today` and the next twelve `hours`. Temperatures are
+in Celsius, rain in millimetres, wind in km/h, `code` is a WMO weather code, and times
+are the town's own clock written as if it were UTC. Missing values are left out.
 
 ## Decks
 
@@ -103,6 +143,8 @@ Needs CMake and Qt 6. The tests also need `jq`. Settings are changed with
 
 - Titles: [Manaspace](https://zone38.net/font/) by codeman38, after the lettering in *Secret of Mana*.
 - Text: [Departure Mono](https://departuremono.com) by Helena Zhang, SIL Open Font License.
+- Fonts from [Google Fonts](https://github.com/google/fonts), under the SIL Open Font License: Pixelify Sans,
+  VT323, EB Garamond, Inter, Nunito, Lexend, and the signs and planets from Noto Sans Symbols (cut down to those).
 - Also under the SIL Open Font License: [Literata](https://github.com/googlefonts/literata),
   [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/) by the Braille Institute, and
   [IM Fell English](https://iginomarini.com/fell/) by Igino Marini.
@@ -114,5 +156,7 @@ Needs CMake and Qt 6. The tests also need `jq`. Settings are changed with
   descriptions are from Wikipedia, CC BY-SA.
 - Weather data by [Open-Meteo.com](https://open-meteo.com), CC BY 4.0.
 - Astronomy after Jean Meeus, *Astronomical Algorithms*.
+
+The small pictures are drawn by `tools/pixels.py`.
 
 The fonts' licenses are beside them in `src/fonts`. The rest is MIT.

@@ -147,6 +147,7 @@ const URANUS_GM = 0.1292024916781969e-07;
 const NEPTUNE_GM = 0.1524358900784276e-07;
 const PLUTO_GM = 0.2188699765425970e-11;
 const MOON_GM = EARTH_GM / EARTH_MOON_MASS_RATIO;
+export var Body;
 /**
  * @brief Returns the product of mass and universal gravitational constant of a Solar System body.
  *
@@ -249,7 +250,6 @@ export function AngleBetween(a, b) {
  *
  * @enum {string}
  */
-export var Body;
 (function (Body) {
     Body["Sun"] = "Sun";
     Body["Moon"] = "Moon";

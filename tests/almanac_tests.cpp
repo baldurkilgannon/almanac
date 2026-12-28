@@ -1,9 +1,15 @@
+#include <QRawFont>
+#include <QGlyphRun>
+#include <QTextLayout>
+#include <QDirIterator>
 #include <QDir>
 #include <QFile>
 #include <QFontDatabase>
 #include <QImage>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QBuffer>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QQmlApplicationEngine>
@@ -28,6 +34,7 @@
 #include "fonts.h"
 #include "charts.h"
 #include "look.h"
+#include "photos.h"
 #include "theme.h"
 #include "translator.h"
 #include "weather.h"
@@ -112,6 +119,8 @@ struct FakeWeather {
     QTcpServer server;
     QStringList asked;
     bool broken = false;
+    QByteArray status = "200 OK";
+    QByteArray extra;
     FakeWeather() {
         server.listen(QHostAddress::LocalHost);
         QObject::connect(&server, &QTcpServer::newConnection, &server, [this] {
@@ -119,8 +128,36 @@ struct FakeWeather {
             QObject::connect(socket, &QTcpSocket::readyRead, socket, [this, socket] {
                 const QString line = QString::fromUtf8(socket->readAll()).section(' ', 1, 1);
                 asked << line;
-                const QByteArray body = broken ? QByteArray("<html>") : answer(line);
-                socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                QByteArray body = broken ? QByteArray("<html>") : answer(line) + extra;
+                QByteArray headers = status;
+                if (line.startsWith("/api/rest_v1/page/summary/"))
+                    body = R"({"thumbnail":{"source":"https://upload.wikimedia.org/photo"},"content_urls":{"desktop":{"page":"https://en.wikipedia.org/wiki/Bird"}}})";
+                if (line.endsWith("/Tomato"))
+                    body = R"({"thumbnail":{"source":"https://thumb.wikimedia.org/wikipedia/commons/thumb/test.jpg?utm_source=test"},"content_urls":{"desktop":{"page":"https://en.wikipedia.org/wiki/Tomato"}}})";
+                if (line.endsWith("/Bad_link"))
+                    body.replace("https://en.wikipedia.org/wiki/Bird", "https://example.invalid/wiki/Bird");
+                if (line.endsWith("/No_picture"))
+                    body = "{}";
+                if (line == "/downgrade")
+                    headers = "302 Found\r\nLocation: http://static.inaturalist.org/photo";
+                if (line == "/redirect")
+                    headers = "302 Found\r\nLocation: https://example.invalid/no";
+                if (line == "/safe")
+                    headers = "302 Found\r\nLocation: /photo";
+                if (line == "/photo" || line == "/invalid" || line == "/large" || line == "/wikipedia/commons/thumb/test.jpg") {
+                    headers += "\r\nContent-Type: image/png";
+                    if (line != "/invalid") {
+                        QImage image(1280, 600, QImage::Format_RGB32);
+                        image.fill(Qt::darkCyan);
+                        body.clear();
+                        QBuffer buffer(&body);
+                        buffer.open(QIODevice::WriteOnly);
+                        image.save(&buffer, "PNG");
+                        if (line == "/large")
+                            body.append(3000001, ' ');
+                    }
+                }
+                socket->write("HTTP/1.1 " + headers + "\r\nConnection: close\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
                 socket->disconnectFromHost();
             });
         });
@@ -138,8 +175,32 @@ struct FakeWeather {
                                            : R"({"results":[{"count":1000,"taxon":{"id":7}},{"count":10,"taxon":{"id":8}}]})";
         if (line.startsWith("/wild/observations"))
             return R"({"results":[{"count":3,"taxon":{"id":11,"name":"Vulpes","preferred_common_name":"Red Fox","iconic_taxon_name":"Mammalia"}}]})";
+        if (line.startsWith("/wild/taxa/8"))
+            return R"({"results":[{"default_photo":{"medium_url":"https://static.inaturalist.org/photo","license_code":"","attribution":"Test"}}]})";
         if (line.startsWith("/wild/taxa/7"))
-            return R"({"results":[{"wikipedia_url":"http://en.wikipedia.org/wiki/Test_gull","wikipedia_summary":"The <b>test gull</b> is a bird &amp; lives by the sea in many countries of the world. It eats..."}]})";
+            return R"({"results":[{"default_photo":{"medium_url":"https://static.inaturalist.org/photo","license_code":"cc-by","attribution":"Test & <credit>"},"wikipedia_url":"http://en.wikipedia.org/wiki/Test_gull","wikipedia_summary":"The <b>test gull</b> is a bird &amp; lives by the sea in many countries of the world. It eats..."}]})";
+        if (line.contains("bad-key"))
+            return R"({"cod":401})";
+        if (line.startsWith("/onecall"))
+            return R"({"timezone":"America/New_York","timezone_offset":-18000,"current":{"dt":1767283200,"temp":3,"weather":[{"id":601,"icon":"13d"}]},"hourly":[{"dt":1767283200,"temp":3,"pop":0.4,"wind_speed":10,"weather":[{"id":500,"icon":"10n"}]}],"daily":[{"dt":1767283200,"sunrise":1767270000,"temp":{"min":-2,"max":5},"rain":1.5,"weather":[{"id":804}]}]})";
+        if (line.startsWith("/pirate/"))
+            return R"({"timezone":"America/New_York","offset":-5,"currently":{"time":1767283200,"temperature":3,"icon":"rain"},"hourly":{"data":[{"time":1767283200,"temperature":3,"humidity":0.5,"icon":"partly-cloudy-night"}]},"daily":{"data":[{"time":1767243600,"temperatureMax":5,"temperatureMin":-2,"precipIntensity":0.5,"icon":"snow"}]}})";
+        if (line.startsWith("/points/"))
+            return R"({"properties":{"forecast":"https://api.weather.gov/daily","forecastHourly":"https://api.weather.gov/hourly","timeZone":"America/New_York"}})";
+        if (line.startsWith("/daily"))
+            return R"({"properties":{"periods":[{"startTime":"2026-01-01T06:00:00-05:00","isDaytime":true,"temperature":50,"temperatureUnit":"F","shortForecast":"Mostly Sunny"},{"startTime":"2026-01-01T18:00:00-05:00","isDaytime":false,"temperature":32,"temperatureUnit":"F","shortForecast":"Clear"}]}})";
+        if (line.startsWith("/hourly"))
+            return R"({"properties":{"periods":[{"startTime":"2026-01-01T11:00:00-05:00","isDaytime":true,"temperature":41,"temperatureUnit":"F","windSpeed":"5 to 10 mph","windDirection":"S","shortForecast":"Light Rain"}]}})";
+        if (line.startsWith("/public/weather-maps.json"))
+            return QString(R"({"host":"https://tilecache.rainviewer.com","radar":{"past":[{"time":%1,"path":"/v2/radar/abc123"}]}})").arg(QDateTime::currentSecsSinceEpoch() - 600).toUtf8();
+        if (line.startsWith("/v2/radar/")) {
+            QImage tile(256, 256, QImage::Format_ARGB32);
+            tile.fill(Qt::blue);
+            QByteArray bytes;
+            QBuffer buffer(&bytes);
+            tile.save(&buffer, "PNG");
+            return bytes;
+        }
         const QDate today = QDate::currentDate();
         if (line.startsWith("/search"))
             return R"({"results":[{"name":"Testby","admin1":"North","country":"Denmark","country_code":"DK","latitude":55.12345,"longitude":10.98765},{"name":"<b>Odd</b>","latitude":1,"longitude":2},{"name":"Nowhere"}]})";
@@ -151,8 +212,15 @@ struct FakeWeather {
                 zeros << "2";
             }
             const QString z = zeros.join(',');
-            return QString(R"({"current":{"time":"%1T12:00","temperature_2m":7.5,"weather_code":61},"daily":{"time":[%2],"weather_code":[%3],"temperature_2m_max":[%3],"temperature_2m_min":[%4],"precipitation_sum":[%3],"precipitation_probability_max":[%3]}})")
-                .arg(today.toString(Qt::ISODate), dates.join(','), z, lows.join(',')).toUtf8();
+            QStringList times, warm, humid;
+            for (int i = 0; i < 14 * 24; ++i) {
+                times << '"' + today.addDays(i / 24 - 7).toString(Qt::ISODate) + QString("T%1:00\"").arg(i % 24, 2, 10, QChar('0'));
+                warm << QString::number(i % 24);
+                humid << (i % 2 ? "60" : "80");
+            }
+            const QString w = warm.join(',');
+            return QString(R"({"current":{"time":"%1T12:00","temperature_2m":7.5,"weather_code":61},"daily":{"time":[%2],"weather_code":[%3],"temperature_2m_max":[%3],"temperature_2m_min":[%4],"precipitation_sum":[%3],"precipitation_probability_max":[%3],"wind_speed_10m_max":[%3],"wind_direction_10m_dominant":[%3],"sunrise":["%1T08:30"]},"hourly":{"time":[%5],"temperature_2m":[%6],"weather_code":[%6],"precipitation_probability":[%6],"relative_humidity_2m":[%7],"is_day":[%6]},"utc_offset_seconds":%8})")
+                .arg(today.toString(Qt::ISODate), dates.join(','), z, lows.join(','), times.join(','), w, humid.join(','), QString::number(QDateTime::currentDateTime().offsetFromUtc())).toUtf8();
         }
         // Two years with frost to 10 April and from 20 October.
         for (QDate d(2024, 1, 1); d.year() < 2026; d = d.addDays(1)) {
@@ -177,10 +245,30 @@ struct FakeWeather {
         paths.settings = dir + "/config/place.json";
         paths.cache = dir + "/cache/weather.json";
         paths.omarchyPlace = dir + "/omarchy.json";
-        paths.forecastUrl = root + "/forecast";
+        paths.testRoot = root;
+        paths.state = dir + "/state";
+        paths.secretTool = dir + "/secret-tool";
+        paths.locationTool = dir + "/location";
         paths.archiveUrl = root + "/archive";
         paths.searchUrl = root + "/search";
         return paths;
+    }
+};
+
+// Exercise the real URL checks, then route every accepted request to the fixture.
+struct PhotoNetwork : QNetworkAccessManager {
+    explicit PhotoNetwork(FakeWeather &service) : port(service.server.serverPort()) {}
+    int port;
+    QList<QNetworkRequest> sent;
+    QNetworkReply *createRequest(Operation op, const QNetworkRequest &request, QIODevice *body) override {
+        sent << request;
+        auto local = request;
+        auto url = request.url();
+        url.setScheme("http");
+        url.setHost("127.0.0.1");
+        url.setPort(port);
+        local.setUrl(url);
+        return QNetworkAccessManager::createRequest(op, local, body);
     }
 };
 
@@ -473,6 +561,296 @@ private slots:
         QVERIFY(Weather::climateFrom(QDate(), {}, false).isEmpty());
     }
 
+    void retryTimes() {
+        const auto now = QDateTime::fromString("2026-01-01T00:00:00Z", Qt::ISODate);
+        QCOMPARE(Retry::delay(0, 500, {}, now), 60);
+        QCOMPARE(Retry::delay(1, 500, {}, now), 300);
+        QCOMPARE(Retry::delay(2, 500, {}, now), 900);
+        QCOMPARE(Retry::delay(8, 500, {}, now), 3600);
+        QCOMPARE(Retry::delay(0, 429, {}, now), 300);
+        QCOMPARE(Retry::delay(0, 429, "7200", now), 7200);
+        QCOMPARE(Retry::delay(0, 503, "Thu, 01 Jan 2026 01:00:00 GMT", now), 3601);
+    }
+
+    void searchesWaitAndLimitAnswers() {
+        QTemporaryDir dir;
+        FakeWeather service;
+        Weather weather(service.paths(dir.path()));
+        Charts charts(service.chartPaths(dir.path()));
+        weather.search(" x ");
+        charts.search(" x ");
+        service.status = "429 Too Many Requests\r\nRetry-After: 7200";
+        for (int i = 0; i < 10; ++i) {
+            weather.search("test");
+            charts.search("test");
+        }
+        QTRY_VERIFY(weather.searchFailed() && !charts.busy());
+        QCOMPARE(charts.trouble(), QString("network"));
+        weather.search("test");
+        charts.search("test");
+        QTest::qWait(100);
+        QCOMPARE(service.asked.size(), 2);
+
+        service.status = "200 OK";
+        service.extra = QByteArray(250000, ' ');
+        Weather other(service.paths(dir.path()));
+        other.search("test");
+        QTRY_VERIFY(other.searchFailed());
+        QVERIFY(other.found().isEmpty());
+        QCOMPARE(service.asked.size(), 3);
+    }
+
+    void savedForecastAndTownTime() {
+        QTemporaryDir dir;
+        FakeWeather service;
+        auto paths = service.paths(dir.path());
+        const QJsonObject place{{"name", "Testby"}, {"latitude", 1}, {"longitude", 2}};
+        QDir().mkpath(QFileInfo(paths.settings).path());
+        QDir().mkpath(QFileInfo(paths.cache).path());
+        QVERIFY(write(paths.settings, QJsonDocument(place).toJson()));
+        auto forecast = QJsonDocument::fromJson(FakeWeather::answer("/forecast")).object();
+        forecast["timezone"] = "CET";
+        forecast["current"] = QJsonObject{{"time", "2026-03-29T03:00"}, {"temperature_2m", 5}};
+        forecast["daily"] = QJsonObject{{"time", QJsonArray{"2026-03-29"}}, {"temperature_2m_min", QJsonArray{1}},
+                                        {"temperature_2m_max", QJsonArray{9}}, {"sunrise", QJsonArray{"2026-03-29T06:30"}}};
+        forecast["hourly"] = QJsonObject{{"time", QJsonArray{"2026-03-29T01:00", "2026-03-29T02:00", "2026-03-29T03:00"}},
+                                         {"temperature_2m", QJsonArray{4, 4, 5}}};
+        forecast["utc_offset_seconds"] = 3600;
+        for (bool old : {false, true}) {
+            if (old)
+                forecast.remove("hourly");
+            auto cache = place;
+            cache["forecast"] = QString::fromUtf8(QJsonDocument(forecast).toJson());
+            cache["updated"] = double(QDateTime::currentMSecsSinceEpoch() + (old ? 0 : 86400000));
+            cache["climate"] = QJsonObject{{"years", 20}, {"zone", "8a"}};
+            QVERIFY(write(paths.cache, QJsonDocument(cache).toJson()));
+            Weather weather(paths);
+            weather.setForeground(false);
+            weather.refresh(true);
+            QVERIFY(!weather.busy());
+            QCOMPARE(weather.hours().size(), old ? 0 : 2);
+            const auto day = weather.days().first().toMap();
+            QCOMPARE(weather.dayName(day.value("date").toDouble(), "yyyy-MM-dd"), QString("2026-03-29"));
+            QCOMPARE(weather.clock(day.value("sunrise").toDouble()), QLocale().toString(QTime(6, 30), QLocale::ShortFormat));
+            QCOMPARE(weather.updated() == 0, old);
+            const auto stamp = [](const QString &iso) { return QDateTime::fromString(iso, Qt::ISODate).toMSecsSinceEpoch(); };
+            QCOMPARE(weather.townHour(stamp("2026-03-29T00:30Z")), stamp("2026-03-29T01:00Z"));
+            QCOMPARE(weather.townHour(stamp("2026-03-29T01:30Z")), stamp("2026-03-29T03:00Z"));
+            QCOMPARE(weather.townHour(stamp("2026-10-25T01:30Z")), stamp("2026-10-25T02:00Z"));
+            weather.setForeground(true);
+            QTRY_VERIFY(!weather.busy());
+            weather.setForeground(true);
+            QVERIFY(!weather.busy());
+            QCOMPARE(weather.hours().size(), 168);
+        }
+        QCOMPARE(service.asked.size(), 2);
+        QCOMPARE(service.asked.filter("/forecast").size(), 2);
+    }
+
+    void secondTownIsAskedForAtOnce() {
+        QTemporaryDir dir;
+        FakeWeather service;
+        Weather weather(service.paths(dir.path()));
+        for (int i = 1; i < 3; ++i) {
+            weather.choose({{"name", "Testby"}, {"latitude", i}, {"longitude", 2}});
+            QTRY_VERIFY(!weather.busy());
+            QCOMPARE(weather.days().size(), 7);
+            QCOMPARE(service.asked.filter("/forecast").size(), i);
+        }
+    }
+
+    void weatherSourcesAndKeys() {
+        QTemporaryDir dir;
+        FakeWeather service;
+        const auto paths = service.paths(dir.path());
+        // Stands in for the keyring: notes its arguments, and keeps what it is told.
+        QVERIFY(write(paths.secretTool, "#!/bin/sh\ncd \"$(dirname \"$0\")\"\necho \"$@\" >> arguments\nif [ \"$1\" = store ]; then cat > kept; else cat kept; fi\n"));
+        QFile::setPermissions(paths.secretTool, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        {
+            Weather weather(paths);
+            weather.choose({{"name", "Testby"}, {"country", "US"}, {"latitude", 40}, {"longitude", -75}});
+            QTRY_VERIFY(!weather.busy());
+            weather.useSource("OpenWeather", "bad-key");
+            QTRY_VERIFY(!weather.busy());
+            // A failed test changes nothing and doesn't stop the source in use.
+            QCOMPARE(weather.source(), QString("Open-Meteo"));
+            QVERIFY(weather.problem().isEmpty() && !weather.property("notice").toString().isEmpty());
+            QCOMPARE(weather.days().size(), 7);
+
+            weather.useSource("OpenWeather", "tell-nobody");
+            QTRY_VERIFY(!weather.busy());
+            QCOMPARE(weather.source(), QString("OpenWeather"));
+            auto day = weather.days().first().toMap(), hour = weather.hours().first().toMap();
+            QCOMPARE(day["high"].toDouble(), 5.0);
+            QCOMPARE(day["rain"].toDouble(), 1.5);
+            QCOMPARE(day["code"].toInt(), 3);
+            QCOMPARE(weather.now()["code"].toInt(), 73);
+            QCOMPARE(hour["wind"].toDouble(), 36.0);
+            QCOMPARE(hour["chance"].toDouble(), 40.0);
+            QCOMPARE(QDateTime::fromMSecsSinceEpoch(hour["time"].toLongLong(), QTimeZone::UTC).time(), QTime(11, 0));
+            QVERIFY(!day.contains("uv"));
+
+            weather.useSource("Pirate Weather", "tell-nobody");
+            QTRY_VERIFY(!weather.busy());
+            QCOMPARE(weather.source(), QString("Pirate Weather"));
+            day = weather.days().first().toMap();
+            QCOMPARE(day["rain"].toDouble(), 12.0);
+            QCOMPARE(day["code"].toInt(), 73);
+            QCOMPARE(weather.hours().first().toMap()["humidity"].toDouble(), 50.0);
+
+            weather.setSharing(true);
+            const QString shared = paths.state + "/weather.json";
+            QCOMPARE(QFile::permissions(shared) & (QFile::ReadGroup | QFile::ReadOther), QFile::Permissions());
+            QCOMPARE(readCatalog(shared)["source"].toString(), QString("Pirate Weather"));
+        }
+        // The next start gets the key from the keyring; it is in no other file.
+        {
+            Weather again(paths);
+            QTRY_VERIFY(!again.busy());
+            const auto before = service.asked.size();
+            again.refresh(true);
+            QTRY_VERIFY(!again.busy());
+            QCOMPARE(service.asked.size(), before + 1);
+            QVERIFY(service.asked.last().contains("/pirate/tell-nobody/40.00,-75.00"));
+        }
+        QDirIterator files(dir.path(), QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
+        int holding = 0;
+        while (files.hasNext()) {
+            QFile file(files.next());
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            holding += file.readAll().contains("tell-nobody");
+        }
+        QCOMPARE(holding, 1);
+
+        // A keyed source stops at a hundred a day, also after a restart.
+        auto counts = readCatalog(paths.state + "/requests.json");
+        auto entry = counts["Pirate Weather"].toObject();
+        QCOMPARE(entry["calls"].toInt(), 2);
+        entry["calls"] = 100;
+        counts["Pirate Weather"] = entry;
+        QVERIFY(write(paths.state + "/requests.json", QJsonDocument(counts).toJson()));
+        Weather capped(paths);
+        QTRY_VERIFY(!capped.busy());
+        const auto before = service.asked.size();
+        capped.refresh(true);
+        QVERIFY(!capped.busy());
+        QCOMPARE(service.asked.size(), before);
+
+        capped.useSource("NWS");
+        QTRY_VERIFY(!capped.busy());
+        QCOMPARE(capped.source(), QString("NWS"));
+        QCOMPARE(capped.days().first().toMap()["high"].toDouble(), 10.0);
+        QCOMPARE(capped.days().first().toMap()["low"].toDouble(), 0.0);
+        QCOMPARE(capped.now()["windFrom"].toDouble(), 180.0);
+        // Outside the US it hands over to Open-Meteo rather than leaving no weather.
+        capped.choose({{"name", "Testby"}, {"country", "DK"}, {"latitude", 55}, {"longitude", 11}});
+        QTRY_VERIFY(!capped.busy());
+        QCOMPARE(capped.source(), QString("Open-Meteo"));
+        QCOMPARE(capped.days().size(), 7);
+    }
+
+    void radarOnlyWhenOnAndInView() {
+        QTemporaryDir dir;
+        FakeWeather service;
+        Weather weather(service.paths(dir.path()));
+        weather.choose({{"name", "Testby"}, {"latitude", 55}, {"longitude", 11}});
+        QTRY_VERIFY(!weather.busy());
+        service.asked.clear();
+        auto *radar = weather.radar();
+        radar->view(true);
+        radar->view(false);
+        radar->setEnabled(true);
+        QTest::qWait(50);
+        QVERIFY(service.asked.isEmpty());
+        radar->view(true);
+        QTRY_COMPARE_WITH_TIMEOUT(radar->frames().size(), 1, 12000);
+        QCOMPARE(service.asked.filter("weather-maps").size(), 1);
+        QCOMPARE(service.asked.filter("/256/7/").size(), 4);
+        // Coming back within ten minutes asks for nothing.
+        const auto before = service.asked.size();
+        radar->view(false);
+        radar->view(true);
+        QTest::qWait(50);
+        QCOMPARE(service.asked.size(), before);
+    }
+
+    void wildlifePausesBetweenRequests() {
+        QTemporaryDir dir;
+        FakeWeather service;
+        Weather weather(service.paths(dir.path()));
+        weather.setForeground(false);
+        weather.choose({{"name", "Testby"}, {"latitude", 1}, {"longitude", 2}});
+        Wildlife wildlife(&weather, service.wildPaths(dir.path()));
+        wildlife.setOn(true);
+        wildlife.setViewing(false);
+        QTRY_VERIFY(!wildlife.busy());
+        QCOMPARE(service.asked.size(), 1);
+        wildlife.setViewing(true);
+        QTRY_COMPARE(wildlife.birds().size(), 2);
+        QCOMPARE(service.asked.size(), 4);
+        wildlife.describe(7);
+        wildlife.describe(7);
+        QTRY_VERIFY(!wildlife.busy());
+        QCOMPARE(service.asked.size(), 5);
+    }
+
+    void forgetStopsSightings() {
+        QTemporaryDir dir;
+        FakeWeather service;
+        Weather weather(service.paths(dir.path()));
+        weather.setForeground(false);
+        weather.choose({{"name", "Testby"}, {"latitude", 1}, {"longitude", 2}});
+        Wildlife wildlife(&weather, service.wildPaths(dir.path()));
+        wildlife.setOn(true);
+        weather.forget();
+        QTRY_VERIFY(!wildlife.busy());
+        QCOMPARE(service.asked.size(), 1);
+        QVERIFY(wildlife.birds().isEmpty());
+        QVERIFY(!QFile::exists(service.wildPaths(dir.path()).cache));
+    }
+
+    void badArchiveKeepsForecast() {
+        QTemporaryDir dir;
+        FakeWeather service;
+        auto paths = service.paths(dir.path());
+        paths.archiveUrl = paths.searchUrl; // Valid JSON without any lows.
+        Weather weather(paths);
+        weather.choose({{"name", "Testby"}, {"latitude", 1}, {"longitude", 2}});
+        QTRY_VERIFY(!weather.busy());
+        QVERIFY(!weather.problem().isEmpty());
+        QCOMPARE(weather.days().size(), 7);
+        QVERIFY(weather.climate().isEmpty());
+        for (int i = 0; i < 20; ++i) {
+            weather.setForeground(false);
+            weather.setForeground(true);
+            weather.refresh(true);
+            QVERIFY(!weather.busy());
+        }
+        QCOMPARE(service.asked.size(), 2);
+    }
+
+    void failedRequestsWait() {
+        QTemporaryDir dir;
+        FakeWeather service;
+        service.broken = true;
+        Weather weather(service.paths(dir.path()));
+        weather.choose({{"name", "Testby"}, {"latitude", 1}, {"longitude", 2}});
+        Wildlife wildlife(&weather, service.wildPaths(dir.path()));
+        wildlife.setOn(true);
+        for (int i = 0; i < 20; ++i) {
+            QTRY_VERIFY(!weather.busy() && !wildlife.busy());
+            weather.refresh();
+            wildlife.refresh();
+        }
+        QTRY_VERIFY(!weather.busy() && !wildlife.busy());
+        QCOMPARE(service.asked.filter("/forecast").size(), 1);
+        QCOMPARE(service.asked.filter("/archive").size(), 1);
+        QCOMPARE(service.asked.filter("/wild").size(), 1);
+        QVERIFY(!wildlife.problem().isEmpty());
+        QVERIFY(!QFile::exists(service.wildPaths(dir.path()).cache));
+        QCOMPARE(service.asked.size(), 3);
+    }
+
     void weatherAsksOnlyOnceATownIsPicked() {
         QTemporaryDir dir;
         FakeWeather service;
@@ -489,6 +867,12 @@ private slots:
             QTRY_VERIFY(!weather.climate().isEmpty() && !weather.days().isEmpty());
             QCOMPARE(weather.days().size(), 7);
             QCOMPARE(weather.rainBefore(), 14.0);
+            // Hours from the start of today; what the answer lacks is left out.
+            QCOMPARE(weather.hours().size(), 7 * 24);
+            QCOMPARE(weather.hours().first().toMap().value("time").toDouble(), weather.days().first().toMap().value("date").toDouble());
+            QVERIFY(!weather.hours().first().toMap().value("light").toBool());
+            QCOMPARE(weather.days().first().toMap().value("humidity").toDouble(), 70.0);
+            QVERIFY(!weather.days().first().toMap().contains("uv"));
             QCOMPARE(weather.climate().value("lastFrost").toInt(), 100);
             QVERIFY(!weather.imperial());
             // Rounded before it is sent.
@@ -497,6 +881,7 @@ private slots:
         // The next start reads what was kept and asks for nothing.
         const int before = service.asked.size();
         Weather again(service.paths(dir.path()));
+        again.setForeground(true);
         QCOMPARE(again.place().value("name").toString(), QString("Testby"));
         QCOMPARE(again.days().size(), 7);
         QCOMPARE(again.climate().value("lastFrost").toInt(), 100);
@@ -512,6 +897,55 @@ private slots:
         QVERIFY(again.days().isEmpty());
         QVERIFY(!QFile::exists(dir.path() + "/config/place.json"));
         QVERIFY(!QFile::exists(dir.path() + "/cache/weather.json"));
+    }
+
+    void pictures() {
+        QTemporaryDir dir;
+        FakeWeather service;
+        PhotoNetwork network(service);
+        Photos photos(dir.path(), &network);
+        QSignalSpy ready(&photos, &Photos::ready);
+        for (const auto url : {"http://static.inaturalist.org/photo", "https://upload.wikimedia.org.invalid/photo",
+                               "https://user@upload.wikimedia.org/photo", "file:///photo", "https://upload.wikimedia.org:444/photo"})
+            photos.show(QString("photo:") + url);
+        QCOMPARE(network.sent.size(), 0);
+        ready.clear();
+        photos.show("wiki:Test bird");
+        photos.show("wiki:Test bird");
+        QTRY_COMPARE(ready.size(), 2);
+        QCOMPARE(service.asked, QStringList({"/api/rest_v1/page/summary/Test_bird", "/photo"}));
+        QCOMPARE(network.sent.first().url().host(), "en.wikipedia.org");
+        QCOMPARE(network.sent.last().rawHeader("User-Agent"), "Almanac/0.1");
+        QCOMPARE(ready.first()[2].toString(), "https://en.wikipedia.org/wiki/Bird");
+        const auto bytes = QByteArray::fromBase64(ready.first()[1].toByteArray().split(',').last());
+        QCOMPARE(QImage::fromData(bytes).size(), QSize(640, 300));
+        Photos again(dir.path(), &network);
+        QSignalSpy cached(&again, &Photos::ready);
+        again.show("wiki:Test bird");
+        QCOMPARE(cached.size(), 1);
+        QCOMPARE(network.sent.size(), 2);
+        for (const auto key : {"wiki:No picture", "wiki:Bad link", "photo:https://static.inaturalist.org/redirect",
+                               "photo:https://static.inaturalist.org/downgrade", "photo:https://static.inaturalist.org/invalid",
+                               "photo:https://static.inaturalist.org/large", "photo:https://static.inaturalist.org/other"}) {
+            ready.clear();
+            const auto before = network.sent.size();
+            photos.show(key);
+            QTRY_COMPARE(ready.size(), 1);
+            QVERIFY(ready.first()[1].toString().isEmpty());
+            photos.show(key);
+            QCOMPARE(ready.size(), 2);
+            QCOMPARE(network.sent.size(), before + 1);
+        }
+        QFile old(dir.filePath("old"));
+        QVERIFY(old.open(QIODevice::WriteOnly));
+        QVERIFY(old.resize(40000000));
+        QVERIFY(old.setFileTime(QDateTime::currentDateTime().addDays(-1), QFileDevice::FileModificationTime));
+        old.close();
+        ready.clear();
+        photos.show("photo:https://inaturalist-open-data.s3.amazonaws.com/safe");
+        QTRY_COMPARE(ready.size(), 1);
+        QVERIFY(!ready.first()[1].toString().isEmpty());
+        QVERIFY(!old.exists());
     }
 
     void wildlifeAsksOnlyOnceTurnedOn() {
@@ -545,6 +979,11 @@ private slots:
             QTRY_COMPARE(told.size(), 1);
             QCOMPARE(told[0][1].toString(), QString("The test gull is a bird & lives by the sea in many countries of the world."));
             QCOMPARE(told[0][2].toString(), QString("Test gull"));
+            QCOMPARE(told[0][3].toMap()["credit"].toString(), "Test & <credit>");
+            QCOMPARE(told[0][3].toMap()["url"].toString(), "https://static.inaturalist.org/photo");
+            wildlife.describe(8);
+            QTRY_COMPARE(told.size(), 2);
+            QVERIFY(told[1][3].toMap().isEmpty());
         }
         // The next start reads what was kept; another town asks again.
         service.asked.clear();
@@ -577,10 +1016,54 @@ private slots:
                      "  worst = Math.max(worst, Math.abs(o.up - h.altitude), Math.abs((o.way - h.azimuth + 540) % 360 - 180) * Math.cos(o.up * RAD)) } return worst }\n"
                      "export function eclipses() { return Sky.coming(Date.UTC(2026, 11, 28, 20), seer).filter(e => e.kind !== 'shower').map(e => e.kind + new Date(e.ms).toISOString().slice(0, 10)).join(' ') }\n"
                      "export function midsummer() { const n = Sky.night(Date.UTC(2026, 5, 21, 10), Sky.observer({ latitude: 69.6, longitude: 18.9 })); return n.set + n.dark + n.rise }\n");
+        script.write(R"(
+export function lensChecks() {
+    for (const [w, h] of [[350, 850], [1164, 400]]) {
+        for (const field of [12, 70, 100, 220]) {
+            for (const up of [-60, -4, -3.99, 0, 3.99, 4, 90]) {
+                const lens = Sky.lens(180, up, field, w, h), edge = Sky.horizon(lens, up, h)
+                for (const x of [0, w / 2, w]) for (const y of [0, h / 2, h]) {
+                    const at = lens.aim(x, y), p = lens.see(Sky.vector(at.up, at.way))
+                    if (!p || Math.hypot(p.x - x, p.y - y) > 0.00001) return false
+                    const inside = edge.radius ? Math.hypot(x - w / 2, y - edge.y) < edge.radius : y < edge.y
+                    if (Math.abs(at.up) > 0.001 && (inside === edge.sky) !== (at.up > 0)) return false
+                }
+            }
+        }
+    }
+    const east = Sky.vector(0, 90)
+    return Sky.lens(0, 0, 220, 400, 300).see(east).x > 200 &&
+           Sky.lens(180, 0, 220, 400, 300).see(east).x < 200
+}
+export function showerChecks() {
+    const on = (y, m, d) => Sky.showers(new Date(y, m, d, 23).getTime()).map(s => s.key).join(" ")
+    // Over New Year from both sides, two at once, and none in March.
+    if (on(2026, 11, 30) !== "quadrantids" || on(2027, 0, 5) !== "quadrantids" || on(2026, 2, 1) !== "" || on(2026, 9, 21) !== "orionids") return false
+    if (Sky.showers(new Date(2026, 7, 12, 23).getTime())[0].strength !== 1) return false
+    const from = { up: 40, way: 100 }
+    for (const side of [0, 90, 200]) if (Math.abs(Sky.apart(from, Sky.towards(Sky.beside(from, side, 25))) - 25) > 0.0001) return false
+    return Sky.towards(Sky.beside(from, 0, 10)).up > 49.99 && Sky.towards(Sky.beside(from, 90, 10)).way > 100
+}
+export function riseChecks() {
+    const noon = Date.UTC(2026, 5, 21, 12)
+    for (const latitude of [-90, -55, 75, 90]) {
+        const here = Sky.observer({ latitude, longitude: 0 })
+        const sun = ms => Sky.where("Sun", ms, here).up
+        const rise = Sky.rises(noon, sun)
+        if (latitude === -55) {
+            if (!(rise > noon && sun(rise - Sky.MINUTE) < 0 && sun(rise + Sky.MINUTE) > 0)) return false
+        } else if (rise || (sun(noon) > 0) !== (latitude > 0)) return false
+    }
+    return Sky.rises(noon, ms => ms - noon - 17 * Sky.MINUTE) === noon + 17 * Sky.MINUTE
+}
+)");
         script.close();
         QJSEngine engine;
         const QJSValue check = engine.importModule(script.fileName());
         QVERIFY2(!check.isError(), qPrintable(check.toString()));
+        QCOMPARE(check.property("lensChecks").call().toString(), QString("true"));
+        QCOMPARE(check.property("riseChecks").call().toString(), QString("true"));
+        QCOMPARE(check.property("showerChecks").call().toString(), QString("true"));
         QVERIFY(check.property("worst").call().toNumber() < 0.0001);
         QCOMPARE(check.property("eclipses").call().toString(), QString("lunar2028-01-12 solar2029-01-14"));
         QCOMPARE(check.property("midsummer").call().toNumber(), 0.0);
@@ -592,18 +1075,24 @@ private slots:
         component.setData("import QtQml\nimport 'qrc:/'\nimport 'qrc:/Pixels.js' as Pixels\nQtObject {\n"
                           "id: root\nproperty Glossary g: Glossary {}\n"
                           "function problems() { const bad = [];\n"
-                          "for (const name in Pixels.PICTURES) { const p = Pixels.PICTURES[name]; if (p.length !== 16 || p.some(r => r.length !== 16 || [...r].some(c => c !== ' ' && !Pixels.COLORS[c]))) bad.push(name) }\n"
-                          "Pixels.KINDS.forEach(k => { if (!Pixels.PICTURES[k[0]]) bad.push('kind ' + k[0]) });\n"
-                          "g.entries.forEach(e => { if (e.icon && !Pixels.PICTURES[e.icon]) bad.push(e.key) });\n"
+                          "if (Pixels.NAMES.length !== new Set(Pixels.NAMES).size) bad.push('twice');\n"
+                          "['sun', 'partly', 'cloud', 'fog', 'rain', 'snow', 'storm'].forEach(w => { if (!Pixels.NAMES.includes('weather_' + w)) bad.push(w) });\n"
+                          "for (const c in Pixels.CLASSES) if (!Pixels.NAMES.includes(Pixels.CLASSES[c])) bad.push(c);\n"
+                          "Pixels.KINDS.forEach(k => { if (!Pixels.NAMES.includes(k[0])) bad.push('kind ' + k[0]) });\n"
+                          "g.entries.forEach(e => { if (e.icon && !Pixels.NAMES.includes(e.icon)) bad.push(e.key) });\n"
                           "return bad.join(', ') }\n"
-                          "function kinds() { return [['Barn Owl', 'Aves'], ['American Crow', 'Aves'], ['White-crowned Sparrow', 'Aves'], ['House Sparrow', 'Aves'], ['Western Tiger Swallowtail', 'Insecta'], ['Coyote', 'Mammalia'], ['Hawk Moth', 'Insecta']].map(a => Pixels.animal(a[0], a[1])).join(' ') } }", {});
+                          "function rows() { return Math.ceil(Pixels.NAMES.length / 8) }\n"
+                          "function kinds() { return [['Barn Owl', 'Aves'], ['American Crow', 'Aves'], ['White-crowned Sparrow', 'Aves'], ['House Sparrow', 'Aves'], ['Western Tiger Swallowtail', 'Insecta'], ['Coyote', 'Mammalia'], ['Hawk Moth', 'Insecta'], ['Sea Otter', 'Mammalia'], ['Common Raccoon', 'Mammalia']].map(a => Pixels.animal(a[0], a[1])).join(' ') } }", {});
         std::unique_ptr<QObject> pictures(component.create());
         QVERIFY2(pictures, qPrintable(component.errorString()));
         QVariant result;
         QMetaObject::invokeMethod(pictures.get(), "problems", Q_RETURN_ARG(QVariant, result));
         QCOMPARE(result.toString(), QString());
         QMetaObject::invokeMethod(pictures.get(), "kinds", Q_RETURN_ARG(QVariant, result));
-        QCOMPARE(result.toString(), QString("owl crow sparrow sparrow butterfly coyote butterfly"));
+        QCOMPARE(result.toString(), QString("owl crow sparrow sparrow butterfly coyote butterfly otter raccoon"));
+        // A place on the sheet for every name.
+        QMetaObject::invokeMethod(pictures.get(), "rows", Q_RETURN_ARG(QVariant, result));
+        QCOMPARE(QImage(":/pixels.png").size(), QSize(256, 32 * result.toInt()));
     }
 
     void gardenJobsReachOverNewYear() {
@@ -642,6 +1131,10 @@ private slots:
         Theme shown(dir.path() + "/desktop");
         {
             Look look(&shown, paths);
+            QVERIFY(look.skyDome());
+            QVERIFY(!look.alwaysPictures());
+            look.setAlwaysPictures(true);
+            look.setSkyDome(false);
             QCOMPARE(look.themes().size(), 1);
             QCOMPARE(look.themes().first().toMap().value("name").toString(), QString("Pale Moon"));
             QCOMPARE(shown.accent(), QColor("#112233"));
@@ -668,6 +1161,8 @@ private slots:
         // Kept, even when it closes right after a change.
         Theme again(dir.path() + "/desktop");
         Look look(&again, paths);
+        QVERIFY(!look.skyDome());
+        QVERIFY(look.alwaysPictures());
         QCOMPARE(look.theme(), QString("pale-moon"));
         QCOMPARE(again.background(), QColor("#101020"));
         QCOMPARE(look.own().size(), 2);
@@ -689,6 +1184,68 @@ private slots:
         QVERIFY(QDir(dir.path() + "/themes").removeRecursively() && QDir(dir.path() + "/mine").removeRecursively());
         Look gone(&again, paths);
         QCOMPARE(again.accent(), QColor("#112233"));
+    }
+
+    void stylesFontsAndContents() {
+        QTemporaryDir dir;
+        const Look::Paths paths{dir.path() + "/look.json", {}};
+        Theme shown(dir.path());
+        {
+            // As an older version left it.
+            QVERIFY(write(paths.settings, R"({"titleFont":"Manaspace","textFont":"Departure Mono","narrow":true})"));
+            Look look(&shown, paths);
+            QVERIFY(look.tarot() && look.astrology() && !look.linePictures());
+            QCOMPARE(look.style(), QString("pixel"));
+            for (const auto &title : Look::titleFonts())
+                QVERIFY2(Look::textFonts().contains(Look::match(title)), qPrintable(title));
+            // The text follows the title, until it is given a font of its own.
+            look.setTitleFont("IM FELL English");
+            QCOMPARE(look.textFont(), QString("Literata"));
+            look.setTextFont("Lexend");
+            look.setTitleFont("Inter");
+            QCOMPARE(look.textFont(), QString("Lexend"));
+            // A style brings its fonts only when the last style's were in use.
+            look.setStyle("soft");
+            QCOMPARE(look.titleFont(), QString("Inter"));
+            look.reset();
+            look.setStyle("paper");
+            QCOMPARE(look.titleFont(), QString("IM FELL English"));
+            QVERIFY(look.linePictures());
+            look.setPictures("pixel");
+            QVERIFY(!look.linePictures());
+            look.setStyle("nonsense");
+            look.setZoom(40);
+            look.setZoom(1.2);
+            look.setTarot(false);
+        }
+        Look again(&shown, paths);
+        QCOMPARE(again.style(), QString("paper"));
+        QCOMPARE(again.zoom(), 1.2);
+        QVERIFY(!again.tarot() && again.astrology() && !again.linePictures());
+        again.reset();
+        QCOMPARE(again.style(), QString("pixel"));
+        QVERIFY(!again.tarot());
+    }
+
+    void everyFontIsThere() {
+        for (const auto &family : Look::titleFonts() + Look::textFonts() + QStringList{"Noto Sans Symbols", "Noto Sans Symbols 2"})
+            if (family != "monospace")
+                QVERIFY2(QFontDatabase::families().contains(family), qPrintable(family));
+    }
+
+    void signsAreDrawnInEveryFont() {
+        const QString signs = QString::fromUtf8("♈♉♊♋♌♍♎♏♐♑♒♓☉☽☿♀♂♃♄♅♆♇←↑→↓−°ÆØÅæøå");
+        for (const auto &family : Look::titleFonts() + Look::textFonts()) {
+            // The desktop's font is the desktop's own affair; Title.qml gives Manaspace only what it has.
+            if (family == "monospace" || family == "Manaspace")
+                continue;
+            QTextLayout layout(signs, QFont(family, 14));
+            layout.beginLayout();
+            layout.createLine();
+            layout.endLayout();
+            for (const auto &run : layout.glyphRuns())
+                QVERIFY2(!run.glyphIndexes().contains(0), qPrintable(family + " leaves blanks, from " + run.rawFont().familyName()));
+        }
     }
 
     void decksCanWordCardsTheirOwnWay() {
@@ -820,9 +1377,10 @@ private slots:
         QVERIFY(again.remove(id));
         QVERIFY(again.remove("Q1"));
         QCOMPARE(again.people().size(), 1);
+        QTRY_COMPARE(charts.people().size(), 1);
         service.broken = true;
         charts.search("anyone");
-        QTRY_COMPARE(charts.trouble(), QString("nobody"));
+        QTRY_COMPARE(charts.trouble(), QString("network"));
     }
 
     void compatibilityHoldsTogether() {
@@ -1053,7 +1611,10 @@ private slots:
         Charts charts(service.chartPaths(dir.path()));
         Wildlife wildlife(&weather, service.wildPaths(dir.path()));
 
+        PhotoNetwork network(service);
+        Photos photos(dir.filePath("photos"), &network);
         QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("photos", &photos);
         QStringList warnings;
         connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
             for (const auto &error : errors)
@@ -1110,6 +1671,29 @@ private slots:
         QTRY_COMPARE(entryName("entry"), QString("Yule"));
         QTest::keyClick(window, Qt::Key_Down);
         QCOMPARE(entryName("entry"), QString("Imbolc"));
+        auto *dictionary = window->findChild<QObject *>("dictionaryPage");
+        QVERIFY(dictionary);
+        dictionary->setProperty("chosen", "animal.fox");
+        QTRY_COMPARE(entryName("entry"), QString("Fox"));
+        QTest::qWait(100);
+        QVERIFY(network.sent.isEmpty());
+        click("showPicture");
+        auto *photo = item(item(window->contentItem(), "entry"), "entryPhoto");
+        QVERIFY(photo);
+        QTRY_COMPARE(photo->property("status").toInt(), 1);
+        QCOMPARE(network.sent.size(), 2);
+        QCOMPARE(item(item(window->contentItem(), "entry"), "photoCredit")->property("text").toString(), "Wikimedia Commons");
+        dictionary->setProperty("chosen", "plant.tomato");
+        QTRY_COMPARE(entryName("entry"), QString("Tomatoes"));
+        QTest::qWait(100);
+        QCOMPARE(network.sent.size(), 2);
+        click("alwaysPictures");
+        QTRY_COMPARE(network.sent.size(), 4);
+        QVERIFY(network.sent.at(2).url().path().endsWith("/Tomato"));
+        QCOMPARE(network.sent.last().url(), QUrl("https://upload.wikimedia.org/wikipedia/commons/thumb/test.jpg"));
+        QTRY_COMPARE(photo->property("status").toInt(), 1);
+        click("alwaysPictures");
+        QVERIFY(!look.alwaysPictures());
         // Typing searches, and Q is only a letter.
         QTest::keyClick(window, Qt::Key_Slash);
         for (const char c : {'r', 'e', 't', 'r', 'o', 'g'})
@@ -1132,10 +1716,23 @@ private slots:
         QTest::qWait(100);
         click("found.0");
         QTRY_VERIFY(!weather.climate().isEmpty() && !weather.days().isEmpty());
+        QCOMPARE(service.asked.filter("/search").size(), 1);
         QTRY_COMPARE(item(window->contentItem(), "place")->property("text").toString(), QString("Testby, North, Denmark"));
         QTRY_VERIFY(item(window->contentItem(), "frostDates")->property("text").toString().contains("10 April"));
         QVERIFY(item(window->contentItem(), "frost")->property("text").toString().contains("-3"));
-        QTest::keyClick(window, Qt::Key_4);
+        // Twelve hours ahead, then a day closer up, the next one, and back.
+        QCOMPARE(item(window->contentItem(), "nextHours")->property("hours").toList().size(), 12);
+        click("day.0");
+        QObject *closer = window->findChild<QObject *>("dayWeather");
+        QTRY_VERIFY(closer->property("opened").toBool());
+        QCOMPARE(closer->property("hours").toList().size(), 12);
+        QTest::keyClick(window, Qt::Key_Right);
+        QTRY_COMPARE(closer->property("index").toInt(), 1);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!closer->property("visible").toBool());
+        QTest::keyClick(window, Qt::Key_5);
+
+        QVERIFY(!item(window->contentItem(), "nextHours"));
 
         // Pick the second deck from the keyboard and put it in use.
         auto *name = item(window->contentItem(), "deckName");
@@ -1168,7 +1765,7 @@ private slots:
         QVERIFY(!large->isVisible());
 
         // Add the user and a friend by typing, then compare the two.
-        QTest::keyClick(window, Qt::Key_5);
+        QTest::keyClick(window, Qt::Key_6);
         QTRY_VERIFY(item(window->contentItem(), "addYou"));
         const auto type = [&](const char *field, const char *text) {
             auto *target = item(window->contentItem(), field);
@@ -1219,7 +1816,7 @@ private slots:
         click("reallyRemove");
         QTRY_COMPARE(charts.people().size(), 1);
 
-        QTest::keyClick(window, Qt::Key_6);
+        QTest::keyClick(window, Qt::Key_7);
         QTRY_VERIFY(item(window->contentItem(), "wheel")->isVisible());
         click("wheelColors.elements");
         QTRY_COMPARE(setting("horoscope", "wheelColors").toString(), QString("elements"));
@@ -1233,9 +1830,81 @@ private slots:
         QCOMPARE(backend.problem(), QString());
 
         // The sky needs a town; then the night can be moved and the stars asked.
-        QTest::keyClick(window, Qt::Key_8);
+        QTest::keyClick(window, Qt::Key_9);
         QTRY_VERIFY(item(window->contentItem(), "sky"));
-        weather.choose({{"name", "Testby"}, {"latitude", 55.1}, {"longitude", 11.0}});
+        auto *dome = item(window->contentItem(), "skyDome");
+        auto *finder = item(window->contentItem(), "finder");
+        auto *target = item(window->contentItem(), "target");
+        QTRY_VERIFY(dome && dome->isVisible());
+        QVERIFY(!item(window->contentItem(), "sky")->isVisible());
+        window->showMinimized();
+        QTRY_VERIFY(!dome->property("movingAllowed").toBool());
+        window->showNormal();
+        window->requestActivate();
+        QTRY_VERIFY(dome->property("movingAllowed").toBool());
+        QTest::keyClick(window, Qt::Key_E);
+        QTest::keyClick(window, Qt::Key_Up, Qt::ShiftModifier);
+        QCOMPARE(dome->property("heading").toDouble(), 90.0);
+        QTest::keyClick(window, Qt::Key_Right, Qt::ShiftModifier);
+        QCOMPARE(dome->property("heading").toDouble(), 100.0);
+        QCOMPARE(dome->property("up").toDouble(), 38.0);
+        QTest::keyClick(window, Qt::Key_Equal);
+        QCOMPARE(dome->property("field").toDouble(), 80.0);
+        QTest::keyClick(window, Qt::Key_Minus);
+        QCOMPARE(dome->property("field").toDouble(), 100.0);
+
+        auto *hour = item(window->contentItem(), "hour");
+        const double beforeSearch = hour->property("value").toDouble();
+        // Letters, digits and arrows belong to the field while it has focus.
+        type("finder", "ven9f");
+        QTest::keyClick(window, Qt::Key_Left);
+        QTest::keyClick(window, Qt::Key_Up);
+        QCOMPARE(finder->property("text").toString(), QString("ven9f"));
+        QCOMPARE(finder->property("cursorPosition").toInt(), 4);
+        QCOMPARE(hour->property("value").toDouble(), beforeSearch);
+        QCOMPARE(dome->property("heading").toDouble(), 100.0);
+        QVERIFY(dome->isVisible());
+        QTest::keyClick(window, Qt::Key_Return);
+        QVERIFY(finder->property("missed").toBool());
+        QVERIFY(!target->isVisible());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(!finder->hasActiveFocus());
+
+        type("finder", "canopus");
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(target->isVisible());
+        QCOMPARE(item(window->contentItem(), "targetName")->property("text").toString(), QString("Canopus"));
+        QVERIFY(item(window->contentItem(), "targetTurn")->property("text").toString().contains("Never rises"));
+        type("finder", "mars");
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(item(window->contentItem(), "targetName")->property("text").toString(), QString("Mars"));
+        const auto onTarget = [&] {
+            const auto at = dome->property("targetAt").value<QJSValue>().toVariant().toMap();
+            return !at.isEmpty() && qAbs(dome->property("heading").toDouble() - at.value("way").toDouble()) < 0.001;
+        };
+        QTRY_VERIFY(onTarget());
+        const bool late = beforeSearch > hour->property("to").toDouble() - 3600000;
+        QTest::keyClick(window, late ? Qt::Key_Left : Qt::Key_Right);
+        QVERIFY(hour->property("value").toDouble() != beforeSearch);
+        QVERIFY(onTarget());
+        QTest::keyClick(window, late ? Qt::Key_Right : Qt::Key_Left);
+        QTest::keyClick(window, Qt::Key_Up, Qt::ShiftModifier);
+        QVERIFY(!dome->property("following").toBool());
+        click("targetClose");
+        QTRY_VERIFY(!target->isVisible());
+
+        // The whole screen and back, by key and by leaving for the circle.
+        auto *side = item(window->contentItem(), "page.sky");
+        QTest::keyClick(window, Qt::Key_M);
+        QTRY_VERIFY(!side->isVisible());
+        QTRY_COMPARE(window->visibility(), QWindow::FullScreen);
+        QTRY_COMPARE(dome->width(), double(window->width()));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(side->isVisible());
+        QTRY_VERIFY(window->visibility() != QWindow::FullScreen);
+        QTest::keyClick(window, Qt::Key_V);
+        QVERIFY(!look.skyDome());
+        QVERIFY(!dome->isVisible());
         QTRY_VERIFY(item(window->contentItem(), "sky")->isVisible());
         auto *time = item(window->contentItem(), "skyTime");
         QTRY_VERIFY(!time->property("text").toString().isEmpty());
@@ -1246,8 +1915,15 @@ private slots:
         QTest::keyClick(window, Qt::Key_Up);
         QTRY_COMPARE(time->property("text").toString(), first);
         QTRY_VERIFY(!item(window->contentItem(), "chartOfSky")->property("spots").toList().isEmpty());
-        const QVariantMap spot = item(window->contentItem(), "chartOfSky")->property("spots").toList().last().toMap();
         auto *sky = item(window->contentItem(), "sky");
+        const auto centre = sky->mapToScene(QPointF(sky->width() / 2, sky->height() / 2)).toPoint();
+        QTest::mousePress(window, Qt::LeftButton, {}, centre + QPoint(0, 60));
+        QTest::mouseMove(window, centre + QPoint(60, 0));
+        QTest::mouseRelease(window, Qt::LeftButton, {}, centre + QPoint(60, 0));
+        // Mouse positions round to whole pixels on either side of the centre.
+        QVERIFY(qAbs(dome->property("sky").value<QObject *>()->property("facing").toDouble() - 90) < 2);
+        QTest::qWait(100);
+        const QVariantMap spot = item(window->contentItem(), "chartOfSky")->property("spots").toList().last().toMap();
         QTest::mouseClick(window, Qt::LeftButton, {}, sky->mapToScene(QPointF(spot.value("x").toDouble(), spot.value("y").toDouble())).toPoint());
         QTRY_VERIFY(info->property("opened").toBool());
         QVERIFY(!window->findChild<QQuickItem *>("toDictionary")->isVisible());
@@ -1255,7 +1931,7 @@ private slots:
         QTRY_VERIFY(!info->property("visible").toBool());
 
         // The animals about, one of them, and one of the sayings.
-        QTest::keyClick(window, Qt::Key_3);
+        QTest::keyClick(window, Qt::Key_4);
         QTRY_VERIFY(item(window->contentItem(), "lookAround")->isVisible());
         QTest::qWait(150);
         click("lookAround");
@@ -1263,9 +1939,24 @@ private slots:
         QTRY_VERIFY(item(window->contentItem(), "bird.0"));
         QTRY_VERIFY(!wildlife.busy());
         QTest::qWait(100);
+        const auto beforePhoto = network.sent.size();
         click("bird.0");
         QTRY_VERIFY(info->property("entry").toMap().value("text").toString().startsWith("The test gull"));
         QTRY_VERIFY(info->property("opened").toBool());
+        auto *explained = window->findChild<QQuickItem *>("explained");
+        QVERIFY(explained);
+        QTRY_COMPARE(item(explained, "photoCredit")->property("text").toString(), "Test & <credit>");
+        QCOMPARE(network.sent.size(), beforePhoto + 1);
+        QCOMPARE(network.sent.last().url().host(), "static.inaturalist.org");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!info->property("visible").toBool());
+
+        click("bird.1");
+        QTRY_VERIFY(info->property("opened").toBool());
+        QTRY_VERIFY(!wildlife.busy());
+        QVERIFY(item(explained, "photoCredit")->property("text").toString().isEmpty());
+        QCOMPARE(item(explained, "entryPhoto")->property("status").toInt(), 0);
+        QCOMPARE(network.sent.size(), beforePhoto + 1);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!info->property("visible").toBool());
 
@@ -1280,7 +1971,7 @@ private slots:
         QTRY_COMPARE(tab->width(), wide);
 
         // Another theme, a color off the wheel, a code, and a font.
-        QTest::keyClick(window, Qt::Key_0);
+        QTest::keyClick(window, Qt::Key_Comma);
         QTRY_VERIFY(item(window->contentItem(), "theme.pale-moon"));
         QTest::qWait(100);
         click("theme.pale-moon");

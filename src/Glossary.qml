@@ -1,3 +1,4 @@
+import "Garden.js" as Garden
 import QtQuick
 
 // The dictionary: what the words in this window mean, and where to read more.
@@ -14,6 +15,28 @@ QtObject {
         { key: "sky", label: qsTr("In the night sky") }, { key: "garden", label: qsTr("In the garden") },
         { key: "animal", label: qsTr("Birds and animals") }, { key: "card", label: qsTr("Tarot cards") }
     ]
+
+    readonly property var crops: ({
+        tomato: qsTr("Tomatoes"), pepper: qsTr("Peppers"), aubergine: qsTr("Eggplant"), basil: qsTr("Basil"),
+        cucumber: qsTr("Cucumbers"), squash: qsTr("Squash"), pumpkin: qsTr("Pumpkins"), melon: qsTr("Melons"),
+        okra: qsTr("Okra"), corn: qsTr("Sweet corn"), bean: qsTr("Beans"), sunflower: qsTr("Sunflowers"),
+        pea: qsTr("Peas"), lettuce: qsTr("Lettuce"), spinach: qsTr("Spinach"), kale: qsTr("Kale"),
+        chard: qsTr("Chard"), parsley: qsTr("Parsley"), cabbage: qsTr("Cabbage"), broccoli: qsTr("Broccoli"),
+        carrot: qsTr("Carrots"), beet: qsTr("Beets"), radish: qsTr("Radishes"), onion: qsTr("Onion sets"),
+        potato: qsTr("Potatoes"), garlic: qsTr("Garlic")
+    })
+
+    function plant(crop) {
+        const range = crop.start || crop.sow || crop.plant
+        const weeks = range.slice(1).map(Math.abs).sort((a, b) => a - b)
+        const advice = crop.start ? qsTr("Start indoors %1–%2 weeks before the last spring frost.")
+            : range[0] === "F" ? qsTr("Plant %1–%2 weeks after the first autumn frost.")
+            : crop.plant ? qsTr("Plant %1–%2 weeks before the last spring frost.")
+            : range[1] < 0 ? qsTr("Sow outside %1–%2 weeks before the last spring frost.")
+            : qsTr("Sow outside %1–%2 weeks after the last spring frost.")
+        return { group: "garden", key: "plant." + crop.key, plant: true, icon: "garden",
+            name: crops[crop.key], wiki: crop.wiki, text: advice.arg(weeks[0]).arg(weeks[1]) }
+    }
 
     readonly property var entries: [
         { group: "wheel", key: "wheel", name: qsTr("Wheel of the year"), wiki: "Wheel of the Year", text: qsTr("Eight festivals spread evenly round the year: the two solstices, the two equinoxes, and the four days between them. The set of eight was put together by British pagans in the 1950s from older customs, many of them Celtic and Germanic. South of the equator it is turned by half a year.") },
@@ -155,25 +178,25 @@ QtObject {
 
         { group: "animal", key: "animal.owl", icon: "owl", name: qsTr("Owl"), wiki: "Owl", text: qsTr("Athena's bird in ancient Greece, and so a sign of wisdom. In much of Europe its call at night was taken for a death omen. Owls are easiest to hear in late winter, when they call to mates while the trees are bare.") },
         { group: "animal", key: "animal.robin", icon: "animals", name: qsTr("Robin"), wiki: "European robin", text: qsTr("Two different birds. The small European robin is on Christmas cards, by one account because Victorian postmen in red coats were nicknamed robins. The larger American robin is a thrush that settlers named after it, and seeing the first one is an old sign of spring, though many stay all winter.") },
-        { group: "animal", key: "animal.raven", icon: "crow", name: qsTr("Crows and ravens"), wiki: "Cultural depictions of ravens", text: qsTr("Odin had two ravens, Huginn and Muninn, who flew over the world each day and told him the news. In British folklore one crow or magpie alone is bad luck and two are good. In winter crows gather at dusk by the hundreds to sleep in the same trees.") },
+        { group: "animal", key: "animal.raven", pictureTitle: "Common raven", icon: "crow", name: qsTr("Crows and ravens"), wiki: "Cultural depictions of ravens", text: qsTr("Odin had two ravens, Huginn and Muninn, who flew over the world each day and told him the news. In British folklore one crow or magpie alone is bad luck and two are good. In winter crows gather at dusk by the hundreds to sleep in the same trees.") },
         { group: "animal", key: "animal.swallow", icon: "blueBird", name: qsTr("Swallow"), wiki: "Swallow", text: qsTr("One swallow doesn't make a summer, as Aristotle already wrote. Low swallows are an old sign of rain. For centuries people thought they spent the winter in the mud under ponds; in fact European ones fly to Africa and North American ones to Central and South America.") },
         { group: "animal", key: "animal.cuckoo", icon: "grayBird", name: qsTr("Cuckoo"), wiki: "Common cuckoo", text: qsTr("The first call of the common cuckoo, in April or May, is spring itself in much of Europe. By custom you turn the money in your pocket when you hear it, so you won't run short that year. It lays its eggs in other birds' nests and leaves the work to them.") },
-        { group: "animal", key: "animal.geese", icon: "goose", name: qsTr("Wild geese"), wiki: "Bird migration", text: qsTr("Geese heading south in a V are an old sign that winter is near. Each bird rides on the air stirred up by the one ahead, and they take turns in front. By an old saying, a goose's breastbone showed how hard the winter would be.") },
-        { group: "animal", key: "animal.wren", icon: "sparrow", name: qsTr("Wren"), wiki: "Wren Day", text: qsTr("The king of the birds: in the fable it hid in the eagle's feathers and flew the last bit higher. In Ireland and the Isle of Man, Wren Day is still kept on 26 December with music and straw costumes. It is tiny, and very loud for its size.") },
+        { group: "animal", key: "animal.geese", pictureTitle: "Greylag goose", icon: "goose", name: qsTr("Wild geese"), wiki: "Bird migration", text: qsTr("Geese heading south in a V are an old sign that winter is near. Each bird rides on the air stirred up by the one ahead, and they take turns in front. By an old saying, a goose's breastbone showed how hard the winter would be.") },
+        { group: "animal", key: "animal.wren", pictureTitle: "Eurasian wren", icon: "sparrow", name: qsTr("Wren"), wiki: "Wren Day", text: qsTr("The king of the birds: in the fable it hid in the eagle's feathers and flew the last bit higher. In Ireland and the Isle of Man, Wren Day is still kept on 26 December with music and straw costumes. It is tiny, and very loud for its size.") },
         { group: "animal", key: "animal.bat", icon: "bat", name: qsTr("Bat"), wiki: "Bat", text: qsTr("In China bats are good luck, because the word sounds like the one for fortune, and five of them stand for five blessings. In Europe they were put with witches. Look for them at dusk from spring to autumn; many sleep through the winter.") },
         { group: "animal", key: "animal.fox", icon: "fox", name: qsTr("Fox"), wiki: "Red fox", text: qsTr("The trickster of European tales, as Reynard, while in Japan foxes are the messengers of Inari, who watches over rice. Their hoarse screams on winter nights are the mating season, around January in the north.") },
         { group: "animal", key: "animal.deer", icon: "deer", name: qsTr("Deer"), wiki: "Deer", text: qsTr("Most male deer drop their antlers each winter and grow new ones by late summer, which is how July's Buck Moon got its name. The rut comes in autumn, when they are noisy and careless about roads.") },
         { group: "animal", key: "animal.hare", icon: "rabbit", name: qsTr("Hare"), wiki: "Hare", text: qsTr("Mad as a March hare: they box in the open fields in spring, and it is often a female turning a male away. In China, Japan and Mexico people see a rabbit or hare in the Moon. The Easter bunny began as a German hare.") },
-        { group: "animal", key: "animal.hedgehog", icon: "hedgehog", name: qsTr("Hedgehog and groundhog"), wiki: "Groundhog Day", text: qsTr("If the animal sees its shadow at Candlemas, there is more winter to come. In parts of Germany it was a badger or a hedgehog; German settlers in Pennsylvania made it a groundhog, and Punxsutawney Phil has had the job since the 1880s. Weather records show that he does no better than chance.") },
+        { group: "animal", key: "animal.hedgehog", pictureTitle: "Hedgehog", icon: "hedgehog", name: qsTr("Hedgehog and groundhog"), wiki: "Groundhog Day", text: qsTr("If the animal sees its shadow at Candlemas, there is more winter to come. In parts of Germany it was a badger or a hedgehog; German settlers in Pennsylvania made it a groundhog, and Punxsutawney Phil has had the job since the 1880s. Weather records show that he does no better than chance.") },
         { group: "animal", key: "animal.squirrel", icon: "squirrel", name: qsTr("Squirrel"), wiki: "Squirrel", text: qsTr("Busy squirrels and big nests high up were said to foretell a hard winter. What they really show is a good year for nuts. Many of the nuts they bury are never dug up, and some grow into trees.") },
         { group: "animal", key: "animal.frog", icon: "frog", name: qsTr("Frog"), wiki: "Frog", text: qsTr("Loud frogs were taken as a sign of rain, and they do like damp air. In ancient Egypt the frog goddess Heqet watched over births. Their first chorus at the ponds, from late winter on, is one of the earliest sounds of spring.") },
         { group: "animal", key: "animal.snake", icon: "snake", name: qsTr("Snake"), wiki: "Snake", text: qsTr("It sheds its skin, so it has long stood for healing and new beginnings: one is wound round the staff of Asclepius, the sign of medicine. Saint Patrick is said to have driven the snakes out of Ireland, which has probably had none since the last ice age.") },
-        { group: "animal", key: "animal.turtle", icon: "turtle", name: qsTr("Turtle"), wiki: "World Turtle", text: qsTr("In stories from India and from many peoples of North America, the world rests on a turtle's back. Many turtles have 13 large plates on the shell, and some of those peoples count them as the 13 moons of the year.") },
-        { group: "animal", key: "animal.bee", icon: "bee", name: qsTr("Bee"), wiki: "Telling the bees", text: qsTr("Bees had to be told when somebody in the house was born, married or died, or they would leave or stop making honey. A swarm in May is worth a load of hay, goes the rhyme; one in July isn't worth a fly.") },
+        { group: "animal", key: "animal.turtle", pictureTitle: "Turtle", icon: "turtle", name: qsTr("Turtle"), wiki: "World Turtle", text: qsTr("In stories from India and from many peoples of North America, the world rests on a turtle's back. Many turtles have 13 large plates on the shell, and some of those peoples count them as the 13 moons of the year.") },
+        { group: "animal", key: "animal.bee", pictureTitle: "Honey bee", icon: "bee", name: qsTr("Bee"), wiki: "Telling the bees", text: qsTr("Bees had to be told when somebody in the house was born, married or died, or they would leave or stop making honey. A swarm in May is worth a load of hay, goes the rhyme; one in July isn't worth a fly.") },
         { group: "animal", key: "animal.butterfly", icon: "butterfly", name: qsTr("Butterfly"), wiki: "Butterfly", text: qsTr("The Greek word psyche means both soul and butterfly. In Mexico the monarchs come back to the mountains around the Day of the Dead, and are said to be the souls of the departed.") },
         { group: "animal", key: "animal.ladybird", icon: "beetle", name: qsTr("Ladybird"), wiki: "Coccinellidae", text: qsTr("Named after the Virgin Mary, Our Lady. One landing on you is good luck in many countries, and you make a wish as it flies away. Gardeners are glad of them, because they and their young eat greenfly.") },
-        { group: "animal", key: "animal.cricket", icon: "cricket", name: qsTr("Cricket"), wiki: "Dolbear's law", text: qsTr("A thermometer that sings. The snowy tree cricket of North America chirps faster the warmer it is: count the chirps in 14 seconds and add 40 for the temperature in Fahrenheit. A cricket by the hearth was good luck, and it was bad luck to kill one.") }
-    ]
+        { group: "animal", key: "animal.cricket", pictureTitle: "Snowy tree cricket", icon: "cricket", name: qsTr("Cricket"), wiki: "Dolbear's law", text: qsTr("A thermometer that sings. The snowy tree cricket of North America chirps faster the warmer it is: count the chirps in 14 seconds and add 40 for the temperature in Fahrenheit. A cricket by the hearth was good luck, and it was bad luck to kill one.") }
+    ].concat(Garden.CROPS.map(plant))
 
     readonly property var byKey: {
         const all = {}

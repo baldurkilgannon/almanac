@@ -49,18 +49,16 @@ Flickable {
     ScrollBar.vertical: ScrollBar {}
 
     // The day turns while the window is open, or while the computer sleeps.
+    readonly property bool tracking: win.foreground && win.page <= 3
+    onTrackingChanged: if (tracking) now = Date.now()
     Timer {
-        interval: Year.startOfDay(root.now) + 25 * 3600000 - root.now
-        running: true
-        onTriggered: root.now = Date.now()
-    }
-    Connections {
-        target: win
-        function onActiveChanged() {
-            if (!win.active) return
-            root.now = Date.now()
-            weather.refresh()
+        interval: {
+            const d = new Date(root.now)
+            return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() - root.now
         }
+        running: root.tracking
+        repeat: true
+        onTriggered: root.now = Date.now()
     }
 
     ColumnLayout {
@@ -90,13 +88,17 @@ Flickable {
             }
         }
 
-        Forecast { objectName: "todayForecast"; visible: weather.days.length > 0; Layout.fillWidth: true }
-        Button {
+        Loader {
+            active: root.visible && weather.days.length > 0
+            visible: active
+            Layout.fillWidth: true
+            source: "qrc:/Forecast.qml"
+        }
+        PixelButton {
             objectName: "askTown"
             visible: !weather.place.name
             text: qsTr("Pick a town for weather and planting")
-            Material.roundedScale: theme.radius
-            onClicked: win.go("garden")
+            onClicked: win.go("weather")
         }
 
         RowLayout {
@@ -131,10 +133,9 @@ Flickable {
                     lineHeight: 1.25
                     text: root.names[root.chosen].text
                 }
-                Button {
+                PixelButton {
                     objectName: "moreAbout"
                     text: qsTr("More about %1").arg(root.names[root.chosen].name)
-                    Material.roundedScale: theme.radius
                     onClicked: root.explain(root.shown)
                 }
             }

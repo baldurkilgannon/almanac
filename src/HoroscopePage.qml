@@ -47,7 +47,7 @@ Flickable {
             name: qsTr("Lines between planets")
             about: qsTr("Which planets help each other and which pull apart")
             enabled: root.knows("lines")
-            Switch {
+            PixelSwitch {
                 objectName: "lines"
                 checked: root.settings.lines !== false
                 onToggled: {
@@ -60,7 +60,7 @@ Flickable {
             name: qsTr("Show the reasons")
             about: qsTr("Say which planets each part of the daily reading comes from")
             enabled: root.knows("reasons")
-            Switch {
+            PixelSwitch {
                 objectName: "reasons"
                 checked: root.settings.reasons !== false
                 onToggled: {

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "requests.h"
+
 #include <QDate>
 #include <QNetworkAccessManager>
 #include <QObject>
@@ -41,6 +43,7 @@ public:
     QString problem() const { return m_problem; }
 
     // Asks if what is held is for another month or town.
+    Q_INVOKABLE void setViewing(bool viewing);
     Q_INVOKABLE void refresh();
     // A few words about one of them, answered by told().
     Q_INVOKABLE void describe(int id);
@@ -54,7 +57,7 @@ public:
 signals:
     void changed();
     // article: the title of its Wikipedia article, or empty.
-    void told(int id, const QString &text, const QString &article);
+    void told(int id, const QString &text, const QString &article, const QVariantMap &photo);
 
 private:
     void ask(const QString &path, const QList<QPair<QString, QString>> &query, const std::function<void(const QByteArray &)> &done);
@@ -66,6 +69,8 @@ private:
     Weather *m_weather;
     Paths m_paths;
     bool m_on = false;
+    bool m_viewing = true;
+    std::function<void()> m_resume;
     QVariantList m_birds;
     QVariantList m_others;
     // The month and place the lists are for.
@@ -73,5 +78,6 @@ private:
     int m_waiting = 0;
     int m_round = 0;
     QString m_problem;
+    Retry m_retry;
     QNetworkAccessManager m_network;
 };

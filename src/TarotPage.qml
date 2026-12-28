@@ -38,7 +38,7 @@ Item {
             name: qsTr("Reversed cards")
             about: qsTr("Some cards come up upside down, with another meaning")
             enabled: root.about.onBar
-            Switch {
+            PixelSwitch {
                 objectName: "reversals"
                 checked: root.about.settings.reversals !== false
                 onToggled: {
@@ -67,12 +67,11 @@ Item {
                     clip: true
                     spacing: 2
                     model: backend.decks
-                    delegate: Rectangle {
+                    delegate: Panel {
                         id: entry
                         required property var modelData
                         width: ListView.view.width
                         height: texts.implicitHeight + 20
-                        radius: Math.min(4, theme.radius)
                         color: root.deck && modelData.slug === root.deck.slug ? theme.colors.selection : "transparent"
 
                         Column {
@@ -104,10 +103,9 @@ Item {
                         }
                     }
                 }
-                Button {
+                PixelButton {
                     Layout.fillWidth: true
                     text: qsTr("Open decks folder")
-                    Material.roundedScale: theme.radius
                     onClicked: backend.openDecksFolder()
                 }
             }
@@ -152,13 +150,12 @@ Item {
                             elide: Text.ElideRight
                         }
                     }
-                    Button {
+                    PixelButton {
                         id: useButton
                         objectName: "useDeck"
                         text: root.deck && root.canChoose && root.deck.slug === backend.deck ? qsTr("In use") : qsTr("Use this deck")
                         enabled: root.canChoose && !!root.deck && root.deck.missing === 0 && root.deck.slug !== backend.deck
                         highlighted: enabled
-                        Material.roundedScale: theme.radius
                         onClicked: root.use()
                         contentItem: Label {
                             text: useButton.text

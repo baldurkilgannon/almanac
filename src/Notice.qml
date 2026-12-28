@@ -5,7 +5,7 @@ import QtQuick.Layouts
 
 // Why a page can't change anything yet: its plugin is missing, off the bar, or
 // too old for some of the settings. Hidden when all is well.
-Rectangle {
+Panel {
     id: root
 
     required property string plugin
@@ -18,9 +18,7 @@ Rectangle {
     visible: !about.installed || !about.onBar || old
     Layout.fillWidth: true
     implicitHeight: row.implicitHeight + 24
-    radius: theme.radius
-    color: "transparent"
-    border.color: theme.accent
+    edge: theme.accent
 
     RowLayout {
         id: row
@@ -36,10 +34,9 @@ Rectangle {
                 : !root.about.onBar ? qsTr("%1 isn't on the bar. Put it there to change its settings.").arg(root.pluginName)
                 : qsTr("The installed %1 plugin is too old for some of these settings. Update it to use them.").arg(root.pluginName)
         }
-        Button {
+        PixelButton {
             visible: root.about.installed && !root.about.onBar
             text: qsTr("Put on the bar")
-            Material.roundedScale: theme.radius
             onClicked: backend.putOnBar(root.plugin)
         }
     }

@@ -1,19 +1,22 @@
 #include "look.h"
 
+#include "jsonfile.h"
 #include "theme.h"
 
 #include <QDir>
 #include <QFile>
-#include <QFileInfo>
-#include <QJsonDocument>
 #include <QJsonObject>
 #include <QMap>
 #include <QRegularExpression>
-#include <QSaveFile>
 
 namespace {
 
 const QStringList roles{"accent", "background", "foreground"};
+
+// Each style, with the title font it suggests.
+const QMap<QString, QString> styles{{"pixel", "Manaspace"}, {"plain", "Inter"}, {"paper", "IM FELL English"}, {"soft", "Nunito"}, {"desktop", "monospace"}};
+const QStringList pictureSets{"", "pixel", "line"};
+const QList<double> zooms{1, 1.2, 1.4};
 
 bool validSlug(const QString &slug) {
     static const QRegularExpression shape("^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$");
@@ -44,11 +47,18 @@ Look::~Look() {
 }
 
 void Look::load() {
-    QFile file(m_paths.settings);
-    if (!file.open(QIODevice::ReadOnly))
-        return;
-    const QJsonObject saved = QJsonDocument::fromJson(file.readAll()).object();
+    const QJsonObject saved = readObject(m_paths.settings);
     m_narrow = saved.value("narrow").toBool();
+    m_alwaysPictures = saved.value("alwaysPictures").toBool();
+    m_skyDome = saved.value("skyDome").toBool(true);
+    m_tarot = saved.value("tarot").toBool(true);
+    m_astrology = saved.value("astrology").toBool(true);
+    if (const QString style = saved.value("style").toString(); styles.contains(style))
+        m_style = style;
+    if (const QString set = saved.value("pictures").toString(); pictureSets.contains(set))
+        m_pictures = set;
+    if (const double zoom = saved.value("zoom").toDouble(1); zooms.contains(zoom))
+        m_zoom = zoom;
     if (const QString slug = saved.value("theme").toString(); validSlug(slug))
         m_theme = slug;
     for (const QString &role : roles)
@@ -58,6 +68,22 @@ void Look::load() {
         m_titleFont = family;
     if (const QString family = saved.value("textFont").toString(); textFonts().contains(family))
         m_textFont = family;
+}
+
+void Look::setAlwaysPictures(bool enabled) {
+    if (enabled == m_alwaysPictures)
+        return;
+    m_alwaysPictures = enabled;
+    save();
+    emit alwaysPicturesChanged();
+}
+
+void Look::setSkyDome(bool dome) {
+    if (dome == m_skyDome)
+        return;
+    m_skyDome = dome;
+    m_saving.start();
+    emit skyDomeChanged();
 }
 
 void Look::setNarrow(bool narrow) {
@@ -70,16 +96,16 @@ void Look::setNarrow(bool narrow) {
 
 void Look::save() {
     m_saving.stop();
-    QJsonObject settings{{"theme", m_theme}, {"narrow", m_narrow}, {"titleFont", m_titleFont}, {"textFont", m_textFont}};
+    QJsonObject settings{{"theme", m_theme}, {"narrow", m_narrow}, {"skyDome", m_skyDome}, {"titleFont", m_titleFont}, {"textFont", m_textFont}};
+    settings.insert("alwaysPictures", m_alwaysPictures);
+    settings.insert("tarot", m_tarot);
+    settings.insert("astrology", m_astrology);
+    settings.insert("style", m_style);
+    settings.insert("pictures", m_pictures);
+    settings.insert("zoom", m_zoom);
     for (auto it = m_own.cbegin(); it != m_own.cend(); ++it)
         settings[it.key()] = it.value().name();
-    QDir().mkpath(QFileInfo(m_paths.settings).path());
-    QSaveFile file(m_paths.settings);
-    file.setDirectWriteFallback(false);
-    if (file.open(QIODevice::WriteOnly)) {
-        file.write(QJsonDocument(settings).toJson());
-        file.commit();
-    }
+    writeObject(m_paths.settings, settings);
 }
 
 QString Look::folderOf(const QString &slug) const {
@@ -156,6 +182,9 @@ void Look::clearColor(const QString &role) {
 void Look::setTitleFont(const QString &family) {
     if (family == m_titleFont || !titleFonts().contains(family))
         return;
+    // The text follows, unless the user gave it a font of its own.
+    if (m_textFont == match(m_titleFont))
+        m_textFont = match(family);
     m_titleFont = family;
     m_saving.start();
     emit changed();
@@ -169,7 +198,62 @@ void Look::setTextFont(const QString &family) {
     emit changed();
 }
 
+QString Look::match(const QString &title) {
+    if (title == "Manaspace" || title == "Pixelify Sans" || title == "VT323")
+        return "Departure Mono";
+    return title == "IM FELL English" ? QString("Literata") : title;
+}
+
+void Look::setStyle(const QString &style) {
+    if (style == m_style || !styles.contains(style))
+        return;
+    // Fonts the user picked stay; the last style's own give way to this one's.
+    if (const QString old = styles.value(m_style); m_titleFont == old && m_textFont == match(old)) {
+        m_titleFont = styles.value(style);
+        m_textFont = match(m_titleFont);
+    }
+    m_style = style;
+    m_saving.start();
+    emit changed();
+}
+
+void Look::setPictures(const QString &pictures) {
+    if (pictures == m_pictures || !pictureSets.contains(pictures))
+        return;
+    m_pictures = pictures;
+    m_saving.start();
+    emit changed();
+}
+
+void Look::setZoom(double zoom) {
+    if (zoom == m_zoom || !zooms.contains(zoom))
+        return;
+    m_zoom = zoom;
+    m_saving.start();
+    emit changed();
+}
+
+void Look::setTarot(bool on) {
+    if (on == m_tarot)
+        return;
+    m_tarot = on;
+    m_saving.start();
+    emit contentsChanged();
+}
+
+void Look::setAstrology(bool on) {
+    if (on == m_astrology)
+        return;
+    m_astrology = on;
+    m_saving.start();
+    emit contentsChanged();
+}
+
+// The look alone: which pages are shown stays.
 void Look::reset() {
+    m_style = "pixel";
+    m_pictures.clear();
+    m_zoom = 1;
     m_theme.clear();
     m_own.clear();
     m_titleFont = titleFonts().first();

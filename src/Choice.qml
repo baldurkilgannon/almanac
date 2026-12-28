@@ -15,7 +15,7 @@ Row {
 
     Repeater {
         model: root.options
-        Button {
+        PixelButton {
             id: option
             required property var modelData
             readonly property bool current: modelData.value === root.value
@@ -23,7 +23,6 @@ Row {
             text: modelData.label
             flat: !current
             highlighted: current
-            Material.roundedScale: theme.radius
             Accessible.role: Accessible.RadioButton
             Accessible.checked: current
             onClicked: if (!current) root.chosen(modelData.value)

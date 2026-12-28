@@ -22,7 +22,20 @@ class Look : public QObject {
     Q_PROPERTY(QVariantMap own READ own NOTIFY changed)
     Q_PROPERTY(QString titleFont READ titleFont WRITE setTitleFont NOTIFY changed)
     Q_PROPERTY(QString textFont READ textFont WRITE setTextFont NOTIFY changed)
+    // How boxes, buttons and headings are drawn, apart from the colors: pixel,
+    // plain, paper, soft, or desktop for the desktop's corners and font.
+    Q_PROPERTY(QString style READ style WRITE setStyle NOTIFY changed)
+    // pixel or line; empty goes with the style.
+    Q_PROPERTY(QString pictures READ pictures WRITE setPictures NOTIFY changed)
+    Q_PROPERTY(bool linePictures READ linePictures NOTIFY changed)
+    // Everything in the window this many times as large.
+    Q_PROPERTY(double zoom READ zoom WRITE setZoom NOTIFY changed)
+    // Off hides those pages, and their words in the dictionary.
+    Q_PROPERTY(bool tarot READ tarot WRITE setTarot NOTIFY contentsChanged)
+    Q_PROPERTY(bool astrology READ astrology WRITE setAstrology NOTIFY contentsChanged)
     // The sidebar shows only its pictures.
+    Q_PROPERTY(bool alwaysPictures READ alwaysPictures WRITE setAlwaysPictures NOTIFY alwaysPicturesChanged)
+    Q_PROPERTY(bool skyDome READ skyDome WRITE setSkyDome NOTIFY skyDomeChanged)
     Q_PROPERTY(bool narrow READ narrow WRITE setNarrow NOTIFY narrowChanged)
     Q_PROPERTY(QStringList titleFonts READ titleFonts CONSTANT)
     Q_PROPERTY(QStringList textFonts READ textFonts CONSTANT)
@@ -47,9 +60,31 @@ public:
     void setTextFont(const QString &family);
     bool narrow() const { return m_narrow; }
     void setNarrow(bool narrow);
+    bool alwaysPictures() const { return m_alwaysPictures; }
+    void setAlwaysPictures(bool enabled);
+    bool skyDome() const { return m_skyDome; }
+    void setSkyDome(bool dome);
     // "monospace" is the desktop's own font.
-    static QStringList titleFonts() { return {"Manaspace", "IM FELL English", "Atkinson Hyperlegible", "monospace"}; }
-    static QStringList textFonts() { return {"Departure Mono", "Literata", "Atkinson Hyperlegible", "monospace"}; }
+    static QStringList titleFonts() {
+        return {"Manaspace", "Pixelify Sans", "VT323", "IM FELL English", "EB Garamond", "Literata", "Inter", "Nunito",
+                "Atkinson Hyperlegible", "Lexend", "monospace"};
+    }
+    static QStringList textFonts() {
+        return {"Departure Mono", "Literata", "EB Garamond", "Inter", "Nunito", "Atkinson Hyperlegible", "Lexend", "monospace"};
+    }
+    // The text font that goes with a title font.
+    Q_INVOKABLE static QString match(const QString &title);
+    QString style() const { return m_style; }
+    void setStyle(const QString &style);
+    QString pictures() const { return m_pictures; }
+    void setPictures(const QString &pictures);
+    bool linePictures() const { return m_pictures.isEmpty() ? m_style != "pixel" : m_pictures == "line"; }
+    double zoom() const { return m_zoom; }
+    void setZoom(double zoom);
+    bool tarot() const { return m_tarot; }
+    void setTarot(bool on);
+    bool astrology() const { return m_astrology; }
+    void setAstrology(bool on);
 
     // Reads the installed themes again.
     Q_INVOKABLE void refresh();
@@ -61,6 +96,9 @@ public:
 signals:
     void themesChanged();
     void narrowChanged();
+    void alwaysPicturesChanged();
+    void skyDomeChanged();
+    void contentsChanged();
     void changed();
 
 private:
@@ -74,6 +112,11 @@ private:
     QVariantList m_themes;
     QString m_theme;
     bool m_narrow = false;
+    bool m_alwaysPictures = false;
+    bool m_skyDome = true;
+    bool m_tarot = true, m_astrology = true;
+    QString m_style = "pixel", m_pictures;
+    double m_zoom = 1;
     QHash<QString, QColor> m_own;
     QString m_titleFont = titleFonts().first();
     QString m_textFont = textFonts().first();

@@ -5,32 +5,32 @@
 // services give it. [from what, first week, last week].
 
 var CROPS = [
-    { key: "tomato", part: "fruit", start: ["L", -8, -6], plant: ["L", 1, 4] },
-    { key: "pepper", part: "fruit", start: ["L", -10, -8], plant: ["L", 2, 5] },
-    { key: "aubergine", part: "fruit", start: ["L", -10, -8], plant: ["L", 2, 5] },
-    { key: "basil", part: "leaf", start: ["L", -6, -4], plant: ["L", 1, 4] },
-    { key: "cucumber", part: "fruit", sow: ["L", 1, 5] },
-    { key: "squash", part: "fruit", sow: ["L", 1, 5] },
-    { key: "pumpkin", part: "fruit", sow: ["L", 1, 5] },
-    { key: "melon", part: "fruit", sow: ["L", 2, 5] },
-    { key: "okra", part: "fruit", sow: ["L", 2, 7] },
-    { key: "corn", part: "fruit", sow: ["L", 0, 5] },
-    { key: "bean", part: "fruit", sow: ["L", 1, 8] },
-    { key: "sunflower", part: "fruit", sow: ["L", 0, 6] },
-    { key: "pea", part: "fruit", sow: ["L", -6, -2], autumn: ["F", -12, -9] },
-    { key: "lettuce", part: "leaf", sow: ["L", -5, 2], autumn: ["F", -10, -6] },
-    { key: "spinach", part: "leaf", sow: ["L", -6, -2], autumn: ["F", -8, -5] },
-    { key: "kale", part: "leaf", sow: ["L", -5, 0], autumn: ["F", -12, -8] },
-    { key: "chard", part: "leaf", sow: ["L", -3, 4], autumn: ["F", -10, -7] },
-    { key: "parsley", part: "leaf", sow: ["L", -4, 2] },
-    { key: "cabbage", part: "leaf", start: ["L", -10, -8], plant: ["L", -4, -1] },
-    { key: "broccoli", part: "leaf", start: ["L", -10, -8], plant: ["L", -4, -1], autumn: ["F", -14, -11] },
-    { key: "carrot", part: "root", sow: ["L", -4, 6], autumn: ["F", -12, -9] },
-    { key: "beet", part: "root", sow: ["L", -4, 6], autumn: ["F", -10, -7] },
-    { key: "radish", part: "root", sow: ["L", -5, 3], autumn: ["F", -8, -4] },
-    { key: "onion", part: "root", plant: ["L", -6, -2] },
-    { key: "potato", part: "root", plant: ["L", -3, 2] },
-    { key: "garlic", part: "root", plant: ["F", -2, 4] }
+    { key: "tomato", wiki: "Tomato", part: "fruit", start: ["L", -8, -6], plant: ["L", 1, 4] },
+    { key: "pepper", wiki: "Bell pepper", part: "fruit", start: ["L", -10, -8], plant: ["L", 2, 5] },
+    { key: "aubergine", wiki: "Eggplant", part: "fruit", start: ["L", -10, -8], plant: ["L", 2, 5] },
+    { key: "basil", wiki: "Basil", part: "leaf", start: ["L", -6, -4], plant: ["L", 1, 4] },
+    { key: "cucumber", wiki: "Cucumber", part: "fruit", sow: ["L", 1, 5] },
+    { key: "squash", wiki: "Cucurbita", part: "fruit", sow: ["L", 1, 5] },
+    { key: "pumpkin", wiki: "Pumpkin", part: "fruit", sow: ["L", 1, 5] },
+    { key: "melon", wiki: "Melon", part: "fruit", sow: ["L", 2, 5] },
+    { key: "okra", wiki: "Okra", part: "fruit", sow: ["L", 2, 7] },
+    { key: "corn", wiki: "Sweet corn", part: "fruit", sow: ["L", 0, 5] },
+    { key: "bean", wiki: "Phaseolus vulgaris", part: "fruit", sow: ["L", 1, 8] },
+    { key: "sunflower", wiki: "Common sunflower", part: "fruit", sow: ["L", 0, 6] },
+    { key: "pea", wiki: "Pea", part: "fruit", sow: ["L", -6, -2], autumn: ["F", -12, -9] },
+    { key: "lettuce", wiki: "Lettuce", part: "leaf", sow: ["L", -5, 2], autumn: ["F", -10, -6] },
+    { key: "spinach", wiki: "Spinach", part: "leaf", sow: ["L", -6, -2], autumn: ["F", -8, -5] },
+    { key: "kale", wiki: "Kale", part: "leaf", sow: ["L", -5, 0], autumn: ["F", -12, -8] },
+    { key: "chard", wiki: "Chard", part: "leaf", sow: ["L", -3, 4], autumn: ["F", -10, -7] },
+    { key: "parsley", wiki: "Parsley", part: "leaf", sow: ["L", -4, 2] },
+    { key: "cabbage", wiki: "Cabbage", part: "leaf", start: ["L", -10, -8], plant: ["L", -4, -1] },
+    { key: "broccoli", wiki: "Broccoli", part: "leaf", start: ["L", -10, -8], plant: ["L", -4, -1], autumn: ["F", -14, -11] },
+    { key: "carrot", wiki: "Carrot", part: "root", sow: ["L", -4, 6], autumn: ["F", -12, -9] },
+    { key: "beet", wiki: "Beetroot", part: "root", sow: ["L", -4, 6], autumn: ["F", -10, -7] },
+    { key: "radish", wiki: "Radish", part: "root", sow: ["L", -5, 3], autumn: ["F", -8, -4] },
+    { key: "onion", wiki: "Onion", part: "root", plant: ["L", -6, -2] },
+    { key: "potato", wiki: "Potato", part: "root", plant: ["L", -3, 2] },
+    { key: "garlic", wiki: "Garlic", part: "root", plant: ["F", -2, 4] }
 ]
 
 var DAY = 86400000
@@ -73,9 +73,9 @@ function moonSign(sign) {
 }
 
 // Open-Meteo's (WMO's) weather codes, down to the pictures there are.
-function picture(code) {
-    if (code <= 1) return "sun"
-    if (code === 2) return "partly"
+function picture(code, dark) {
+    if (code <= 1) return dark ? "night" : "sun"
+    if (code === 2) return dark ? "nightpartly" : "partly"
     if (code === 3) return "cloud"
     if (code <= 48) return "fog"
     if (code >= 95) return "storm"

@@ -1,37 +1,19 @@
 #include "wildlife.h"
 
+#include "jsonfile.h"
 #include "weather.h"
 
 #include <QDir>
 #include <QFile>
-#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QRegularExpression>
-#include <QSaveFile>
 #include <QUrlQuery>
 
 #include <memory>
-
-namespace {
-
-QJsonObject readObject(const QString &path) {
-    QFile file(path);
-    return file.size() < 5000000 && file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
-}
-
-void writeObject(const QString &path, const QJsonObject &object) {
-    QDir().mkpath(QFileInfo(path).path());
-    QSaveFile file(path);
-    if (file.open(QIODevice::WriteOnly)) {
-        file.write(QJsonDocument(object).toJson(QJsonDocument::Compact));
-        file.commit();
-    }
-}
-
-} // namespace
+#include <utility>
 
 Wildlife::Paths Wildlife::userPaths() {
     const QString home = QDir::homePath();
@@ -46,12 +28,14 @@ Wildlife::Wildlife(Weather *weather, const Paths &paths, QObject *parent) : QObj
     m_on = readObject(m_paths.settings).value("on").toBool();
     load();
     connect(m_weather, &Weather::placeChanged, this, [this] {
-        if (m_key == key())
+        if (!m_key.isEmpty() && m_key == key())
             return;
         ++m_round;
+        m_resume = {};
         m_birds.clear();
         m_others.clear();
         m_key.clear();
+        m_problem.clear();
         // Forgetting the town forgets what was looked up for it.
         if (m_weather->place().isEmpty())
             QFile::remove(m_paths.cache);
@@ -86,6 +70,7 @@ void Wildlife::setOn(bool on) {
     writeObject(m_paths.settings, {{"on", on}});
     if (!on) {
         ++m_round;
+        m_resume = {};
         m_birds.clear();
         m_others.clear();
         m_key.clear();
@@ -106,14 +91,26 @@ void Wildlife::ask(const QString &path, const QList<QPair<QString, QString>> &qu
     request.setHeader(QNetworkRequest::UserAgentHeader, "Almanac/0.1");
     ++m_waiting;
     QNetworkReply *reply = m_network.get(request);
+    limitAnswer(reply, 8000000);
     connect(reply, &QNetworkReply::finished, this, [this, reply, done, round = m_round] {
         reply->deleteLater();
         --m_waiting;
-        if (round == m_round) {
-            if (reply->error() != QNetworkReply::NoError)
-                m_problem = reply->errorString().left(200);
+        const bool ok = reply->error() == QNetworkReply::NoError;
+        const auto data = ok ? reply->readAll() : QByteArray();
+        if (!QJsonDocument::fromJson(data).object().value("results").isArray()) {
+            m_retry.failed(reply);
+            if (round == m_round) {
+                m_problem = ok ? "inaturalist.org?" : reply->errorString().left(200);
+                if (reply->url().path().contains("/taxa/"))
+                    emit told(reply->url().fileName().toInt(), {}, {}, {});
+            }
+        } else if (round == m_round) {
+            if (m_viewing)
+                done(data);
             else
-                done(reply->read(8000000));
+                m_resume = [done, data] { done(data); };
+        } else {
+            refresh();
         }
         emit changed();
     });
@@ -131,8 +128,19 @@ void Wildlife::askFor(const QString &classes, int limit, const std::function<voi
     });
 }
 
+void Wildlife::setViewing(bool viewing) {
+    m_viewing = viewing;
+    if (!viewing)
+        return;
+    if (m_resume) {
+        auto resume = std::exchange(m_resume, {});
+        resume();
+    }
+    refresh();
+}
+
 void Wildlife::refresh() {
-    if (!m_on || key().isEmpty() || key() == m_key || busy())
+    if (!m_viewing || !m_on || busy() || !m_retry.ready() || key().isEmpty() || key() == m_key)
         return;
     m_problem.clear();
     const QString wanted = key();
@@ -143,6 +151,7 @@ void Wildlife::refresh() {
             m_birds = *birds;
             m_others = others;
             m_key = wanted;
+            m_retry.success();
             store();
         });
     });
@@ -186,13 +195,21 @@ QString Wildlife::plainWords(const QString &html) {
 }
 
 void Wildlife::describe(int id) {
-    if (!m_on || id <= 0)
+    if (!m_on || !m_viewing || id <= 0 || busy() || !m_retry.ready()) {
+        emit told(id, {}, {}, {});
         return;
+    }
+    m_problem.clear();
     ask(QString("/taxa/%1").arg(id), {{"locale", "en"}}, [this, id](const QByteArray &json) {
+        m_retry.success();
         const QJsonObject taxon = QJsonDocument::fromJson(json).object().value("results").toArray().at(0).toObject();
         static const QRegularExpression article("^https?://en\\.wikipedia\\.org/wiki/([^?#]+)$");
         const auto match = article.match(taxon.value("wikipedia_url").toString());
-        emit told(id, plainWords(taxon.value("wikipedia_summary").toString()), QUrl::fromPercentEncoding(match.captured(1).toUtf8()).replace('_', ' '));
+        const auto photo = taxon.value("default_photo").toObject();
+        QVariantMap licensed;
+        if (!photo["license_code"].toString().trimmed().isEmpty() && !photo["attribution"].toString().trimmed().isEmpty())
+            licensed = {{"url", photo["medium_url"].toString()}, {"credit", photo["attribution"].toString()}};
+        emit told(id, plainWords(taxon.value("wikipedia_summary").toString()), QUrl::fromPercentEncoding(match.captured(1).toUtf8()).replace('_', ' '), licensed);
     });
     emit changed();
 }
