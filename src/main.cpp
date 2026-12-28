@@ -1,4 +1,4 @@
-// almanac — settings for the tarot, horoscope and moon plugins on the Omarchy bar.
+// almanac — the day, the year and the garden, and the tarot, horoscope and moon on the Omarchy bar.
 
 #include <QGuiApplication>
 #include <QIcon>
@@ -14,6 +14,7 @@
 #include "fonts.h"
 #include "theme.h"
 #include "translator.h"
+#include "weather.h"
 
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
@@ -36,12 +37,14 @@ int main(int argc, char *argv[]) {
 
     Theme theme;
     Backend backend;
+    Weather weather;
 
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("backend", &backend);
+    engine.rootContext()->setContextProperty("weather", &weather);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;

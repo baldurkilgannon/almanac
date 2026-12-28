@@ -11,6 +11,10 @@
         <file alias="AlmanacPage.qml">AlmanacPage.qml</file>
         <file alias="YearWheel.qml">YearWheel.qml</file>
         <file alias="Title.qml">Title.qml</file>
+        <file alias="GardenPage.qml">GardenPage.qml</file>
+        <file alias="Forecast.qml">Forecast.qml</file>
+        <file alias="WeatherIcon.qml">WeatherIcon.qml</file>
+        <file alias="Garden.js">Garden.js</file>
         <file alias="Year.js">Year.js</file>
         <file alias="Moon.js">Moon.js</file>
         <file alias="fonts/Manaspace.ttf">fonts/Manaspace.ttf</file>

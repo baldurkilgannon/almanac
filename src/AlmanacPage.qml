@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.Material
 import QtQuick.Layouts
 import "Year.js" as Year
 
@@ -68,7 +69,11 @@ Flickable {
     }
     Connections {
         target: win
-        function onActiveChanged() { if (win.active) root.now = Date.now() }
+        function onActiveChanged() {
+            if (!win.active) return
+            root.now = Date.now()
+            weather.refresh()
+        }
     }
 
     ColumnLayout {
@@ -93,6 +98,15 @@ Flickable {
                 opacity: 0.75
                 text: qsTr("%1, %2% lit").arg(root.phases[Year.phaseKey(root.now)]).arg(Year.litPercent(root.now).toLocaleString(Qt.locale(), 'f', 0))
             }
+        }
+
+        Forecast { objectName: "todayForecast"; visible: weather.days.length > 0; Layout.fillWidth: true }
+        Button {
+            objectName: "askTown"
+            visible: !weather.place.name
+            text: qsTr("Pick a town for weather and planting")
+            Material.roundedScale: theme.radius
+            onClicked: win.page = 1
         }
 
         RowLayout {

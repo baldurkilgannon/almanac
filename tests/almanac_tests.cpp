@@ -13,6 +13,8 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QRegularExpression>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -23,6 +25,7 @@
 #include "fonts.h"
 #include "theme.h"
 #include "translator.h"
+#include "weather.h"
 
 namespace {
 
@@ -93,6 +96,59 @@ struct Desktop {
     QStringList calls() const {
         QFile file(dir.path() + "/calls");
         return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()).split('\n', Qt::SkipEmptyParts) : QStringList();
+    }
+};
+
+// Open-Meteo, as far as Weather can tell: answers by path, and notes each request.
+struct FakeWeather {
+    QTcpServer server;
+    QStringList asked;
+    bool broken = false;
+    FakeWeather() {
+        server.listen(QHostAddress::LocalHost);
+        QObject::connect(&server, &QTcpServer::newConnection, &server, [this] {
+            QTcpSocket *socket = server.nextPendingConnection();
+            QObject::connect(socket, &QTcpSocket::readyRead, socket, [this, socket] {
+                const QString line = QString::fromUtf8(socket->readAll()).section(' ', 1, 1);
+                asked << line;
+                const QByteArray body = broken ? QByteArray("<html>") : answer(line);
+                socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                socket->disconnectFromHost();
+            });
+        });
+    }
+    static QByteArray answer(const QString &line) {
+        const QDate today = QDate::currentDate();
+        if (line.startsWith("/search"))
+            return R"({"results":[{"name":"Testby","admin1":"North","country":"Denmark","country_code":"DK","latitude":55.12345,"longitude":10.98765},{"name":"<b>Odd</b>","latitude":1,"longitude":2},{"name":"Nowhere"}]})";
+        QStringList dates, lows, zeros;
+        if (line.startsWith("/forecast")) {
+            for (int i = -7; i < 7; ++i) {
+                dates << '"' + today.addDays(i).toString(Qt::ISODate) + '"';
+                lows << (i == 2 ? "-3.2" : "4");
+                zeros << "2";
+            }
+            const QString z = zeros.join(',');
+            return QString(R"({"current":{"time":"%1T12:00","temperature_2m":7.5,"weather_code":61},"daily":{"time":[%2],"weather_code":[%3],"temperature_2m_max":[%3],"temperature_2m_min":[%4],"precipitation_sum":[%3],"precipitation_probability_max":[%3]}})")
+                .arg(today.toString(Qt::ISODate), dates.join(','), z, lows.join(',')).toUtf8();
+        }
+        // Two years with frost to 10 April and from 20 October.
+        for (QDate d(2024, 1, 1); d.year() < 2026; d = d.addDays(1)) {
+            dates << '"' + d.toString(Qt::ISODate) + '"';
+            lows << (d <= QDate(d.year(), 4, 10) || d >= QDate(d.year(), 10, 20) ? "-9" : "8");
+        }
+        return ("{\"daily\":{\"time\":[" + dates.join(',') + "],\"temperature_2m_min\":[" + lows.join(',') + "]}}").toUtf8();
+    }
+    Weather::Paths paths(const QString &dir) const {
+        const QString root = QString("http://127.0.0.1:%1").arg(server.serverPort());
+        Weather::Paths paths;
+        paths.settings = dir + "/config/place.json";
+        paths.cache = dir + "/cache/weather.json";
+        paths.omarchyPlace = dir + "/omarchy.json";
+        paths.forecastUrl = root + "/forecast";
+        paths.archiveUrl = root + "/archive";
+        paths.searchUrl = root + "/search";
+        return paths;
     }
 };
 
@@ -350,6 +406,103 @@ private slots:
         QCOMPARE(backend.deck(), QString());
     }
 
+    void zonesFollowTheScale() {
+        const auto zone = [](double f) { return Weather::zoneOf((f - 32) * 5 / 9 + 1e-9); };
+        QCOMPARE(zone(-70), QString("1a"));
+        QCOMPARE(zone(-60), QString("1a"));
+        QCOMPARE(zone(-55), QString("1b"));
+        QCOMPARE(zone(12), QString("8a"));
+        QCOMPARE(zone(15), QString("8b"));
+        QCOMPARE(zone(20), QString("9a"));
+        QCOMPARE(zone(99), QString("13b"));
+    }
+
+    void frostDatesNorthSouthAndNone() {
+        const auto climate = [](bool south, double cold) {
+            QList<double> lows;
+            for (QDate d(2016, 1, 1); d.year() < 2026; d = d.addDays(1)) {
+                // The last frost moves a day later each year.
+                const int shift = d.year() - 2016, day = d.dayOfYear();
+                const bool frost = south ? day >= 130 && day <= 240 + shift : day <= 90 + shift || day >= 300;
+                lows << (frost ? cold : 10);
+            }
+            return Weather::climateFrom(QDate(2016, 1, 1), lows, south);
+        };
+        const QVariantMap north = climate(false, -10), south = climate(true, -2), none = climate(false, 3);
+        QCOMPARE(north.value("years").toInt(), 10);
+        QCOMPARE(north.value("lastFrost").toInt(), 95);
+        QCOMPARE(north.value("lastFrostLate").toInt(), 97);
+        QCOMPARE(north.value("firstFrost").toInt(), 300);
+        QCOMPARE(north.value("zone").toString(), QString("8a"));
+        QCOMPARE(south.value("lastFrost").toInt(), 245);
+        QCOMPARE(south.value("firstFrost").toInt(), 130);
+        QCOMPARE(none.value("frostYears").toInt(), 0);
+        QVERIFY(!none.contains("lastFrost"));
+        QVERIFY(Weather::climateFrom(QDate(), {}, false).isEmpty());
+    }
+
+    void weatherAsksOnlyOnceATownIsPicked() {
+        QTemporaryDir dir;
+        FakeWeather service;
+        {
+            Weather weather(service.paths(dir.path()));
+            weather.refresh(true);
+            QTest::qWait(100);
+            QVERIFY(service.asked.isEmpty());
+
+            weather.search("Test by&x=1");
+            QTRY_COMPARE(weather.found().size(), 2);
+            QVERIFY2(service.asked.first().contains("Test%20by%26x%3D1"), qPrintable(service.asked.first()));
+            weather.choose(weather.found().first().toMap());
+            QTRY_VERIFY(!weather.climate().isEmpty() && !weather.days().isEmpty());
+            QCOMPARE(weather.days().size(), 7);
+            QCOMPARE(weather.rainBefore(), 14.0);
+            QCOMPARE(weather.climate().value("lastFrost").toInt(), 100);
+            QVERIFY(!weather.imperial());
+            // Rounded before it is sent.
+            QVERIFY(service.asked.last().contains("latitude=55.12&longitude=10.99"));
+        }
+        // The next start reads what was kept and asks for nothing.
+        const int before = service.asked.size();
+        Weather again(service.paths(dir.path()));
+        QCOMPARE(again.place().value("name").toString(), QString("Testby"));
+        QCOMPARE(again.days().size(), 7);
+        QCOMPARE(again.climate().value("lastFrost").toInt(), 100);
+        QTest::qWait(100);
+        QCOMPARE(service.asked.size(), before);
+
+        // A bad answer is said, and what was held stays.
+        service.broken = true;
+        again.refresh(true);
+        QTRY_VERIFY(!again.problem().isEmpty());
+        QCOMPARE(again.days().size(), 7);
+        again.forget();
+        QVERIFY(again.days().isEmpty());
+        QVERIFY(!QFile::exists(dir.path() + "/config/place.json"));
+        QVERIFY(!QFile::exists(dir.path() + "/cache/weather.json"));
+    }
+
+    void gardenJobsReachOverNewYear() {
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData("import QtQml\nimport 'qrc:/Garden.js' as Garden\nQtObject {\n"
+                          "function jobs(now, last) { return Garden.jobs(now, { lastFrost: last, firstFrost: 330 }, 0).map(j => j.job + '-' + j.key).join(' ') }\n}", {});
+        std::unique_ptr<QObject> garden(component.create());
+        QVERIFY2(garden, qPrintable(component.errorString()));
+        const auto jobs = [&](const QDate &day, int last) {
+            QVariant result;
+            QMetaObject::invokeMethod(garden.get(), "jobs", Q_RETURN_ARG(QVariant, result),
+                                      Q_ARG(QVariant, double(QDateTime(day, QTime(12, 0)).toMSecsSinceEpoch())), Q_ARG(QVariant, last));
+            return result.toString();
+        };
+        // Last frost 1 March: peppers are started ten weeks before, in December.
+        QVERIFY(jobs(QDate(2026, 12, 25), 60).contains("start-pepper"));
+        // First frost 26 November: garlic goes in until four weeks after.
+        QVERIFY(jobs(QDate(2026, 12, 20), 100).contains("plant-garlic"));
+        QVERIFY(!jobs(QDate(2027, 1, 5), 100).contains("plant-garlic"));
+        QVERIFY(jobs(QDate(2027, 4, 20), 100).contains("plant-tomato"));
+    }
+
     void themeFallsBack() {
         QTemporaryDir dir;
         Theme theme(dir.path());
@@ -546,6 +699,8 @@ private slots:
         Desktop desktop;
         QVERIFY(makeDeck(desktop.paths().decks + "/second", R"({"schemaVersion":1,"name":"Second"})"));
         Backend backend(desktop.paths());
+        FakeWeather service;
+        Weather weather(service.paths(dir.path()));
 
         QQmlApplicationEngine engine;
         QStringList warnings;
@@ -556,6 +711,7 @@ private slots:
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("weather", &weather);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
@@ -581,7 +737,23 @@ private slots:
         QCOMPARE(sabbat->property("font").value<QFont>().family(), QString("Manaspace"));
         QTest::keyClick(window, Qt::Key_Right);
         QCOMPARE(sabbat->property("text").toString(), QString("Yule"));
-        QTest::keyClick(window, Qt::Key_2);
+
+        // Search for a town by typing, digits and all, and pick it.
+        click("askTown");
+        QTRY_VERIFY(item(window->contentItem(), "town")->isVisible());
+        click("town");
+        for (const char c : {'q', '3', 't'})
+            QTest::keyClick(window, c);
+        QCOMPARE(item(window->contentItem(), "town")->property("text").toString(), QString("q3t"));
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(item(window->contentItem(), "found.0"));
+        QTest::qWait(100);
+        click("found.0");
+        QTRY_VERIFY(!weather.climate().isEmpty() && !weather.days().isEmpty());
+        QTRY_COMPARE(item(window->contentItem(), "place")->property("text").toString(), QString("Testby, North, Denmark"));
+        QTRY_VERIFY(item(window->contentItem(), "frostDates")->property("text").toString().contains("10 April"));
+        QVERIFY(item(window->contentItem(), "frost")->property("text").toString().contains("-3"));
+        QTest::keyClick(window, Qt::Key_3);
 
         // Pick the second deck from the keyboard and put it in use.
         auto *name = item(window->contentItem(), "deckName");
@@ -604,7 +776,7 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QVERIFY(!large->isVisible());
 
-        QTest::keyClick(window, Qt::Key_3);
+        QTest::keyClick(window, Qt::Key_4);
         QTRY_VERIFY(item(window->contentItem(), "wheel")->isVisible());
         click("wheelColors.elements");
         QTRY_COMPARE(setting("horoscope", "wheelColors").toString(), QString("elements"));
