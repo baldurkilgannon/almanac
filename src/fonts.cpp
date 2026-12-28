@@ -11,6 +11,7 @@
 bool loadFonts() {
     qmlRegisterType<PixelPanel>("Pixel", 1, 0, "PixelPanel");
     qmlRegisterType<TreeScene>("Pixel", 1, 0, "TreeScene");
+    qmlRegisterType<Falling>("Pixel", 1, 0, "Falling");
     bool loaded = true;
     for (const char *file : {":/fonts/Manaspace.ttf", ":/fonts/DepartureMono-Regular.otf", ":/fonts/Literata.ttf",
                              ":/fonts/IMFellEnglish-Regular.ttf", ":/fonts/AtkinsonHyperlegible-Regular.ttf",

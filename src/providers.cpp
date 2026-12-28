@@ -56,7 +56,7 @@ static bool meteo(const QJsonObject &root, Forecast &out) {
         if (std::isfinite(code)) hour["code"] = int(code);
         if (std::isfinite(chance)) hour["chance"] = chance;
         if (const auto light = hourNumber("is_day", i); std::isfinite(light)) hour["light"] = light != 0;
-        for (const auto &[name, key] : {std::pair("wind", "wind_speed_10m"), std::pair("windFrom", "wind_direction_10m"), std::pair("pressure", "pressure_msl")})
+        for (const auto &[name, key] : {std::pair("wind", "wind_speed_10m"), std::pair("windFrom", "wind_direction_10m"), std::pair("pressure", "pressure_msl"), std::pair("snow", "snow_depth")})
             if (const double value = hourNumber(key, i); std::isfinite(value)) hour[name] = value;
         hours << hour;
     }

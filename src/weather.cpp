@@ -235,7 +235,8 @@ void Weather::refresh(bool evenIfFresh) {
     const double age = QDateTime::currentMSecsSinceEpoch() - m_updated;
     if (m_forecastRetry.ready() && ((evenIfFresh && m_archiveProblem.isEmpty()) || age >= 3600000 || age < 0))
         askForecast(evenIfFresh || m_updated == 0);
-    if (m_climate.isEmpty() && m_archiveRetry.ready())
+    // Estimates from before the months were kept are asked for once more.
+    if (!m_climate.contains("warmth") && m_archiveRetry.ready())
         askClimate();
 }
 
@@ -306,7 +307,7 @@ void Weather::askClimate() {
     query.addQueryItem("longitude", QString::number(m_place.value("longitude").toDouble(), 'f', 2));
     query.addQueryItem("start_date", QString("%1-01-01").arg(last - 19));
     query.addQueryItem("end_date", QString("%1-12-31").arg(last));
-    query.addQueryItem("daily", "temperature_2m_min");
+    query.addQueryItem("daily", "temperature_2m_min,temperature_2m_max,precipitation_sum");
     query.addQueryItem("timezone", "auto");
     url.setQuery(query);
     ask(m_archiveRetry, m_archiveProblem, url, 3000000, [this](const QByteArray &json) { return readArchive(json); });
@@ -317,15 +318,43 @@ bool Weather::readArchive(const QByteArray &json) {
     const QDate start = QDate::fromString(daily.value("time").toArray().at(0).toString(), Qt::ISODate);
     if (daily.value("time").toArray().size() != daily.value("temperature_2m_min").toArray().size())
         return false;
-    QList<double> lows;
-    for (const QJsonValue &value : daily.value("temperature_2m_min").toArray())
-        lows << (value.isDouble() ? value.toDouble() : qQNaN());
-    const QVariantMap climate = climateFrom(start, lows, m_place.value("latitude").toDouble() < 0);
+    const auto numbers = [&](const char *key) {
+        QList<double> list;
+        for (const QJsonValue &value : daily.value(key).toArray())
+            list << (value.isDouble() ? value.toDouble() : qQNaN());
+        return list;
+    };
+    const QList<double> lows = numbers("temperature_2m_min"), highs = numbers("temperature_2m_max");
+    QVariantMap climate = climateFrom(start, lows, m_place.value("latitude").toDouble() < 0);
     if (climate.isEmpty())
         return false;
+    // The usual warmth of each month, and its rain; empty if the archive lacks them.
+    QList<double> means;
+    for (int i = 0; i < lows.size() && i < highs.size(); ++i)
+        means << (lows[i] + highs[i]) / 2;
+    climate["warmth"] = monthly(start, means, 1);
+    climate["rain"] = monthly(start, numbers("precipitation_sum"), 365.25 / 12);
     m_climate = climate;
     saveCache();
     return true;
+}
+
+QVariantList Weather::monthly(const QDate &start, const QList<double> &days, double times) {
+    double sum[12] = {};
+    int count[12] = {};
+    for (int i = 0; start.isValid() && i < days.size(); ++i)
+        if (!std::isnan(days[i])) {
+            const int month = start.addDays(i).month() - 1;
+            sum[month] += days[i];
+            ++count[month];
+        }
+    QVariantList list;
+    for (int month = 0; month < 12; ++month) {
+        if (count[month] < 20)
+            return {};
+        list << sum[month] / count[month] * times;
+    }
+    return list;
 }
 
 QVariantMap Weather::climateFrom(const QDate &start, const QList<double> &lows, bool south) {
@@ -467,7 +496,7 @@ void Weather::requestSource(const QString &name, const QString &key, bool testin
         query.addQueryItem("current", "temperature_2m,weather_code,is_day");
         query.addQueryItem("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,"
                                     "apparent_temperature_max,apparent_temperature_min,wind_speed_10m_max,wind_direction_10m_dominant,wind_gusts_10m_max,uv_index_max,sunrise,sunset");
-        query.addQueryItem("hourly", "temperature_2m,weather_code,precipitation_probability,relative_humidity_2m,is_day,wind_speed_10m,wind_direction_10m,pressure_msl");
+        query.addQueryItem("hourly", "temperature_2m,weather_code,precipitation_probability,relative_humidity_2m,is_day,wind_speed_10m,wind_direction_10m,pressure_msl,snow_depth");
         query.addQueryItem("timezone", "auto");
         query.addQueryItem("forecast_days", "7");
         query.addQueryItem("past_days", "7");

@@ -37,7 +37,7 @@ class Weather : public QObject {
     // now: { temperature, code, offset (of the town's clock from UTC, seconds) };
     // days: today on, { date, code, high, low, rain, chance } and, where known, feelsHigh,
     // feelsLow, wind, windFrom, gusts, uv, humidity, sunrise, sunset; hours: from the start of
-    // today, { time, temperature, code, chance, light, wind, windFrom, pressure }. Times are the town's own clock.
+    // today, { time, temperature, code, chance, light, wind, windFrom, pressure, snow (its depth in metres) }. Times are the town's own clock.
     Q_PROPERTY(QVariantMap now READ now NOTIFY changed)
     Q_PROPERTY(QVariantList days READ days NOTIFY changed)
     Q_PROPERTY(QVariantList hours READ hours NOTIFY changed)
@@ -107,6 +107,8 @@ public:
     // from the start of the year, the middle one of all years, and only when at
     // least half had frost); lastFrostLate and firstFrostEarly (one year in ten
     // is later or earlier); coldest (the average year's lowest, Celsius); zone.
+    // Also in there: warmth and rain, the mean Celsius and millimetres of each month.
+    static QVariantList monthly(const QDate &start, const QList<double> &days, double times);
     static QVariantMap climateFrom(const QDate &start, const QList<double> &lows, bool south);
     static QString zoneOf(double celsius);
 

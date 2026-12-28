@@ -11,6 +11,7 @@
         <file>jsonfile.h</file>
         <file alias="Main.qml">Main.qml</file>
         <file alias="Tree.qml">Tree.qml</file>
+        <file alias="Biome.js">Biome.js</file>
         <file alias="Barometer.qml">Barometer.qml</file>
         <file alias="Choice.qml">Choice.qml</file>
         <file alias="Setting.qml">Setting.qml</file>
