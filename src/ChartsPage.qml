@@ -321,11 +321,11 @@ Item {
                                     spacing: 8
                                     Loader {
                                         active: !!root.chart && !!root.otherChart
-                                        Layout.preferredWidth: Math.min(340, column.width)
-                                        Layout.preferredHeight: Math.min(340, column.width)
+                                        Layout.preferredWidth: Math.min(column.width < 640 ? 310 : 340, column.width)
+                                        Layout.preferredHeight: Math.min(column.width < 640 ? 310 : 340, column.width)
                                         sourceComponent: ChartWheel { objectName: "pairWheel"; chart: root.chart; other: root.otherChart; elementColors: root.look_.wheelColors === "elements"; lines: root.look_.lines !== false }
                                     }
-                                    Text_ { Layout.maximumWidth: Math.min(340, column.width); opacity: 0.65; font.pixelSize: 12; text: root.person && root.other ? qsTr("Inside: %1. Outside: %2.").arg(root.nameOf(root.person)).arg(root.nameOf(root.other)) : "" }
+                                    Text_ { Layout.maximumWidth: Math.min(column.width < 640 ? 310 : 340, column.width); opacity: 0.65; font.pixelSize: 12; text: root.person && root.other ? qsTr("Inside: %1. Outside: %2.").arg(root.nameOf(root.person)).arg(root.nameOf(root.other)) : "" }
                                 }
                                 ColumnLayout {
                                     Layout.fillWidth: true

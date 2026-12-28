@@ -17,6 +17,7 @@
 #include "theme.h"
 #include "translator.h"
 #include "weather.h"
+#include "wildlife.h"
 
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
@@ -41,6 +42,7 @@ int main(int argc, char *argv[]) {
     Look look(&theme);
     Backend backend;
     Weather weather;
+    Wildlife wildlife(&weather);
     Charts charts;
 
     QQmlApplicationEngine engine;
@@ -50,6 +52,7 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("look", &look);
     engine.rootContext()->setContextProperty("backend", &backend);
     engine.rootContext()->setContextProperty("weather", &weather);
+    engine.rootContext()->setContextProperty("wildlife", &wildlife);
     engine.rootContext()->setContextProperty("charts", &charts);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())

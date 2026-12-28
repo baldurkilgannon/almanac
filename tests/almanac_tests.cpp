@@ -19,6 +19,7 @@
 #include <QTemporaryDir>
 #include <QTimeZone>
 #include <QtTest>
+#include <QJSEngine>
 
 #include <memory>
 
@@ -30,6 +31,7 @@
 #include "theme.h"
 #include "translator.h"
 #include "weather.h"
+#include "wildlife.h"
 
 namespace {
 
@@ -130,6 +132,14 @@ struct FakeWeather {
             return R"({"claims":{"P569":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"time":"+1815-12-10T00:00:00Z","precision":11,"calendarmodel":"http://www.wikidata.org/entity/Q1985727"}}}}]}})";
         if (line.contains("entity=Q2&"))
             return QString(R"({"claims":{"P569":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"time":"+%1-01-01T00:00:00Z","precision":11}}}}]}})").arg(QDate::currentDate().year() - 10).toUtf8();
+        // This month five of the ten cranes of the year, and a hundred of a thousand gulls.
+        if (line.startsWith("/wild/observations") && line.contains("iconic_taxa=Aves"))
+            return line.contains("month=") ? R"({"results":[{"count":100,"taxon":{"id":7,"name":"Larus","preferred_common_name":"test gull","iconic_taxon_name":"Aves"}},{"count":5,"taxon":{"id":8,"name":"Grus","preferred_common_name":"Crane","iconic_taxon_name":"Aves"}},{"count":4,"taxon":{"id":9,"name":"Nameless"}}]})"
+                                           : R"({"results":[{"count":1000,"taxon":{"id":7}},{"count":10,"taxon":{"id":8}}]})";
+        if (line.startsWith("/wild/observations"))
+            return R"({"results":[{"count":3,"taxon":{"id":11,"name":"Vulpes","preferred_common_name":"Red Fox","iconic_taxon_name":"Mammalia"}}]})";
+        if (line.startsWith("/wild/taxa/7"))
+            return R"({"results":[{"wikipedia_url":"http://en.wikipedia.org/wiki/Test_gull","wikipedia_summary":"The <b>test gull</b> is a bird &amp; lives by the sea in many countries of the world. It eats..."}]})";
         const QDate today = QDate::currentDate();
         if (line.startsWith("/search"))
             return R"({"results":[{"name":"Testby","admin1":"North","country":"Denmark","country_code":"DK","latitude":55.12345,"longitude":10.98765},{"name":"<b>Odd</b>","latitude":1,"longitude":2},{"name":"Nowhere"}]})";
@@ -157,6 +167,9 @@ struct FakeWeather {
         write(dir + "/horoscope/data/cities.tsv", "Europe/Copenhagen\tAmerica/New_York\ntestby\tTestby\t\tNorth\t\tDK\t55.5\t12.25\t0\nnewtown\tNewtown\t\tOhio\tOH\tUS\t40\t-75\t1\n");
         write(dir + "/horoscope/i18n/en.json", R"({"natal.Sun.aries":"You start things.","tab.today":"no"})");
         return {dir + "/state/birth.json", dir + "/data/people.json", dir + "/horoscope", QString("http://127.0.0.1:%1/wiki").arg(server.serverPort())};
+    }
+    Wildlife::Paths wildPaths(const QString &dir) const {
+        return {dir + "/config/wildlife.json", dir + "/cache/wildlife.json", QString("http://127.0.0.1:%1/wild").arg(server.serverPort())};
     }
     Weather::Paths paths(const QString &dir) const {
         const QString root = QString("http://127.0.0.1:%1").arg(server.serverPort());
@@ -499,6 +512,98 @@ private slots:
         QVERIFY(again.days().isEmpty());
         QVERIFY(!QFile::exists(dir.path() + "/config/place.json"));
         QVERIFY(!QFile::exists(dir.path() + "/cache/weather.json"));
+    }
+
+    void wildlifeAsksOnlyOnceTurnedOn() {
+        QTemporaryDir dir;
+        FakeWeather service;
+        Weather weather(service.paths(dir.path()));
+        weather.choose({{"name", "Testby"}, {"latitude", 55.12345}, {"longitude", 10.98765}});
+        QTRY_VERIFY(!weather.climate().isEmpty() && !weather.busy());
+        service.asked.clear();
+        {
+            Wildlife wildlife(&weather, service.wildPaths(dir.path()));
+            wildlife.refresh();
+            wildlife.describe(7);
+            QTest::qWait(100);
+            QVERIFY(service.asked.isEmpty());
+
+            wildlife.setOn(true);
+            QTRY_COMPARE(wildlife.others().size(), 1);
+            QCOMPARE(service.asked.size(), 4);
+            // Rounded to a tenth of a degree before it is sent.
+            for (const QString &line : service.asked)
+                QVERIFY2(line.contains("lat=55.1&lng=11.0&"), qPrintable(line));
+            // The one without an English name is left out.
+            QCOMPARE(wildlife.birds().size(), 2);
+            QCOMPARE(wildlife.birds().at(0).toMap().value("name").toString(), QString("Test gull"));
+            QVERIFY(!wildlife.birds().at(0).toMap().value("special").toBool());
+            QVERIFY(wildlife.birds().at(1).toMap().value("special").toBool());
+
+            QSignalSpy told(&wildlife, &Wildlife::told);
+            wildlife.describe(7);
+            QTRY_COMPARE(told.size(), 1);
+            QCOMPARE(told[0][1].toString(), QString("The test gull is a bird & lives by the sea in many countries of the world."));
+            QCOMPARE(told[0][2].toString(), QString("Test gull"));
+        }
+        // The next start reads what was kept; another town asks again.
+        service.asked.clear();
+        Wildlife again(&weather, service.wildPaths(dir.path()));
+        QCOMPARE(again.birds().size(), 2);
+        again.refresh();
+        QTest::qWait(100);
+        QVERIFY(service.asked.isEmpty());
+        weather.choose({{"name", "Elsewhere"}, {"latitude", 40.0}, {"longitude", -75.0}});
+        QVERIFY(again.birds().isEmpty());
+        service.broken = false;
+        again.refresh();
+        QTRY_COMPARE(again.birds().size(), 2);
+        QTRY_VERIFY(!again.busy());
+        again.setOn(false);
+        QVERIFY(again.birds().isEmpty());
+        QVERIFY(!QFile::exists(dir.path() + "/cache/wildlife.json"));
+    }
+
+    void skyAgreesWithTheAstronomy() {
+        QTemporaryDir dir;
+        QFile script(dir.path() + "/Check.mjs");
+        QVERIFY(script.open(QIODevice::WriteOnly));
+        script.write("import * as Sky from 'qrc:/Sky.mjs'\n"
+                     "import * as A from 'qrc:/astro/lib/astronomy.mjs'\n"
+                     "const seer = Sky.observer({ latitude: 38.58, longitude: -121.49 }), RAD = Math.PI / 180\n"
+                     // The quick way of turning stars against the library's own, all over the sky and the year.
+                     "export function worst() { let worst = 0; for (let i = 0; i < 60; i++) { const ms = Date.UTC(2026, 0, 1) + i * 6.1 * Sky.DAY, ra = i * 37 % 360, dec = -85 + i * 29 % 170\n"
+                     "  const o = Sky.turner(ms, seer)(ra, dec), t = A.MakeTime(new Date(ms)), e = A.EquatorFromVector(A.RotateVector(A.Rotation_EQJ_EQD(t), A.VectorFromSphere(new A.Spherical(dec, ra, 1), t))), h = A.Horizon(t, seer, e.ra, e.dec)\n"
+                     "  worst = Math.max(worst, Math.abs(o.up - h.altitude), Math.abs((o.way - h.azimuth + 540) % 360 - 180) * Math.cos(o.up * RAD)) } return worst }\n"
+                     "export function eclipses() { return Sky.coming(Date.UTC(2026, 11, 28, 20), seer).filter(e => e.kind !== 'shower').map(e => e.kind + new Date(e.ms).toISOString().slice(0, 10)).join(' ') }\n"
+                     "export function midsummer() { const n = Sky.night(Date.UTC(2026, 5, 21, 10), Sky.observer({ latitude: 69.6, longitude: 18.9 })); return n.set + n.dark + n.rise }\n");
+        script.close();
+        QJSEngine engine;
+        const QJSValue check = engine.importModule(script.fileName());
+        QVERIFY2(!check.isError(), qPrintable(check.toString()));
+        QVERIFY(check.property("worst").call().toNumber() < 0.0001);
+        QCOMPARE(check.property("eclipses").call().toString(), QString("lunar2028-01-12 solar2029-01-14"));
+        QCOMPARE(check.property("midsummer").call().toNumber(), 0.0);
+    }
+
+    void everyPictureIsWhole() {
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData("import QtQml\nimport 'qrc:/'\nimport 'qrc:/Pixels.js' as Pixels\nQtObject {\n"
+                          "id: root\nproperty Glossary g: Glossary {}\n"
+                          "function problems() { const bad = [];\n"
+                          "for (const name in Pixels.PICTURES) { const p = Pixels.PICTURES[name]; if (p.length !== 16 || p.some(r => r.length !== 16 || [...r].some(c => c !== ' ' && !Pixels.COLORS[c]))) bad.push(name) }\n"
+                          "Pixels.KINDS.forEach(k => { if (!Pixels.PICTURES[k[0]]) bad.push('kind ' + k[0]) });\n"
+                          "g.entries.forEach(e => { if (e.icon && !Pixels.PICTURES[e.icon]) bad.push(e.key) });\n"
+                          "return bad.join(', ') }\n"
+                          "function kinds() { return [['Barn Owl', 'Aves'], ['American Crow', 'Aves'], ['White-crowned Sparrow', 'Aves'], ['House Sparrow', 'Aves'], ['Western Tiger Swallowtail', 'Insecta'], ['Coyote', 'Mammalia'], ['Hawk Moth', 'Insecta']].map(a => Pixels.animal(a[0], a[1])).join(' ') } }", {});
+        std::unique_ptr<QObject> pictures(component.create());
+        QVERIFY2(pictures, qPrintable(component.errorString()));
+        QVariant result;
+        QMetaObject::invokeMethod(pictures.get(), "problems", Q_RETURN_ARG(QVariant, result));
+        QCOMPARE(result.toString(), QString());
+        QMetaObject::invokeMethod(pictures.get(), "kinds", Q_RETURN_ARG(QVariant, result));
+        QCOMPARE(result.toString(), QString("owl crow sparrow sparrow butterfly coyote butterfly"));
     }
 
     void gardenJobsReachOverNewYear() {
@@ -946,6 +1051,7 @@ private slots:
         FakeWeather service;
         Weather weather(service.paths(dir.path()));
         Charts charts(service.chartPaths(dir.path()));
+        Wildlife wildlife(&weather, service.wildPaths(dir.path()));
 
         QQmlApplicationEngine engine;
         QStringList warnings;
@@ -959,6 +1065,7 @@ private slots:
         engine.rootContext()->setContextProperty("backend", &backend);
         engine.rootContext()->setContextProperty("weather", &weather);
         engine.rootContext()->setContextProperty("charts", &charts);
+        engine.rootContext()->setContextProperty("wildlife", &wildlife);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
@@ -1028,7 +1135,7 @@ private slots:
         QTRY_COMPARE(item(window->contentItem(), "place")->property("text").toString(), QString("Testby, North, Denmark"));
         QTRY_VERIFY(item(window->contentItem(), "frostDates")->property("text").toString().contains("10 April"));
         QVERIFY(item(window->contentItem(), "frost")->property("text").toString().contains("-3"));
-        QTest::keyClick(window, Qt::Key_3);
+        QTest::keyClick(window, Qt::Key_4);
 
         // Pick the second deck from the keyboard and put it in use.
         auto *name = item(window->contentItem(), "deckName");
@@ -1061,7 +1168,7 @@ private slots:
         QVERIFY(!large->isVisible());
 
         // Add the user and a friend by typing, then compare the two.
-        QTest::keyClick(window, Qt::Key_4);
+        QTest::keyClick(window, Qt::Key_5);
         QTRY_VERIFY(item(window->contentItem(), "addYou"));
         const auto type = [&](const char *field, const char *text) {
             auto *target = item(window->contentItem(), field);
@@ -1112,7 +1219,7 @@ private slots:
         click("reallyRemove");
         QTRY_COMPARE(charts.people().size(), 1);
 
-        QTest::keyClick(window, Qt::Key_5);
+        QTest::keyClick(window, Qt::Key_6);
         QTRY_VERIFY(item(window->contentItem(), "wheel")->isVisible());
         click("wheelColors.elements");
         QTRY_COMPARE(setting("horoscope", "wheelColors").toString(), QString("elements"));
@@ -1125,8 +1232,55 @@ private slots:
         QTRY_COMPARE(setting("moon", "hemisphere").toString(), QString("south"));
         QCOMPARE(backend.problem(), QString());
 
-        // Another theme, a color off the wheel, a code, and a font.
+        // The sky needs a town; then the night can be moved and the stars asked.
         QTest::keyClick(window, Qt::Key_8);
+        QTRY_VERIFY(item(window->contentItem(), "sky"));
+        weather.choose({{"name", "Testby"}, {"latitude", 55.1}, {"longitude", 11.0}});
+        QTRY_VERIFY(item(window->contentItem(), "sky")->isVisible());
+        auto *time = item(window->contentItem(), "skyTime");
+        QTRY_VERIFY(!time->property("text").toString().isEmpty());
+        QTest::qWait(150);
+        const QString first = time->property("text").toString();
+        QTest::keyClick(window, Qt::Key_Down);
+        QTRY_VERIFY(time->property("text").toString() != first);
+        QTest::keyClick(window, Qt::Key_Up);
+        QTRY_COMPARE(time->property("text").toString(), first);
+        QTRY_VERIFY(!item(window->contentItem(), "chartOfSky")->property("spots").toList().isEmpty());
+        const QVariantMap spot = item(window->contentItem(), "chartOfSky")->property("spots").toList().last().toMap();
+        auto *sky = item(window->contentItem(), "sky");
+        QTest::mouseClick(window, Qt::LeftButton, {}, sky->mapToScene(QPointF(spot.value("x").toDouble(), spot.value("y").toDouble())).toPoint());
+        QTRY_VERIFY(info->property("opened").toBool());
+        QVERIFY(!window->findChild<QQuickItem *>("toDictionary")->isVisible());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!info->property("visible").toBool());
+
+        // The animals about, one of them, and one of the sayings.
+        QTest::keyClick(window, Qt::Key_3);
+        QTRY_VERIFY(item(window->contentItem(), "lookAround")->isVisible());
+        QTest::qWait(150);
+        click("lookAround");
+        QTRY_VERIFY(wildlife.on());
+        QTRY_VERIFY(item(window->contentItem(), "bird.0"));
+        QTRY_VERIFY(!wildlife.busy());
+        QTest::qWait(100);
+        click("bird.0");
+        QTRY_VERIFY(info->property("entry").toMap().value("text").toString().startsWith("The test gull"));
+        QTRY_VERIFY(info->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!info->property("visible").toBool());
+
+        // The sidebar down to its pictures, and back.
+        auto *tab = item(window->contentItem(), "page.sky");
+        const double wide = tab->width();
+        QTest::keyClick(window, Qt::Key_B);
+        QTRY_VERIFY(tab->width() < 50);
+        click("page.moon");
+        QTRY_VERIFY(item(window->contentItem(), "moon")->isVisible());
+        click("fold");
+        QTRY_COMPARE(tab->width(), wide);
+
+        // Another theme, a color off the wheel, a code, and a font.
+        QTest::keyClick(window, Qt::Key_0);
         QTRY_VERIFY(item(window->contentItem(), "theme.pale-moon"));
         QTest::qWait(100);
         click("theme.pale-moon");

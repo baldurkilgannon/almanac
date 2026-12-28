@@ -22,6 +22,8 @@ class Look : public QObject {
     Q_PROPERTY(QVariantMap own READ own NOTIFY changed)
     Q_PROPERTY(QString titleFont READ titleFont WRITE setTitleFont NOTIFY changed)
     Q_PROPERTY(QString textFont READ textFont WRITE setTextFont NOTIFY changed)
+    // The sidebar shows only its pictures.
+    Q_PROPERTY(bool narrow READ narrow WRITE setNarrow NOTIFY narrowChanged)
     Q_PROPERTY(QStringList titleFonts READ titleFonts CONSTANT)
     Q_PROPERTY(QStringList textFonts READ textFonts CONSTANT)
 
@@ -43,6 +45,8 @@ public:
     void setTitleFont(const QString &family);
     QString textFont() const { return m_textFont; }
     void setTextFont(const QString &family);
+    bool narrow() const { return m_narrow; }
+    void setNarrow(bool narrow);
     // "monospace" is the desktop's own font.
     static QStringList titleFonts() { return {"Manaspace", "IM FELL English", "Atkinson Hyperlegible", "monospace"}; }
     static QStringList textFonts() { return {"Departure Mono", "Literata", "Atkinson Hyperlegible", "monospace"}; }
@@ -56,6 +60,7 @@ public:
 
 signals:
     void themesChanged();
+    void narrowChanged();
     void changed();
 
 private:
@@ -68,6 +73,7 @@ private:
     Paths m_paths;
     QVariantList m_themes;
     QString m_theme;
+    bool m_narrow = false;
     QHash<QString, QColor> m_own;
     QString m_titleFont = titleFonts().first();
     QString m_textFont = textFonts().first();

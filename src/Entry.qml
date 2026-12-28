@@ -22,11 +22,16 @@ ColumnLayout {
         font.pixelSize: 12
         opacity: 0.65
     }
-    Title {
-        objectName: "entryName"
+    RowLayout {
         Layout.fillWidth: true
-        textFormat: Text.PlainText
-        text: root.entry ? root.entry.name : ""
+        spacing: 14
+        PixelIcon { visible: picture !== ""; Layout.preferredWidth: 48; Layout.preferredHeight: 48; picture: root.entry && root.entry.icon || "" }
+        Title {
+            objectName: "entryName"
+            Layout.fillWidth: true
+            textFormat: Text.PlainText
+            text: root.entry ? root.entry.name : ""
+        }
     }
     Label {
         visible: root.note !== ""

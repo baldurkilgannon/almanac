@@ -96,7 +96,7 @@ Flickable {
             visible: !weather.place.name
             text: qsTr("Pick a town for weather and planting")
             Material.roundedScale: theme.radius
-            onClicked: win.page = 1
+            onClicked: win.go("garden")
         }
 
         RowLayout {

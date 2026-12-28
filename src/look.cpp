@@ -48,6 +48,7 @@ void Look::load() {
     if (!file.open(QIODevice::ReadOnly))
         return;
     const QJsonObject saved = QJsonDocument::fromJson(file.readAll()).object();
+    m_narrow = saved.value("narrow").toBool();
     if (const QString slug = saved.value("theme").toString(); validSlug(slug))
         m_theme = slug;
     for (const QString &role : roles)
@@ -59,9 +60,17 @@ void Look::load() {
         m_textFont = family;
 }
 
+void Look::setNarrow(bool narrow) {
+    if (narrow == m_narrow)
+        return;
+    m_narrow = narrow;
+    m_saving.start();
+    emit narrowChanged();
+}
+
 void Look::save() {
     m_saving.stop();
-    QJsonObject settings{{"theme", m_theme}, {"titleFont", m_titleFont}, {"textFont", m_textFont}};
+    QJsonObject settings{{"theme", m_theme}, {"narrow", m_narrow}, {"titleFont", m_titleFont}, {"textFont", m_textFont}};
     for (auto it = m_own.cbegin(); it != m_own.cend(); ++it)
         settings[it.key()] = it.value().name();
     QDir().mkpath(QFileInfo(m_paths.settings).path());

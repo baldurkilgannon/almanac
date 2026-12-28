@@ -25,28 +25,34 @@ ApplicationWindow {
     readonly property var pages: [
         { key: "almanac", label: qsTr("Today") },
         { key: "garden", label: qsTr("Garden") },
+        { key: "animals", label: qsTr("Animals") },
         { key: "tarot", label: qsTr("Tarot") },
         { key: "charts", label: qsTr("Charts") },
         { key: "horoscope", label: qsTr("Horoscope") },
         { key: "moon", label: qsTr("Moon") },
+        { key: "sky", label: qsTr("Night sky") },
         { key: "dictionary", label: qsTr("Dictionary") },
         { key: "look", label: qsTr("Look") }
     ]
     readonly property bool clear: !help.opened && !info.opened
-    readonly property bool onToday: page === 0 && clear
-    readonly property bool onTarot: page === 2 && clear
+    readonly property bool onToday: pages[page].key === "almanac" && clear
+    readonly property bool onTarot: pages[page].key === "tarot" && clear
     readonly property bool onDictionary: pages[page].key === "dictionary" && clear
     readonly property bool onCharts: pages[page].key === "charts" && clear && !!chartsShown
     // Single keys are letters while something is being typed.
     readonly property bool typing: garden.typing || dictionary.typing || lookPage.typing || (!!chartsShown && chartsShown.typing)
+    readonly property bool onSky: pages[page].key === "sky" && clear && !!skyPage.item
     readonly property var chartsShown: chartsPage.item
 
-    // The astronomy is only loaded once somebody looks at a chart.
-    onPageChanged: if (pages[page].key === "charts") chartsPage.active = true
+    // The astronomy is only loaded once somebody looks at a chart or the sky.
+    onPageChanged: {
+        if (pages[page].key === "charts") chartsPage.active = true
+        if (pages[page].key === "sky") skyPage.active = true
+    }
     function go(key) { page = pages.findIndex(p => p.key === key) }
 
     function showCard(index) {
-        page = 2
+        go("tarot")
         tarot.large = index
     }
 
@@ -67,6 +73,9 @@ ApplicationWindow {
     Shortcut { sequence: "6"; enabled: !win.typing; onActivated: win.page = 5 }
     Shortcut { sequence: "7"; enabled: !win.typing; onActivated: win.page = 6 }
     Shortcut { sequence: "8"; enabled: !win.typing; onActivated: win.page = 7 }
+    Shortcut { sequence: "9"; enabled: !win.typing; onActivated: win.page = 8 }
+    Shortcut { sequence: "0"; enabled: !win.typing; onActivated: win.page = 9 }
+    Shortcut { sequence: "B"; enabled: !win.typing; onActivated: look.narrow = !look.narrow }
     Shortcut { sequence: "C"; enabled: win.onCharts && !win.typing; onActivated: chartsShown.compare() }
     Shortcut { sequence: "Up"; enabled: win.onCharts && !win.typing; onActivated: chartsShown.step(-1) }
     Shortcut { sequence: "Down"; enabled: win.onCharts && !win.typing; onActivated: chartsShown.step(1) }
@@ -74,6 +83,10 @@ ApplicationWindow {
     Shortcut { sequence: "I"; enabled: win.onToday; onActivated: almanac.explain(almanac.shown) }
     Shortcut { sequence: "Up"; enabled: win.onDictionary; onActivated: dictionary.step(-1) }
     Shortcut { sequence: "Down"; enabled: win.onDictionary; onActivated: dictionary.step(1) }
+    Shortcut { sequence: "Left"; enabled: win.onSky; onActivated: skyPage.item.shift(-1) }
+    Shortcut { sequence: "Right"; enabled: win.onSky; onActivated: skyPage.item.shift(1) }
+    Shortcut { sequence: "Up"; enabled: win.onSky; onActivated: skyPage.item.another(-1) }
+    Shortcut { sequence: "Down"; enabled: win.onSky; onActivated: skyPage.item.another(1) }
     Shortcut { sequence: "Left"; enabled: win.onToday; onActivated: almanac.step(-1) }
     Shortcut { sequence: "Right"; enabled: win.onToday; onActivated: almanac.step(1) }
     Shortcut { sequence: "Up"; enabled: win.onTarot; onActivated: tarot.pick(-1) }
@@ -96,7 +109,7 @@ ApplicationWindow {
             spacing: 0
 
             Rectangle {
-                Layout.preferredWidth: 180
+                Layout.preferredWidth: look.narrow ? 60 : 180
                 Layout.fillHeight: true
                 color: theme.colors.lighter_background || theme.background
 
@@ -112,29 +125,72 @@ ApplicationWindow {
                             required property var modelData
                             objectName: "page." + modelData.key
                             width: parent.width
-                            height: 44
+                            height: Math.min(44, (parent.height - 52) / win.pages.length - 2)
                             radius: Math.min(4, theme.radius)
                             color: win.page === index ? theme.colors.selection : "transparent"
+                            Accessible.role: Accessible.PageTab
+                            Accessible.name: modelData.label
+                            PixelIcon {
+                                id: icon
+                                anchors.left: parent.left
+                                anchors.leftMargin: 6
+                                anchors.verticalCenter: parent.verticalCenter
+                                picture: tab.modelData.key
+                            }
                             Label {
+                                visible: !look.narrow
                                 anchors.fill: parent
-                                anchors.leftMargin: 12
-                                anchors.rightMargin: 12
+                                anchors.leftMargin: 48
+                                anchors.rightMargin: 6
                                 verticalAlignment: Text.AlignVCenter
                                 text: tab.modelData.label
                                 font.pixelSize: 15
                                 elide: Text.ElideRight
                             }
-                            MouseArea { anchors.fill: parent; onClicked: win.page = tab.index }
+                            MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; onClicked: win.page = tab.index }
+                            // Beside the picture, so it doesn't hide the others.
+                            ToolTip {
+                                x: win.rightToLeft ? -width - 10 : tab.width + 10
+                                y: (tab.height - height) / 2
+                                visible: look.narrow && over.containsMouse
+                                delay: 400
+                                text: tab.modelData.label
+                            }
                         }
                     }
                 }
-                Label {
+                RowLayout {
                     anchors.left: parent.left
+                    anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    anchors.margins: 20
-                    text: qsTr("? for shortcuts")
-                    font.pixelSize: 12
-                    opacity: 0.6
+                    anchors.margins: 8
+                    spacing: 0
+                    Label {
+                        visible: !look.narrow
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 4
+                        horizontalAlignment: Text.AlignLeft
+                        text: qsTr("? for shortcuts")
+                        font.pixelSize: 11
+                        opacity: 0.6
+                        elide: Text.ElideRight
+                    }
+                    Rectangle {
+                        id: fold
+                        objectName: "fold"
+                        Layout.preferredWidth: look.narrow ? 44 : 36
+                        Layout.preferredHeight: 36
+                        radius: Math.min(4, theme.radius)
+                        color: foldOver.containsMouse ? theme.colors.selection : "transparent"
+                        Accessible.role: Accessible.Button
+                        Accessible.name: tip
+                        readonly property string tip: look.narrow ? qsTr("Show the names") : qsTr("Only the pictures")
+                        Label { anchors.centerIn: parent; text: look.narrow !== win.rightToLeft ? "»" : "«"; font.pixelSize: 20 }
+                        MouseArea { id: foldOver; anchors.fill: parent; hoverEnabled: true; onClicked: look.narrow = !look.narrow }
+                        ToolTip.visible: foldOver.containsMouse
+                        ToolTip.delay: 400
+                        ToolTip.text: tip
+                    }
                 }
             }
 
@@ -149,10 +205,12 @@ ApplicationWindow {
                     currentIndex: win.page
                     AlmanacPage { id: almanac }
                     GardenPage { id: garden; now: almanac.now }
+                    AnimalsPage { id: animals; now: almanac.now }
                     TarotPage { id: tarot }
                     Loader { id: chartsPage; active: false; source: "qrc:/ChartsPage.qml" }
                     HoroscopePage {}
                     MoonPage {}
+                    Loader { id: skyPage; active: false; source: "qrc:/SkyPage.qml" }
                     DictionaryPage { id: dictionary }
                     LookPage { id: lookPage }
                 }
@@ -193,7 +251,11 @@ ApplicationWindow {
         objectName: "info"
         property alias entry: explained.entry
         function show(key, note) {
-            explained.entry = glossary.entry(key)
+            tell(glossary.entry(key), note)
+        }
+        // Something that isn't in the dictionary, such as a star.
+        function tell(entry, note) {
+            explained.entry = entry
             explained.note = note || ""
             open()
         }
@@ -217,6 +279,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Button {
                     objectName: "toDictionary"
+                    visible: !!info.entry && info.entry.key !== ""
                     flat: true
                     text: qsTr("Open in the dictionary")
                     Material.roundedScale: theme.radius
@@ -255,14 +318,15 @@ ApplicationWindow {
 
             Repeater {
                 model: [
-                    { keys: "1 – 8", action: qsTr("Go to a page, in the order of the list") },
+                    { keys: "1 – 9, 0", action: qsTr("Go to a page, in the order of the list") },
+                    { keys: "B", action: qsTr("Sidebar with or without names") },
                     { keys: "/", action: qsTr("Look something up") },
                     { keys: "I", action: qsTr("More about the holiday") },
-                    { keys: "↑ ↓", action: qsTr("Another deck, chart or word") },
+                    { keys: "↑ ↓", action: qsTr("Another deck, chart, word or night") },
                     { keys: "C", action: qsTr("One chart, or two compared") },
                     { keys: "U", action: qsTr("Use the deck") },
                     { keys: "L", action: qsTr("See the cards one by one, or go back") },
-                    { keys: "← →", action: qsTr("Go round the year, or through the cards") },
+                    { keys: "← →", action: qsTr("Go round the year, through the cards or the night") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
                     { keys: "Q", action: qsTr("Quit") }
                 ]

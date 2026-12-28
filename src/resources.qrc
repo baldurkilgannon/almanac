@@ -32,6 +32,12 @@
         <file alias="astro/Chart.mjs">astro/Chart.mjs</file>
         <file alias="astro/Synastry.mjs">astro/Synastry.mjs</file>
         <file alias="astro/lib/astronomy.mjs">astro/lib/astronomy.mjs</file>
+        <file alias="PixelIcon.qml">PixelIcon.qml</file>
+        <file alias="Pixels.js">Pixels.js</file>
+        <file alias="AnimalsPage.qml">AnimalsPage.qml</file>
+        <file alias="SkyPage.qml">SkyPage.qml</file>
+        <file alias="Sky.mjs">Sky.mjs</file>
+        <file alias="SkyData.js">SkyData.js</file>
         <file alias="Garden.js">Garden.js</file>
         <file alias="Year.js">Year.js</file>
         <file alias="Moon.js">Moon.js</file>
