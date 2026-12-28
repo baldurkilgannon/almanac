@@ -239,14 +239,14 @@ void Weather::refresh(bool evenIfFresh) {
         askClimate();
 }
 
-void Weather::ask(Retry &retry, QString &problem, const QUrl &url, qint64 limit, const std::function<bool(const QByteArray &)> &read) {
+void Weather::ask(Retry &retry, QString &problem, const QUrl &url, qint64 limit, const std::function<bool(const QByteArray &)> &read, bool last) {
     ++m_waiting;
     emit busyChanged();
     QNetworkRequest request(url);
     request.setRawHeader("User-Agent", "Weather client");
     QNetworkReply *reply = m_network.get(request);
     limitAnswer(reply, limit);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, read, &retry, &problem, round = m_round] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, read, last, &retry, &problem, round = m_round] {
         reply->deleteLater();
         --m_waiting;
         const bool ok = reply->error() == QNetworkReply::NoError
@@ -256,9 +256,9 @@ void Weather::ask(Retry &retry, QString &problem, const QUrl &url, qint64 limit,
             // Qt includes the request URL in errorString, including any key.
             problem = tr("Couldn't get the weather. Wait a while and try again.");
             // A source that fails its test leaves the one in use alone.
-            if (&retry == &m_testRetry)
+            if (&problem == &m_testProblem)
                 m_notice = tr("That didn't work, so your source stays as it was. Check the key and try again.");
-        } else if (round == m_round) {
+        } else if (round == m_round && last) { // earlier steps say nothing of the whole
             retry.success();
             problem.clear();
         }
@@ -417,6 +417,13 @@ void Weather::useSource(const QString &name, const QString &key) {
     if (!Provider::find(name) || busy() || m_place.isEmpty() || !m_foreground) return;
     if (key.isEmpty() && name != "Open-Meteo" && name != "NWS") return;
     if (name == "NWS" && !key.isEmpty()) return;
+    // A mistyped key can be put right at once, unless the service said to wait.
+    auto &test = m_tests[name];
+    if (!test.retry.ready() && (test.retry.told() || test.key == key)) {
+        notify(tr("That source didn't answer. Wait a while before testing it again."));
+        return;
+    }
+    test.key = key;
     requestSource(name, key, true, true);
 }
 
@@ -461,7 +468,7 @@ void Weather::requestSource(const QString &name, const QString &key, bool testin
     } else {
         url = QUrl((test.isEmpty() ? provider.endpoint : test + "/points/") + lat + "," + lon);
     }
-    ask(testing ? m_testRetry : m_forecastRetry, testing ? m_testProblem : m_forecastProblem, url, 1500000, [this, name, key, testing](const QByteArray &json) {
+    ask(testing ? m_tests[name].retry : m_forecastRetry, testing ? m_testProblem : m_forecastProblem, url, 1500000, [this, name, key, testing](const QByteArray &json) {
         const auto root = QJsonDocument::fromJson(json).object();
         if (name == "NWS") {
             const auto point = root["properties"].toObject();
@@ -489,7 +496,7 @@ void Weather::requestSource(const QString &name, const QString &key, bool testin
         saveCache();
         publish();
         return true;
-    });
+    }, name != "NWS");
 }
 
 void Weather::national(const QJsonObject &point, bool testing) {
@@ -498,7 +505,7 @@ void Weather::national(const QJsonObject &point, bool testing) {
         return m_paths.testRoot.isEmpty() ? url : QUrl(m_paths.testRoot + url.path());
     };
     const auto hourly = link("forecastHourly");
-    Retry &retry = testing ? m_testRetry : m_forecastRetry;
+    Retry &retry = testing ? m_tests["NWS"].retry : m_forecastRetry;
     QString &problem = testing ? m_testProblem : m_forecastProblem;
     ask(retry, problem, link("forecast"), 500000, [this, point, hourly, testing, &retry, &problem](const QByteArray &json) {
         const auto daily = QJsonDocument::fromJson(json).object()["properties"].toObject()["periods"].toArray();
@@ -522,7 +529,7 @@ void Weather::national(const QJsonObject &point, bool testing) {
             return true;
         });
         return true;
-    });
+    }, false);
 }
 
 // Keep the key off the command line and discard diagnostics from the helper.

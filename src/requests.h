@@ -11,6 +11,8 @@ class Retry {
 public:
     bool ready() const { return deadline.hasExpired(); }
     void success() { failures = 0; }
+    // The service itself said to wait.
+    bool told() const { return limited; }
 
     static qint64 delay(int failures, int status, const QByteArray &after, const QDateTime &now) {
         constexpr int minutes[] = {1, 5, 15, 60};
@@ -30,12 +32,14 @@ public:
     void failed(QNetworkReply *reply) {
         const auto seconds = delay(failures, reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(),
                                    reply->rawHeader("Retry-After"), QDateTime::currentDateTimeUtc());
+        limited = !reply->rawHeader("Retry-After").isEmpty() || reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 429;
         deadline.setRemainingTime(qMax(deadline.remainingTime(), seconds * 1000), Qt::PreciseTimer);
         failures = qMin(3, failures + 1);
     }
 
 private:
     int failures = 0;
+    bool limited = false;
     QDeadlineTimer deadline;
 };
 

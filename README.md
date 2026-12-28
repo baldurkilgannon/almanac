@@ -95,10 +95,11 @@ for Search or Enter and need at least two characters. Neither keeps a search his
 | Wikipedia and Wikimedia Commons | **Show a picture** sends the English article title to `en.wikipedia.org` for a page summary and asks `upload.wikimedia.org` for the thumbnail. **Always show pictures** does this on opening animal and plant entries. Neither request includes your location or search text. | The summary and thumbnail share the photo cache. |
 | [Wikidata](https://www.wikidata.org) | In Somebody famous, one request for the submitted name and one for the selected result's ID to get a birth date. | Matches in memory. Adding someone saves the chart locally. |
 
-A failed request waits for another visit or action. During one run, successive failures
+A failed weather or radar request is tried again only while the window is in front, or
+when you come back to it; the others wait for you. During one run, successive failures
 make Almanac wait at least 1, 5, 15 and then 60 minutes between attempts. A rate limit
-(HTTP 429) means at least five minutes. A longer Retry-After wins. There is no retry
-timer. Even with constant returns, a failing forecast or archive can start at most
+(HTTP 429) means at least five minutes. A longer Retry-After wins. Even with
+constant returns, a failing forecast or archive can start at most
 four times in the first hour, then once an hour. Requests already sent can finish
 in the background. Further sightings requests wait until Animals is back in view.
 

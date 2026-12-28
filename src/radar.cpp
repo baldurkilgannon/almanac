@@ -10,6 +10,10 @@
 #include <QtMath>
 #include <cmath>
 
+static qint64 newest(const QJsonObject &index) {
+    return index["radar"].toObject()["past"].toArray().last()["time"].toInteger();
+}
+
 Radar::Radar() {
     m_network.setTransferTimeout(15000);
     m_network.setRedirectPolicy(QNetworkRequest::ManualRedirectPolicy);
@@ -39,6 +43,7 @@ void Radar::setEnabled(bool enabled) {
 void Radar::setPlace(const QVariantMap &place) {
     m_place = place;
     m_frames.clear();
+    m_complete = 0;
     view(m_viewing);
     emit changed();
 }
@@ -58,7 +63,8 @@ void Radar::view(bool visible) {
     }
 }
 
-void Radar::get(const QUrl &url, const std::function<void(QByteArray)> &done) {
+// done says whether the answer was any good.
+void Radar::get(const QUrl &url, const std::function<bool(QByteArray)> &done) {
     QNetworkRequest request(url);
     request.setRawHeader("User-Agent", "Weather client");
     auto reply = m_network.get(request);
@@ -68,13 +74,15 @@ void Radar::get(const QUrl &url, const std::function<void(QByteArray)> &done) {
         reply->deleteLater();
         if (reply != m_reply) return;
         m_reply.clear();
-        done(reply->error() == QNetworkReply::NoError && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200
+        const bool ok = done(reply->error() == QNetworkReply::NoError && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200
             ? reply->readAll() : QByteArray());
+        if (ok) m_retry.success();
+        else m_retry.failed(reply);
     });
 }
 
 void Radar::update() {
-    if (m_reply || !m_pending.isEmpty()) return;
+    if (m_reply || !m_pending.isEmpty() || !m_retry.ready()) return;
     QDir().mkpath(m_dir);
     const auto file = m_dir + "index.json";
     QLockFile lock(file + ".lock");
@@ -82,7 +90,9 @@ void Radar::update() {
     const auto saved = readObject(file);
     const auto now = QDateTime::currentSecsSinceEpoch();
     if (now - saved["asked"].toInteger() < 600) {
-        if (m_frames.isEmpty()) load(saved["maps"].toObject());
+        // Left halfway, or another window has a newer list.
+        const auto maps = saved["maps"].toObject();
+        if (!m_complete || m_complete != newest(maps)) load(maps);
         return;
     }
     const auto old = saved["maps"].toObject();
@@ -93,6 +103,7 @@ void Radar::update() {
         const auto maps = QJsonDocument::fromJson(body).object();
         if (!maps.isEmpty()) writeObject(file, {{"asked", now}, {"maps", maps}});
         load(maps.isEmpty() ? old : maps);
+        return !maps.isEmpty();
     });
 }
 
@@ -130,6 +141,8 @@ void Radar::load(const QJsonObject &index) {
         if (info.lastModified().secsTo(QDateTime::currentDateTime()) > 86400) QFile::remove(info.filePath());
     m_failed = m_pending.isEmpty();
     if (!m_failed) m_frames.clear();
+    m_complete = 0;
+    m_loading = newest(index);
     emit changed();
     if (!m_step.isActive()) next();
 }
@@ -152,8 +165,10 @@ void Radar::next() {
                         m_failed = true;
                         m_pending.clear();
                         emit changed();
+                        return false;
                     }
                     if (!m_step.isActive()) next();
+                    return true;
                 });
                 return;
             }
@@ -161,6 +176,7 @@ void Radar::next() {
         }
         m_frames.prepend(QVariantMap{{"time", frame.time * 1000}, {"tiles", tiles}});
         m_pending.removeFirst();
+        if (m_pending.isEmpty()) m_complete = m_loading;
         emit changed();
     }
 }

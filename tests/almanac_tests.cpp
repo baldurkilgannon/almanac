@@ -676,6 +676,11 @@ private slots:
             QCOMPARE(weather.source(), QString("Open-Meteo"));
             QVERIFY(weather.problem().isEmpty() && !weather.property("notice").toString().isEmpty());
             QCOMPARE(weather.days().size(), 7);
+            // The same key again waits; another may be tried at once.
+            const auto sent = service.asked.size();
+            weather.useSource("OpenWeather", "bad-key");
+            QVERIFY(!weather.busy());
+            QCOMPARE(service.asked.size(), sent);
 
             weather.useSource("OpenWeather", "tell-nobody");
             QTRY_VERIFY(!weather.busy());
@@ -749,6 +754,53 @@ private slots:
         QCOMPARE(capped.days().size(), 7);
     }
 
+    void limitedSourceWaits() {
+        QTemporaryDir dir;
+        FakeWeather service;
+        Weather weather(service.paths(dir.path()));
+        weather.choose({{"name", "Testby"}, {"latitude", 55}, {"longitude", 11}});
+        QTRY_VERIFY(!weather.busy());
+        service.status = "429 Too Many Requests\r\nRetry-After: 900";
+        weather.useSource("OpenWeather", "one");
+        QTRY_VERIFY(!weather.busy());
+        const auto sent = service.asked.size();
+        weather.useSource("OpenWeather", "two");
+        QVERIFY(!weather.busy());
+        QCOMPARE(service.asked.size(), sent);
+        service.status = "200 OK";
+        weather.useSource("Pirate Weather", "three");
+        QTRY_COMPARE(weather.source(), QString("Pirate Weather"));
+    }
+
+    void radarFinishesWhatItStarted() {
+        QTemporaryDir dir;
+        FakeWeather service;
+        Radar radar;
+        const auto paths = service.paths(dir.path());
+        radar.setup(paths.settings, paths.cache, paths.testRoot, {{"latitude", 55}, {"longitude", 11}});
+        radar.setEnabled(true);
+        radar.view(true);
+        QTRY_COMPARE(service.asked.filter("/256/7/").size(), 1);
+        radar.view(false);
+        radar.view(true);
+        QTRY_COMPARE_WITH_TIMEOUT(radar.frames().size(), 1, 12000);
+        QCOMPARE(service.asked.filter("weather-maps").size(), 1);
+        // One that fails is left alone for a while.
+        QVERIFY(QDir(dir.path() + "/cache/radar").removeRecursively());
+        service.broken = true;
+        radar.setPlace({{"latitude", 40}, {"longitude", -75}});
+        QTRY_COMPARE(service.asked.filter("weather-maps").size(), 2);
+        QTest::qWait(100);
+        const auto before = service.asked.size();
+        for (int i = 0; i < 5; ++i) {
+            QFile::remove(dir.path() + "/cache/radar/index.json");
+            radar.view(false);
+            radar.view(true);
+        }
+        QTest::qWait(100);
+        QCOMPARE(service.asked.size(), before);
+    }
+
     void radarOnlyWhenOnAndInView() {
         QTemporaryDir dir;
         FakeWeather service;
@@ -788,10 +840,20 @@ private slots:
         wildlife.setViewing(true);
         QTRY_COMPARE(wildlife.birds().size(), 2);
         QCOMPARE(service.asked.size(), 4);
+        QSignalSpy told(&wildlife, &Wildlife::told);
         wildlife.describe(7);
         wildlife.describe(7);
         QTRY_VERIFY(!wildlife.busy());
         QCOMPARE(service.asked.size(), 5);
+        QCOMPARE(told.size(), 1);
+        // One picked while another is being asked about gets its own answer.
+        wildlife.describe(7);
+        wildlife.describe(9);
+        wildlife.describe(8);
+        QTRY_COMPARE(told.size(), 3);
+        QCOMPARE(told.last().first().toInt(), 8);
+        QVERIFY(service.asked.last().startsWith("/wild/taxa/8"));
+        QCOMPARE(service.asked.size(), 7);
     }
 
     void forgetStopsSightings() {
@@ -1246,6 +1308,22 @@ export function riseChecks() {
             for (const auto &run : layout.glyphRuns())
                 QVERIFY2(!run.glyphIndexes().contains(0), qPrintable(family + " leaves blanks, from " + run.rawFont().familyName()));
         }
+    }
+
+    void cropAdviceCrossesTheFrost() {
+        QQmlEngine engine;
+        QQmlComponent component(&engine, QUrl("qrc:/Glossary.qml"));
+        std::unique_ptr<QObject> words(component.create());
+        QVERIFY2(words, qPrintable(component.errorString()));
+        const auto advice = [&](const QVariantMap &crop) {
+            QVariant entry;
+            QMetaObject::invokeMethod(words.get(), "plant", Q_RETURN_ARG(QVariant, entry), Q_ARG(QVariant, crop));
+            return (entry.canConvert<QJSValue>() ? entry.value<QJSValue>().toVariant() : entry).toMap()["text"].toString();
+        };
+        QCOMPARE(advice({{"key", "potato"}, {"plant", QVariantList{"L", -3, 2}}}), QString("Plant from 3 weeks before the last spring frost to 2 weeks after."));
+        QCOMPARE(advice({{"key", "garlic"}, {"plant", QVariantList{"F", -2, 4}}}), QString("Plant from 2 weeks before the first autumn frost to 4 weeks after."));
+        QCOMPARE(advice({{"key", "lettuce"}, {"sow", QVariantList{"L", -5, 2}}}), QString("Sow outside from 5 weeks before the last spring frost to 2 weeks after."));
+        QCOMPARE(advice({{"key", "pea"}, {"sow", QVariantList{"L", -6, -2}}}), QString("Sow outside 2–6 weeks before the last spring frost."));
     }
 
     void decksCanWordCardsTheirOwnWay() {

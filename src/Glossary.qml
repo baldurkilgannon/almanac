@@ -28,8 +28,13 @@ QtObject {
 
     function plant(crop) {
         const range = crop.start || crop.sow || crop.plant
-        const weeks = range.slice(1).map(Math.abs).sort((a, b) => a - b)
-        const advice = crop.start ? qsTr("Start indoors %1–%2 weeks before the last spring frost.")
+        // Some go on from before the frost to after it.
+        const across = range[1] < 0 && range[2] > 0
+        const weeks = across ? [-range[1], range[2]] : range.slice(1).map(Math.abs).sort((a, b) => a - b)
+        const advice = across && range[0] === "F" ? qsTr("Plant from %1 weeks before the first autumn frost to %2 weeks after.")
+            : across && crop.plant ? qsTr("Plant from %1 weeks before the last spring frost to %2 weeks after.")
+            : across ? qsTr("Sow outside from %1 weeks before the last spring frost to %2 weeks after.")
+            : crop.start ? qsTr("Start indoors %1–%2 weeks before the last spring frost.")
             : range[0] === "F" ? qsTr("Plant %1–%2 weeks after the first autumn frost.")
             : crop.plant ? qsTr("Plant %1–%2 weeks before the last spring frost.")
             : range[1] < 0 ? qsTr("Sow outside %1–%2 weeks before the last spring frost.")

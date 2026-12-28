@@ -62,6 +62,7 @@ signals:
 private:
     void ask(const QString &path, const QList<QPair<QString, QString>> &query, const std::function<void(const QByteArray &)> &done);
     void askFor(const QString &classes, int limit, const std::function<void(const QVariantList &)> &done);
+    void describeNext();
     QString key() const;
     void load();
     void store() const;
@@ -75,6 +76,8 @@ private:
     QVariantList m_others;
     // The month and place the lists are for.
     QString m_key;
+    // The one being asked about, and the one picked meanwhile.
+    int m_describing = 0, m_next = 0;
     int m_waiting = 0;
     int m_round = 0;
     QString m_problem;

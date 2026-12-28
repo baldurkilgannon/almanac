@@ -31,6 +31,7 @@ Wildlife::Wildlife(Weather *weather, const Paths &paths, QObject *parent) : QObj
         if (!m_key.isEmpty() && m_key == key())
             return;
         ++m_round;
+        m_next = 0;
         m_resume = {};
         m_birds.clear();
         m_others.clear();
@@ -70,6 +71,7 @@ void Wildlife::setOn(bool on) {
     writeObject(m_paths.settings, {{"on", on}});
     if (!on) {
         ++m_round;
+        m_next = 0;
         m_resume = {};
         m_birds.clear();
         m_others.clear();
@@ -112,6 +114,9 @@ void Wildlife::ask(const QString &path, const QList<QPair<QString, QString>> &qu
         } else {
             refresh();
         }
+        if (reply->url().path().contains("/taxa/"))
+            m_describing = 0;
+        describeNext();
         emit changed();
     });
 }
@@ -136,7 +141,13 @@ void Wildlife::setViewing(bool viewing) {
         auto resume = std::exchange(m_resume, {});
         resume();
     }
+    describeNext();
     refresh();
+}
+
+void Wildlife::describeNext() {
+    if (m_next && m_viewing && !busy())
+        describe(std::exchange(m_next, 0));
 }
 
 void Wildlife::refresh() {
@@ -195,10 +206,15 @@ QString Wildlife::plainWords(const QString &html) {
 }
 
 void Wildlife::describe(int id) {
-    if (!m_on || !m_viewing || id <= 0 || busy() || !m_retry.ready()) {
+    if (!m_on || !m_viewing || id <= 0 || !m_retry.ready()) {
         emit told(id, {}, {}, {});
         return;
     }
+    if (busy()) {
+        m_next = id == m_describing ? 0 : id;
+        return;
+    }
+    m_describing = id;
     m_problem.clear();
     ask(QString("/taxa/%1").arg(id), {{"locale", "en"}}, [this, id](const QByteArray &json) {
         m_retry.success();

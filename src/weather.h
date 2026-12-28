@@ -14,6 +14,7 @@
 #include <QVariantMap>
 
 #include <functional>
+#include <map>
 
 class QNetworkReply;
 
@@ -128,11 +129,14 @@ private:
     bool readArchive(const QByteArray &json);
     void askForecast(bool asked);
     void askClimate();
-    void ask(Retry &retry, QString &problem, const QUrl &url, qint64 limit, const std::function<bool(const QByteArray &)> &read);
+    void ask(Retry &retry, QString &problem, const QUrl &url, qint64 limit, const std::function<bool(const QByteArray &)> &read, bool last = true);
     void clearData();
 
     Paths m_paths;
-    Retry m_forecastRetry, m_archiveRetry, m_searchRetry, m_testRetry;
+    Retry m_forecastRetry, m_archiveRetry, m_searchRetry;
+    // By source: the key last tried, and how long to leave it.
+    struct Test { Retry retry; QString key; };
+    std::map<QString, Test> m_tests;
     QNetworkAccessManager m_network;
     QPointer<QNetworkReply> m_search;
     QVariantMap m_place;

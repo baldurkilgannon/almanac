@@ -1,5 +1,7 @@
 #pragma once
 
+#include "requests.h"
+
 #include <QNetworkAccessManager>
 #include <QPointer>
 #include <QTimer>
@@ -27,7 +29,7 @@ private:
     void update();
     void load(const QJsonObject &index);
     void next();
-    void get(const QUrl &url, const std::function<void(QByteArray)> &done);
+    void get(const QUrl &url, const std::function<bool(QByteArray)> &done);
     QNetworkAccessManager m_network;
     QTimer m_refresh, m_step;
     QPointer<QNetworkReply> m_reply;
@@ -36,6 +38,9 @@ private:
     QVariantList m_frames;
     bool m_enabled = false, m_viewing = false, m_failed = false;
     double m_km = 0;
+    Retry m_retry;
+    // The newest picture in the list being loaded, and in the last one shown whole.
+    qint64 m_loading = 0, m_complete = 0;
     struct Tile { QUrl url; QString file; double x, y; };
     struct Frame { qint64 time; QList<Tile> tiles; };
     QList<Frame> m_pending;
