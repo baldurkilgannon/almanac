@@ -41,6 +41,11 @@ double luminance(const QColor &c) {
     return .2126 * linear(c.redF()) + .7152 * linear(c.greenF()) + .0722 * linear(c.blueF());
 }
 
+QColor mix(const QColor &a, const QColor &b, double share) {
+    const auto part = [share](double from, double to) { return from + (to - from) * share; };
+    return QColor::fromRgbF(part(a.redF(), b.redF()), part(a.greenF(), b.greenF()), part(a.blueF(), b.blueF()));
+}
+
 } // namespace
 
 Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, const QString &hyprlandEvents)
@@ -186,6 +191,24 @@ QColor Theme::accentForeground() const {
     return luminance(accent()) > .179 ? QColor("black") : QColor("white");
 }
 
+double Theme::contrast() const {
+    const double a = luminance(background()), b = luminance(foreground());
+    return (std::max(a, b) + .05) / (std::min(a, b) + .05);
+}
+
+QVariantMap Theme::desktop() const {
+    QVariantMap colors;
+    for (const char *key : {"accent", "background", "foreground"})
+        colors.insert(key, m_desktop.value(key, fallbackColors().value(key)));
+    return colors;
+}
+
+void Theme::setLook(const QString &file, const QHash<QString, QColor> &own) {
+    m_file = file;
+    m_own = own;
+    reload();
+}
+
 void Theme::reload() {
     const auto paths = m_watcher.files() + m_watcher.directories();
     if (!paths.isEmpty())
@@ -204,9 +227,24 @@ void Theme::reload() {
         if (QFileInfo::exists(path))
             m_watcher.addPath(path);
 
-    const Palette palette = readThemeColors(m_directory + "/theme/colors.toml");
-    const bool light = palette.colors.isEmpty() ? false : palette.light;
-    if (palette.colors != m_colors || light != m_light) {
+    const Palette desktop = readThemeColors(m_directory + "/theme/colors.toml");
+    Palette palette = m_file.isEmpty() ? desktop : readThemeColors(m_file);
+    if (palette.colors.isEmpty())
+        palette = desktop;
+    bool light = palette.colors.isEmpty() ? false : palette.light;
+    for (auto it = m_own.cbegin(); it != m_own.cend(); ++it)
+        palette.colors.insert(it.key(), it.value());
+    // The surfaces a theme draws from its background follow one of the user's own.
+    if (m_own.contains("background") || m_own.contains("foreground")) {
+        const QColor background = palette.colors.value("background", fallbackColors().value("background"));
+        const QColor foreground = palette.colors.value("foreground", fallbackColors().value("foreground"));
+        light = luminance(background) > .179;
+        palette.colors.insert("selection", mix(background, foreground, .2));
+        palette.colors.insert("lighter_background", mix(background, foreground, .07));
+        palette.colors.insert("muted", mix(background, foreground, .4));
+    }
+    if (palette.colors != m_colors || light != m_light || desktop.colors != m_desktop) {
+        m_desktop = desktop.colors;
         m_colors = palette.colors;
         m_light = light;
         emit changed();

@@ -6,7 +6,7 @@ import QtQuick.Controls.Material
 Row {
     id: root
 
-    // [{ value, label }]
+    // [{ value, label }], and a font family for the label if it has its own
     property var options: []
     property var value
     signal chosen(var value)
@@ -29,7 +29,8 @@ Row {
             onClicked: if (!current) root.chosen(modelData.value)
             contentItem: Label {
                 text: option.text
-                font: option.font
+                font.family: option.modelData.family || option.font.family
+                font.pixelSize: option.font.pixelSize
                 color: option.current && option.enabled ? theme.accentForeground : theme.foreground
                 opacity: option.enabled ? 1 : 0.5
                 horizontalAlignment: Text.AlignHCenter

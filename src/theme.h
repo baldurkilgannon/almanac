@@ -19,6 +19,10 @@ class Theme : public QObject {
     Q_PROPERTY(QColor foreground READ foreground NOTIFY changed)
     Q_PROPERTY(QVariantMap colors READ colors NOTIFY changed)
     Q_PROPERTY(bool light READ light NOTIFY changed)
+    // How far the text stands out from the background, 1 to 21 (WCAG).
+    Q_PROPERTY(double contrast READ contrast NOTIFY changed)
+    // The desktop's own accent, background and foreground, whatever is used here.
+    Q_PROPERTY(QVariantMap desktop READ desktop NOTIFY changed)
     Q_PROPERTY(int radius READ radius NOTIFY changed)
 
 public:
@@ -34,6 +38,12 @@ public:
     QVariantMap colors() const;
     bool light() const { return m_light; }
     int radius() const { return m_radius; }
+    double contrast() const;
+    QVariantMap desktop() const;
+
+    // Shows another theme's colors.toml instead of the desktop's (empty for the
+    // desktop's), with these colors over it: accent, background, foreground.
+    void setLook(const QString &file, const QHash<QString, QColor> &own);
 
     struct Palette {
         QHash<QString, QColor> colors;
@@ -51,6 +61,9 @@ private:
 
     QString m_directory;
     QHash<QString, QColor> m_colors;
+    QHash<QString, QColor> m_desktop;
+    QString m_file;
+    QHash<QString, QColor> m_own;
     bool m_light = false;
     QFileSystemWatcher m_watcher;
     QTimer m_debounce;

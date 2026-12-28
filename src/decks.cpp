@@ -28,6 +28,19 @@ QString color(const QJsonObject &colors, const QString &key, const QString &fall
 
 } // namespace
 
+QVariantMap Decks::texts(const QString &file) {
+    QFile catalog(file);
+    if (!catalog.open(QIODevice::ReadOnly) || catalog.size() > 2000000)
+        return {};
+    static const QRegularExpression card("^(major|wands|cups|swords|pentacles)-[0-9]{2}\\.");
+    const QJsonObject all = QJsonDocument::fromJson(catalog.readAll()).object();
+    QVariantMap texts;
+    for (auto it = all.begin(); it != all.end(); ++it)
+        if (card.match(it.key()).hasMatch())
+            texts.insert(it.key(), words(it.value(), 600));
+    return texts;
+}
+
 QStringList Decks::cardIds() {
     QStringList ids;
     for (int i = 0; i < 22; ++i)
@@ -65,6 +78,13 @@ QVariantMap Decks::read(const QString &folder) {
         missing += !there;
         cards << (there ? QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded) : QString());
     }
+    // A deck can word some cards its own way.
+    QVariantMap readings;
+    static const QRegularExpression readingShape("^[a-z]+-[0-9]{2}\\.(name|(up|down)\\.(key|text|ask))$");
+    const QJsonObject given = raw.value("readings").toObject();
+    for (auto it = given.begin(); it != given.end(); ++it)
+        if (const QString text = words(it.value(), 600); readingShape.match(it.key()).hasMatch() && !text.isEmpty())
+            readings.insert(it.key(), text);
     const bool hasBack = pictureShape.match(back).hasMatch() && QFile::exists(folder + "/" + back);
     return {
         {"slug", slug},
@@ -77,6 +97,7 @@ QVariantMap Decks::read(const QString &folder) {
         {"line", color(colors, "line", "#8db4e2")},
         {"cards", cards},
         {"missing", missing},
+        {"readings", readings},
     };
 }
 

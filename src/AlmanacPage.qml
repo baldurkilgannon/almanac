@@ -29,23 +29,10 @@ Flickable {
         mabon: { name: qsTr("Mabon"), text: qsTr("The autumn equinox and the second harvest. Day and night are level again. Apples, grapes, and thanks for what came in.") },
         samhain: { name: qsTr("Samhain"), text: qsTr("The last harvest and the old new year. The dark half begins, the dead are remembered, and a place is set for them.") }
     })
-    readonly property var others: ({
-        twelfthNight: qsTr("Twelfth Night"), candlemas: qsTr("Candlemas"), walpurgis: qsTr("Walpurgis Night"),
-        midsummer: qsTr("Midsummer, St John's Day"), michaelmas: qsTr("Michaelmas"), allHallows: qsTr("All Hallows"),
-        allSouls: qsTr("All Souls"), martinmas: qsTr("Martinmas"), stLucy: qsTr("St Lucy's Day"),
-        "new": qsTr("New Moon"), full: qsTr("Full Moon"), blue: qsTr("Blue Moon"), harvest: qsTr("Harvest Moon"),
-        wolf: qsTr("Wolf Moon"), snow: qsTr("Snow Moon"), worm: qsTr("Worm Moon"), pink: qsTr("Pink Moon"),
-        flower: qsTr("Flower Moon"), strawberry: qsTr("Strawberry Moon"), buck: qsTr("Buck Moon"),
-        sturgeon: qsTr("Sturgeon Moon"), corn: qsTr("Corn Moon"), hunter: qsTr("Hunter's Moon"),
-        beaver: qsTr("Beaver Moon"), cold: qsTr("Cold Moon")
-    })
-    readonly property var phases: ({
-        "new": qsTr("New Moon"), waxingCrescent: qsTr("Waxing crescent"), firstQuarter: qsTr("First quarter"),
-        waxingGibbous: qsTr("Waxing gibbous"), full: qsTr("Full Moon"), waningGibbous: qsTr("Waning gibbous"),
-        lastQuarter: qsTr("Last quarter"), waningCrescent: qsTr("Waning crescent")
-    })
 
-    function nameOf(event) { return event.kind === "sabbat" ? names[event.key].name : others[event.key] }
+    function nameOf(event) { return event.kind === "sabbat" ? names[event.key].name : glossary.entry(event.key).name }
+    // The holiday or moon in a box, with its day.
+    function explain(event) { info.show(event.key, date(event.ms, "d MMMM yyyy") + ", " + wait(event.ms)) }
     // Reading the language makes dates follow a switch.
     function date(ms, format) { return translator.language ? new Date(ms).toLocaleString(Qt.locale(), format) : "" }
     function wait(ms) {
@@ -96,7 +83,10 @@ Flickable {
                 horizontalAlignment: Text.AlignLeft
                 wrapMode: Text.Wrap
                 opacity: 0.75
-                text: qsTr("%1, %2% lit").arg(root.phases[Year.phaseKey(root.now)]).arg(Year.litPercent(root.now).toLocaleString(Qt.locale(), 'f', 0))
+                color: phaseHover.hovered ? theme.accent : theme.foreground
+                HoverHandler { id: phaseHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: info.show(Year.phaseKey(root.now)) }
+                text: qsTr("%1, %2% lit").arg(glossary.entry(Year.phaseKey(root.now)).name).arg(Year.litPercent(root.now).toLocaleString(Qt.locale(), 'f', 0))
             }
         }
 
@@ -141,10 +131,16 @@ Flickable {
                     lineHeight: 1.25
                     text: root.names[root.chosen].text
                 }
+                Button {
+                    objectName: "moreAbout"
+                    text: qsTr("More about %1").arg(root.names[root.chosen].name)
+                    Material.roundedScale: theme.radius
+                    onClicked: root.explain(root.shown)
+                }
             }
         }
 
-        Title { text: qsTr("Coming up"); font.pixelSize: 16 }
+        Title { text: qsTr("Coming up"); small: true }
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
@@ -153,8 +149,11 @@ Flickable {
                 RowLayout {
                     id: line
                     required property var modelData
+                    objectName: "coming." + modelData.key
                     Layout.fillWidth: true
                     spacing: 16
+                    HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: root.explain(line.modelData) }
                     Label {
                         Layout.preferredWidth: 140
                         horizontalAlignment: Text.AlignLeft
@@ -166,6 +165,7 @@ Flickable {
                         horizontalAlignment: Text.AlignLeft
                         text: root.nameOf(line.modelData)
                         color: line.modelData.kind === "sabbat" ? theme.accent : theme.foreground
+                        font.underline: over.hovered
                         elide: Text.ElideRight
                     }
                     Label { text: root.wait(line.modelData.ms); opacity: 0.7 }

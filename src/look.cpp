@@ -1,0 +1,171 @@
+#include "look.h"
+
+#include "theme.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMap>
+#include <QRegularExpression>
+#include <QSaveFile>
+
+namespace {
+
+const QStringList roles{"accent", "background", "foreground"};
+
+bool validSlug(const QString &slug) {
+    static const QRegularExpression shape("^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$");
+    return shape.match(slug).hasMatch();
+}
+
+} // namespace
+
+Look::Paths Look::userPaths() {
+    const QString home = QDir::homePath(), config = qEnvironmentVariable("XDG_CONFIG_HOME", home + "/.config");
+    // The user's own themes stand in for Omarchy's of the same name.
+    return {config + "/almanac/look.json",
+            {qEnvironmentVariable("OMARCHY_PATH", "/usr/share/omarchy") + "/themes", home + "/.config/omarchy/themes"}};
+}
+
+Look::Look(Theme *target, const Paths &paths, QObject *parent) : QObject(parent), m_target(target), m_paths(paths) {
+    m_saving.setSingleShot(true);
+    m_saving.setInterval(400);
+    connect(&m_saving, &QTimer::timeout, this, &Look::save);
+    load();
+    refresh();
+    apply();
+}
+
+Look::~Look() {
+    if (m_saving.isActive())
+        save();
+}
+
+void Look::load() {
+    QFile file(m_paths.settings);
+    if (!file.open(QIODevice::ReadOnly))
+        return;
+    const QJsonObject saved = QJsonDocument::fromJson(file.readAll()).object();
+    if (const QString slug = saved.value("theme").toString(); validSlug(slug))
+        m_theme = slug;
+    for (const QString &role : roles)
+        if (const QColor color(saved.value(role).toString()); color.isValid())
+            m_own[role] = color.toRgb();
+    if (const QString family = saved.value("titleFont").toString(); titleFonts().contains(family))
+        m_titleFont = family;
+    if (const QString family = saved.value("textFont").toString(); textFonts().contains(family))
+        m_textFont = family;
+}
+
+void Look::save() {
+    m_saving.stop();
+    QJsonObject settings{{"theme", m_theme}, {"titleFont", m_titleFont}, {"textFont", m_textFont}};
+    for (auto it = m_own.cbegin(); it != m_own.cend(); ++it)
+        settings[it.key()] = it.value().name();
+    QDir().mkpath(QFileInfo(m_paths.settings).path());
+    QSaveFile file(m_paths.settings);
+    file.setDirectWriteFallback(false);
+    if (file.open(QIODevice::WriteOnly)) {
+        file.write(QJsonDocument(settings).toJson());
+        file.commit();
+    }
+}
+
+QString Look::folderOf(const QString &slug) const {
+    for (auto root = m_paths.themes.crbegin(); root != m_paths.themes.crend(); ++root)
+        if (const QString folder = *root + "/" + slug; QFile::exists(folder + "/colors.toml"))
+            return folder;
+    return {};
+}
+
+void Look::refresh() {
+    QMap<QString, QVariant> found;
+    for (const QString &root : m_paths.themes)
+        for (const QString &slug : QDir(root).entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+            if (!validSlug(slug))
+                continue;
+            const Theme::Palette palette = Theme::readThemeColors(root + "/" + slug + "/colors.toml");
+            if (!palette.colors.contains("background") || !palette.colors.contains("foreground"))
+                continue;
+            QStringList words = slug.split('-', Qt::SkipEmptyParts);
+            for (QString &word : words)
+                word[0] = word[0].toUpper();
+            const QColor text = palette.colors.value("foreground");
+            found[slug] = QVariantMap{{"slug", slug}, {"name", words.join(' ')},
+                                      {"accent", palette.colors.value("accent", text)},
+                                      {"background", palette.colors.value("background")}, {"foreground", text}};
+        }
+    if (found.values() != m_themes) {
+        m_themes = found.values();
+        emit themesChanged();
+    }
+}
+
+void Look::apply() {
+    // A theme that has since been removed leaves the desktop's showing.
+    const QString folder = m_theme.isEmpty() ? QString() : folderOf(m_theme);
+    m_target->setLook(folder.isEmpty() ? QString() : folder + "/colors.toml", m_own);
+}
+
+QVariantMap Look::own() const {
+    QVariantMap own;
+    for (auto it = m_own.cbegin(); it != m_own.cend(); ++it)
+        own.insert(it.key(), it.value());
+    return own;
+}
+
+void Look::setTheme(const QString &slug) {
+    if (!slug.isEmpty() && (!validSlug(slug) || folderOf(slug).isEmpty()))
+        return;
+    // Picking a theme shows that theme, so the colors laid over the last one go.
+    m_theme = slug;
+    m_own.clear();
+    apply();
+    m_saving.start();
+    emit changed();
+}
+
+void Look::setColor(const QString &role, const QColor &color) {
+    if (!roles.contains(role) || !color.isValid() || m_own.value(role) == color.toRgb())
+        return;
+    m_own[role] = QColor(color.rgb());
+    apply();
+    m_saving.start();
+    emit changed();
+}
+
+void Look::clearColor(const QString &role) {
+    if (m_own.remove(role) == 0)
+        return;
+    apply();
+    m_saving.start();
+    emit changed();
+}
+
+void Look::setTitleFont(const QString &family) {
+    if (family == m_titleFont || !titleFonts().contains(family))
+        return;
+    m_titleFont = family;
+    m_saving.start();
+    emit changed();
+}
+
+void Look::setTextFont(const QString &family) {
+    if (family == m_textFont || !textFonts().contains(family))
+        return;
+    m_textFont = family;
+    m_saving.start();
+    emit changed();
+}
+
+void Look::reset() {
+    m_theme.clear();
+    m_own.clear();
+    m_titleFont = titleFonts().first();
+    m_textFont = textFonts().first();
+    apply();
+    m_saving.start();
+    emit changed();
+}

@@ -18,6 +18,8 @@ class Backend : public QObject {
     // settings (with defaults filled in), and supports (the keys it knows).
     Q_PROPERTY(QVariantMap plugins READ plugins NOTIFY changed)
     Q_PROPERTY(QVariantList decks READ decks NOTIFY changed)
+    // The tarot cards' names and readings, see Decks::texts().
+    Q_PROPERTY(QVariantMap cardTexts READ cardTexts NOTIFY changed)
     // The deck the bar shows: the one asked for, or the default without it.
     Q_PROPERTY(QString deck READ deck NOTIFY changed)
     Q_PROPERTY(QString decksFolder READ decksFolder CONSTANT)
@@ -40,6 +42,7 @@ public:
 
     QVariantMap plugins() const { return m_plugins; }
     QVariantList decks() const { return m_decks; }
+    QVariantMap cardTexts() const { return m_cardTexts; }
     QString deck() const;
     QString decksFolder() const { return m_paths.decks; }
     QString problem() const { return m_problem; }
@@ -64,6 +67,7 @@ private:
     Paths m_paths;
     QVariantMap m_plugins;
     QVariantList m_decks;
+    QVariantMap m_cardTexts;
     QString m_problem;
     QFileSystemWatcher m_watcher;
     QTimer m_debounce;

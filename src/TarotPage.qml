@@ -140,7 +140,7 @@ Item {
                             Layout.fillWidth: true
                             textFormat: Text.PlainText
                             text: root.deck ? root.deck.name : ""
-                            font.pixelSize: 16
+                            small: true
                             wrapMode: Text.NoWrap
                             elide: Text.ElideRight
                         }
@@ -212,21 +212,13 @@ Item {
         }
     }
 
-    // One card as large as the window allows, over everything on the page.
-    Rectangle {
+    CardDetails {
         objectName: "largeCard"
         anchors.fill: parent
         visible: root.large >= 0
-        color: Qt.alpha(theme.background, 0.94)
-        MouseArea { anchors.fill: parent; onClicked: root.large = -1; onWheel: wheel => wheel.accepted = true }
-        Image {
-            anchors.fill: parent
-            anchors.margins: 24
-            source: root.large >= 0 && root.deck ? root.deck.cards[root.large] : ""
-            sourceSize.height: 1600
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
-            mipmap: true
-        }
+        index: root.large
+        deck: root.deck
+        onStep: by => root.step(by)
+        onClosed: root.large = -1
     }
 }

@@ -23,6 +23,7 @@
 #include "backend.h"
 #include "decks.h"
 #include "fonts.h"
+#include "look.h"
 #include "theme.h"
 #include "translator.h"
 #include "weather.h"
@@ -85,6 +86,8 @@ struct Desktop {
         plugin("horoscope", R"({"defaults":{"opensOn":"today","wheelColors":"plain","lines":true,"reasons":true},"schema":[{"key":"opensOn"},{"key":"wheelColors"},{"key":"lines"},{"key":"reasons"}]})");
         plugin("moon", R"({"defaults":{"hemisphere":"north"},"schema":[{"key":"hemisphere"}]})");
         makeDeck(dir.path() + "/plugins/baldur.tarot/decks/rider-waite-smith", R"({"schemaVersion":1,"name":"Rider-Waite-Smith"})");
+        QDir().mkpath(dir.path() + "/plugins/baldur.tarot/i18n");
+        write(dir.path() + "/plugins/baldur.tarot/i18n/en.json", R"({"tab":"No card","major-00.name":"The Fool","major-00.up.key":"A leap","major-00.up.text":"Pack light.","major-00.up.ask":"Why not?","major-00.down.key":"Cold feet","major-00.down.text":"Wait.","major-77.nothing":3,"cups-14.name":"King of Cups"})");
         write(dir.path() + "/shell.json", R"({"bar":{"layout":{"center":[{"id":"baldur.moon"},{"id":"baldur.tarot"}],"right":[{"id":"baldur.horoscope"}]}}})");
         write(paths().omarchy, "#!/bin/bash\ncd '" + dir.path().toUtf8() + "'\necho \"$*\" >> calls\n"
             "jq --arg id \"$3\" --arg key \"$4\" --argjson value \"$5\" '(.bar.layout[][] | select(.id == $id))[$key] = $value' shell.json > new && mv new shell.json\n");
@@ -503,6 +506,113 @@ private slots:
         QVERIFY(jobs(QDate(2027, 4, 20), 100).contains("plant-tomato"));
     }
 
+    void lookLaysColorsOverATheme() {
+        QTemporaryDir dir;
+        const auto theme = [&](const QString &folder, const char *text) {
+            QDir().mkpath(dir.path() + folder);
+            QVERIFY(write(dir.path() + folder + "/colors.toml", text));
+        };
+        const QByteArray desktop = "accent = \"#112233\"\nbackground = \"#000000\"\nforeground = \"#ffffff\"\nselection = \"#101010\"\n";
+        theme("/desktop/theme", desktop.constData());
+        theme("/themes/pale-moon", "accent = \"#aa0000\"\nbackground = \"#fafafa\"\nforeground = \"#202020\"\n");
+        theme("/themes/broken", "nothing here");
+        theme("/mine/pale-moon", "accent = \"#00aa00\"\nbackground = \"#fafafa\"\nforeground = \"#202020\"\n");
+        const Look::Paths paths{dir.path() + "/config/look.json", {dir.path() + "/themes", dir.path() + "/mine"}};
+        Theme shown(dir.path() + "/desktop");
+        {
+            Look look(&shown, paths);
+            QCOMPARE(look.themes().size(), 1);
+            QCOMPARE(look.themes().first().toMap().value("name").toString(), QString("Pale Moon"));
+            QCOMPARE(shown.accent(), QColor("#112233"));
+
+            // The user's own theme stands in for Omarchy's of the same name.
+            look.setTheme("pale-moon");
+            QCOMPARE(shown.accent(), QColor("#00aa00"));
+            QVERIFY(shown.light());
+            QCOMPARE(shown.desktop().value("accent").value<QColor>(), QColor("#112233"));
+            look.setTheme("../desktop/theme");
+            QCOMPARE(look.theme(), QString("pale-moon"));
+
+            // A dark background of one's own makes it a dark theme, surfaces and all.
+            look.setColor("background", QColor("#101020"));
+            look.setColor("red", QColor("#ffffff"));
+            QVERIFY(!shown.light());
+            QVERIFY(shown.contrast() < 1.5);
+            look.setColor("foreground", QColor("#e0e0ff"));
+            QVERIFY(shown.contrast() > 10);
+            QVERIFY(shown.colors().value("selection").value<QColor>().lightness() < 80);
+            look.setTextFont("Literata");
+            look.setTitleFont("Comic Sans");
+        }
+        // Kept, even when it closes right after a change.
+        Theme again(dir.path() + "/desktop");
+        Look look(&again, paths);
+        QCOMPARE(look.theme(), QString("pale-moon"));
+        QCOMPARE(again.background(), QColor("#101020"));
+        QCOMPARE(look.own().size(), 2);
+        QCOMPARE(look.textFont(), QString("Literata"));
+        QCOMPARE(look.titleFont(), QString("Manaspace"));
+        look.clearColor("background");
+        QCOMPARE(again.background(), QColor("#fafafa"));
+        look.reset();
+        QCOMPARE(again.accent(), QColor("#112233"));
+        QCOMPARE(again.colors().value("selection").value<QColor>(), QColor("#101010"));
+
+        // The desktop's file is as it was.
+        QFile file(dir.path() + "/desktop/theme/colors.toml");
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), desktop);
+
+        // A theme that has been removed leaves the desktop's.
+        look.setTheme("pale-moon");
+        QVERIFY(QDir(dir.path() + "/themes").removeRecursively() && QDir(dir.path() + "/mine").removeRecursively());
+        Look gone(&again, paths);
+        QCOMPARE(again.accent(), QColor("#112233"));
+    }
+
+    void decksCanWordCardsTheirOwnWay() {
+        QTemporaryDir dir;
+        QVERIFY(makeDeck(dir.path() + "/own", R"({"schemaVersion":1,"name":"Own","readings":{"major-00.up.text":" Mine. ","major-00.up.text.more":"x","../x":"y","cups-01.down.ask":7}})"));
+        const QVariantMap readings = Decks::read(dir.path() + "/own").value("readings").toMap();
+        QCOMPARE(readings.size(), 1);
+        QCOMPARE(readings.value("major-00.up.text").toString(), QString("Mine."));
+        Desktop desktop;
+        Backend backend(desktop.paths());
+        QCOMPARE(backend.cardTexts().value("major-00.name").toString(), QString("The Fool"));
+        QVERIFY(!backend.cardTexts().contains("tab"));
+    }
+
+    void dictionaryHoldsTogether() {
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData("import QtQml\nimport 'qrc:/'\nimport 'qrc:/Tarot.js' as Tarot\nimport 'qrc:/Year.js' as Year\nQtObject {\n"
+                          "id: root\nproperty Glossary g: Glossary {}\nproperty Cards c: Cards { dictionary: root.g }\n"
+                          "function problems() { const bad = [], seen = {};\n"
+                          "g.entries.forEach(e => { if (seen[e.key]) bad.push('twice ' + e.key); seen[e.key] = 1;\n"
+                          "  if (!g.groups.some(x => x.key === e.group) || !e.name || !e.wiki || e.text.length < 20) bad.push(e.key) });\n"
+                          "Year.upcoming(Date.now(), false, 500).concat(Year.upcoming(Date.now(), true, 500)).forEach(e => { if (!seen[e.key]) bad.push('no ' + e.key) });\n"
+                          "Tarot.ids().forEach(id => { if (c.about(id).includes('undefined') || c.about(id).length < 40 || c.links(id).some(l => !l.name || !seen[l.key]) || Tarot.article(id).includes('undefined')) bad.push(id) });\n"
+                          "return bad.join(', ') }\n"
+                          "function links(id) { return c.links(id).map(l => l.name).join(' ') }\n"
+                          "function link(title) { return g.link(title) } }", {});
+        std::unique_ptr<QObject> words(component.create());
+        QVERIFY2(words, qPrintable(component.errorString()));
+        QVariant result;
+        QMetaObject::invokeMethod(words.get(), "problems", Q_RETURN_ARG(QVariant, result));
+        QCOMPARE(result.toString(), QString());
+        const auto ask = [&](const char *function, const char *argument) {
+            QMetaObject::invokeMethod(words.get(), function, Q_RETURN_ARG(QVariant, result), Q_ARG(QVariant, QString(argument)));
+            return result.toString();
+        };
+        // As the Golden Dawn had them.
+        QCOMPARE(ask("links", "pentacles-08"), QString("Pentacles Sun Virgo"));
+        QCOMPARE(ask("links", "wands-02"), QString("Wands Mars Aries"));
+        QCOMPARE(ask("links", "cups-10"), QString("Cups Mars Pisces"));
+        QCOMPARE(ask("links", "swords-13"), QString("Swords Court cards Air"));
+        QCOMPARE(ask("links", "major-11"), QString("Major arcana Libra"));
+        QCOMPARE(ask("link", "All Saints' Day/x?y"), QString("https://en.wikipedia.org/wiki/All_Saints'_Day%2Fx%3Fy"));
+    }
+
     void themeFallsBack() {
         QTemporaryDir dir;
         Theme theme(dir.path());
@@ -696,6 +806,9 @@ private slots:
         Translator translator(dir.path() + "/language");
         QCoreApplication::installTranslator(&translator);
         Theme theme(dir.path());
+        QDir().mkpath(dir.path() + "/themes/pale-moon");
+        QVERIFY(write(dir.path() + "/themes/pale-moon/colors.toml", "accent = \"#aa0000\"\nbackground = \"#fafafa\"\nforeground = \"#202020\"\n"));
+        Look look(&theme, {dir.path() + "/look.json", {dir.path() + "/themes"}});
         Desktop desktop;
         QVERIFY(makeDeck(desktop.paths().decks + "/second", R"({"schemaVersion":1,"name":"Second"})"));
         Backend backend(desktop.paths());
@@ -710,6 +823,7 @@ private slots:
         });
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("look", &look);
         engine.rootContext()->setContextProperty("backend", &backend);
         engine.rootContext()->setContextProperty("weather", &weather);
         engine.load(QUrl("qrc:/Main.qml"));
@@ -737,6 +851,34 @@ private slots:
         QCOMPARE(sabbat->property("font").value<QFont>().family(), QString("Manaspace"));
         QTest::keyClick(window, Qt::Key_Right);
         QCOMPARE(sabbat->property("text").toString(), QString("Yule"));
+
+        // The holiday explained, and on to the dictionary.
+        auto *info = window->findChild<QObject *>("info");
+        const auto entryName = [&](const char *of) { return item(item(window->contentItem(), of), "entryName")->property("text").toString(); };
+        QTest::keyClick(window, Qt::Key_I);
+        QTRY_VERIFY(info->property("opened").toBool());
+        QCOMPARE(info->property("entry").toMap().value("key").toString(), QString("yule"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!info->property("visible").toBool());
+        click("moreAbout");
+        QTRY_VERIFY(info->property("opened").toBool());
+        QTest::qWait(300);
+        auto *toDictionary = window->findChild<QQuickItem *>("toDictionary");
+        QVERIFY(toDictionary);
+        QTest::mouseClick(window, Qt::LeftButton, {}, toDictionary->mapToScene(QPointF(20, 20)).toPoint());
+        QTRY_VERIFY(!info->property("visible").toBool());
+        QTRY_COMPARE(entryName("entry"), QString("Yule"));
+        QTest::keyClick(window, Qt::Key_Down);
+        QCOMPARE(entryName("entry"), QString("Imbolc"));
+        // Typing searches, and Q is only a letter.
+        QTest::keyClick(window, Qt::Key_Slash);
+        for (const char c : {'r', 'e', 't', 'r', 'o', 'g'})
+            QTest::keyClick(window, c);
+        QTRY_COMPARE(entryName("entry"), QString("Retrograde"));
+        QTest::keyClick(window, 'q');
+        QTest::keyClick(window, Qt::Key_Escape);
+        click("order.true");
+        QTest::keyClick(window, Qt::Key_1);
 
         // Search for a town by typing, digits and all, and pick it.
         click("askTown");
@@ -772,6 +914,15 @@ private slots:
         auto *large = item(window->contentItem(), "largeCard");
         QTest::keyClick(window, Qt::Key_L);
         QVERIFY(large->isVisible());
+        QCOMPARE(item(large, "cardName")->property("text").toString(), QString("The Fool"));
+        QCOMPARE(item(large, "keywords.up")->property("text").toString(), QString("A leap"));
+        QVERIFY(item(large, "aboutCard")->property("text").toString().contains("cliff"));
+        QTest::qWait(50);
+        click("chip.element");
+        QTRY_VERIFY(info->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!info->property("visible").toBool());
+        QVERIFY(large->isVisible());
         QTest::keyClick(window, Qt::Key_Left);
         QTest::keyClick(window, Qt::Key_Escape);
         QVERIFY(!large->isVisible());
@@ -788,6 +939,31 @@ private slots:
         click("hemisphere.south");
         QTRY_COMPARE(setting("moon", "hemisphere").toString(), QString("south"));
         QCOMPARE(backend.problem(), QString());
+
+        // Another theme, a color off the wheel, a code, and a font.
+        QTest::keyClick(window, Qt::Key_7);
+        QTRY_VERIFY(item(window->contentItem(), "theme.pale-moon"));
+        QTest::qWait(100);
+        click("theme.pale-moon");
+        QTRY_COMPARE(theme.accent(), QColor("#aa0000"));
+        auto *disk = item(window->contentItem(), "disk");
+        QVERIFY(disk);
+        QTest::mouseClick(window, Qt::LeftButton, {}, disk->mapToScene(QPointF(disk->width() - 3, disk->height() / 2)).toPoint());
+        QTRY_VERIFY(theme.accent().red() > 150 && theme.accent().green() < 20);
+        QVERIFY(theme.accent() != QColor("#aa0000"));
+        click("role.background");
+        click("hex");
+        QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+        for (const char c : {'1', '0', '1', '0', '2', '0'})
+            QTest::keyClick(window, c);
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_COMPARE(theme.background(), QColor("#101020"));
+        QTRY_VERIFY(item(window->contentItem(), "faint")->isVisible());
+        click("resetLook");
+        QTRY_COMPARE(theme.accent(), QColor("#FFD60A"));
+        look.setTextFont("Literata");
+        look.setTitleFont("IM FELL English");
+        QCOMPARE(sabbat->property("font").value<QFont>().family(), QString("IM FELL English"));
 
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, '?');

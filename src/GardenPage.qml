@@ -167,7 +167,7 @@ Flickable {
             visible: root.placed && !!root.climate.years
             Layout.fillWidth: true
             spacing: 8
-            Title { text: qsTr("Frost and zone"); font.pixelSize: 16 }
+            Title { text: qsTr("Frost and zone"); small: true }
             Text_ {
                 objectName: "frostDates"
                 visible: root.frosty
@@ -179,6 +179,9 @@ Flickable {
             Text_ {
                 objectName: "zone"
                 text: qsTr("Growing zone: about %1").arg(root.climate.zone || "")
+                font.underline: zoneHover.hovered
+                HoverHandler { id: zoneHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: info.show("zone") }
             }
             Text_ {
                 opacity: 0.6
@@ -191,7 +194,7 @@ Flickable {
             visible: root.placed && root.frosty
             Layout.fillWidth: true
             spacing: 12
-            Title { text: qsTr("To do now"); font.pixelSize: 16 }
+            Title { text: qsTr("To do now"); small: true }
             Text_ { objectName: "idle"; visible: !root.jobs.some(j => j.open); opacity: 0.75; text: qsTr("Nothing to sow or plant this week.") }
             Repeater {
                 model: root.kinds
@@ -202,7 +205,13 @@ Flickable {
                     visible: list.length > 0
                     Layout.fillWidth: true
                     spacing: 4
-                    Label { text: kind.modelData.title; color: theme.accent }
+                    Label {
+                        text: kind.modelData.title
+                        color: theme.accent
+                        font.underline: kindHover.hovered
+                        HoverHandler { id: kindHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: info.show({ start: "startIndoors", sow: "sowOutside", plant: "plantOut" }[kind.modelData.job]) }
+                    }
                     Repeater {
                         model: kind.list
                         RowLayout {
@@ -215,7 +224,7 @@ Flickable {
                     }
                 }
             }
-            Title { visible: soon.count > 0; text: qsTr("In the next three weeks"); font.pixelSize: 16 }
+            Title { visible: soon.count > 0; text: qsTr("In the next three weeks"); small: true }
             Repeater {
                 id: soon
                 model: root.jobs.filter(j => !j.open)
@@ -238,7 +247,7 @@ Flickable {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
-            Title { text: qsTr("By the Moon"); font.pixelSize: 16 }
+            Title { text: qsTr("By the Moon"); small: true }
             Text_ {
                 lineHeight: 1.25
                 text: ({

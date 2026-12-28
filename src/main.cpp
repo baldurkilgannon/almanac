@@ -12,6 +12,7 @@
 
 #include "backend.h"
 #include "fonts.h"
+#include "look.h"
 #include "theme.h"
 #include "translator.h"
 #include "weather.h"
@@ -36,6 +37,7 @@ int main(int argc, char *argv[]) {
     app.installTranslator(&translator);
 
     Theme theme;
+    Look look(&theme);
     Backend backend;
     Weather weather;
 
@@ -43,6 +45,7 @@ int main(int argc, char *argv[]) {
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
+    engine.rootContext()->setContextProperty("look", &look);
     engine.rootContext()->setContextProperty("backend", &backend);
     engine.rootContext()->setContextProperty("weather", &weather);
     engine.load(QUrl("qrc:/Main.qml"));

@@ -109,10 +109,12 @@ void Backend::reload() {
     }
     const QVariantList decks = Decks::list({m_paths.plugins + "/" + idOf("tarot") + "/decks", m_paths.decks});
     watch();
-    if (plugins == m_plugins && decks == m_decks)
+    const QVariantMap texts = Decks::texts(m_paths.plugins + "/" + idOf("tarot") + "/i18n/en.json");
+    if (plugins == m_plugins && decks == m_decks && texts == m_cardTexts)
         return;
     m_plugins = plugins;
     m_decks = decks;
+    m_cardTexts = texts;
     emit changed();
 }
 

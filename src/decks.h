@@ -15,6 +15,10 @@ inline const QString Default = QStringLiteral("rider-waite-smith");
 // major-00 to major-21, then 01 to 14 of wands, cups, swords and pentacles.
 QStringList cardIds();
 
+// The cards' names and readings in one of the plugin's text files, by key:
+// major-00.name, major-00.up.key, .up.text, .up.ask, and the same for down.
+QVariantMap texts(const QString &file);
+
 // What QML shows of the deck in this folder, or an empty map if it is no deck.
 QVariantMap read(const QString &folder);
 

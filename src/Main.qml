@@ -12,7 +12,7 @@ ApplicationWindow {
     visible: true
     title: "Almanac"
     color: theme.background
-    font.family: "Departure Mono"
+    font.family: look.textFont
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -27,18 +27,42 @@ ApplicationWindow {
         { key: "garden", label: qsTr("Garden") },
         { key: "tarot", label: qsTr("Tarot") },
         { key: "horoscope", label: qsTr("Horoscope") },
-        { key: "moon", label: qsTr("Moon") }
+        { key: "moon", label: qsTr("Moon") },
+        { key: "dictionary", label: qsTr("Dictionary") },
+        { key: "look", label: qsTr("Look") }
     ]
-    readonly property bool onToday: page === 0 && !help.opened
-    readonly property bool onTarot: page === 2 && !help.opened
+    readonly property bool clear: !help.opened && !info.opened
+    readonly property bool onToday: page === 0 && clear
+    readonly property bool onTarot: page === 2 && clear
+    readonly property bool onDictionary: page === 5 && clear
+    // Single keys are letters while something is being typed.
+    readonly property bool typing: garden.typing || dictionary.typing || lookPage.typing
 
-    Shortcut { sequence: "?"; enabled: !garden.typing; onActivated: help.opened ? help.close() : help.open() }
-    Shortcut { sequence: "Q"; enabled: !garden.typing; onActivated: Qt.quit() }
-    Shortcut { sequence: "1"; enabled: !garden.typing; onActivated: win.page = 0 }
-    Shortcut { sequence: "2"; enabled: !garden.typing; onActivated: win.page = 1 }
-    Shortcut { sequence: "3"; enabled: !garden.typing; onActivated: win.page = 2 }
-    Shortcut { sequence: "4"; enabled: !garden.typing; onActivated: win.page = 3 }
-    Shortcut { sequence: "5"; enabled: !garden.typing; onActivated: win.page = 4 }
+    function showCard(index) {
+        page = 2
+        tarot.large = index
+    }
+
+    Glossary { id: glossary }
+    Cards {
+        id: cards
+        dictionary: glossary
+        texts: Object.assign({}, backend.cardTexts, tarot.deck ? tarot.deck.readings : {})
+    }
+
+    Shortcut { sequence: "?"; enabled: !win.typing; onActivated: help.opened ? help.close() : help.open() }
+    Shortcut { sequence: "Q"; enabled: !win.typing; onActivated: Qt.quit() }
+    Shortcut { sequence: "1"; enabled: !win.typing; onActivated: win.page = 0 }
+    Shortcut { sequence: "2"; enabled: !win.typing; onActivated: win.page = 1 }
+    Shortcut { sequence: "3"; enabled: !win.typing; onActivated: win.page = 2 }
+    Shortcut { sequence: "4"; enabled: !win.typing; onActivated: win.page = 3 }
+    Shortcut { sequence: "5"; enabled: !win.typing; onActivated: win.page = 4 }
+    Shortcut { sequence: "6"; enabled: !win.typing; onActivated: win.page = 5 }
+    Shortcut { sequence: "7"; enabled: !win.typing; onActivated: win.page = 6 }
+    Shortcut { sequence: "/"; enabled: !win.typing && win.clear; onActivated: { win.page = 5; dictionary.search() } }
+    Shortcut { sequence: "I"; enabled: win.onToday; onActivated: almanac.explain(almanac.shown) }
+    Shortcut { sequence: "Up"; enabled: win.onDictionary; onActivated: dictionary.step(-1) }
+    Shortcut { sequence: "Down"; enabled: win.onDictionary; onActivated: dictionary.step(1) }
     Shortcut { sequence: "Left"; enabled: win.onToday; onActivated: almanac.step(-1) }
     Shortcut { sequence: "Right"; enabled: win.onToday; onActivated: almanac.step(1) }
     Shortcut { sequence: "Up"; enabled: win.onTarot; onActivated: tarot.pick(-1) }
@@ -117,6 +141,8 @@ ApplicationWindow {
                     TarotPage { id: tarot }
                     HoroscopePage {}
                     MoonPage {}
+                    DictionaryPage { id: dictionary }
+                    LookPage { id: lookPage }
                 }
 
                 Rectangle {
@@ -149,10 +175,56 @@ ApplicationWindow {
         }
     }
 
+    // A word explained, over whatever page asked.
+    Popup {
+        id: info
+        objectName: "info"
+        property alias entry: explained.entry
+        function show(key, note) {
+            explained.entry = glossary.entry(key)
+            explained.note = note || ""
+            open()
+        }
+        anchors.centerIn: Overlay.overlay
+        Overlay.modal: Rectangle { color: Qt.alpha("black", 0.6) }
+        width: Math.min(560, win.width - 80)
+        modal: true
+        focus: true
+        padding: 28
+        background: Rectangle {
+            color: theme.background
+            border.color: theme.accent
+            radius: theme.radius
+        }
+        contentItem: ColumnLayout {
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+            spacing: 12
+            Entry { id: explained; objectName: "explained"; Layout.fillWidth: true }
+            RowLayout {
+                Layout.fillWidth: true
+                Button {
+                    objectName: "toDictionary"
+                    flat: true
+                    text: qsTr("Open in the dictionary")
+                    Material.roundedScale: theme.radius
+                    onClicked: {
+                        info.close()
+                        win.page = 5
+                        dictionary.show(info.entry.key)
+                    }
+                }
+                Item { Layout.fillWidth: true }
+                Button { objectName: "closeInfo"; text: qsTr("Close"); Material.roundedScale: theme.radius; onClicked: info.close() }
+            }
+        }
+    }
+
     Popup {
         id: help
         objectName: "help"
         anchors.centerIn: Overlay.overlay
+        Overlay.modal: Rectangle { color: Qt.alpha("black", 0.6) }
         modal: true
         focus: true
         padding: 24
@@ -171,11 +243,13 @@ ApplicationWindow {
 
             Repeater {
                 model: [
-                    { keys: "1 2 3 4 5", action: qsTr("Today, Garden, Tarot, Horoscope, Moon") },
-                    { keys: "↑ ↓", action: qsTr("Look at another deck") },
+                    { keys: "1 – 7", action: qsTr("Go to a page, in the order of the list") },
+                    { keys: "/", action: qsTr("Look something up") },
+                    { keys: "I", action: qsTr("More about the holiday") },
+                    { keys: "↑ ↓", action: qsTr("Another deck, or another word") },
                     { keys: "U", action: qsTr("Use the deck") },
-                    { keys: "L", action: qsTr("See the cards large, or go back") },
-                    { keys: "← →", action: qsTr("Go round the year, or through the large cards") },
+                    { keys: "L", action: qsTr("See the cards one by one, or go back") },
+                    { keys: "← →", action: qsTr("Go round the year, or through the cards") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
                     { keys: "Q", action: qsTr("Quit") }
                 ]
