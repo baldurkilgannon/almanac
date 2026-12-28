@@ -55,8 +55,8 @@ Item {
             spacing: 24
 
             ColumnLayout {
-                Layout.preferredWidth: 220
-                Layout.maximumWidth: 220
+                Layout.preferredWidth: Math.max(220, Math.ceil(opener.implicitWidth) + 1)
+                Layout.maximumWidth: Layout.preferredWidth
                 Layout.fillHeight: true
                 spacing: 8
 
@@ -105,6 +105,7 @@ Item {
                     }
                 }
                 PixelButton {
+                    id: opener
                     Layout.fillWidth: true
                     text: qsTr("Open decks folder")
                     onClicked: backend.openDecksFolder()

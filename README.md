@@ -57,7 +57,8 @@ The day, the garden, the weather and the sky in one window, for the Linux deskto
 
 ![Look](docs/look.png)
 
-It speaks English and Danish, and follows the desktop's language.
+It is in English for now. Every text goes through a catalog, so another language is one
+file in `src/i18n`, named by its code and listed in `src/resources.qrc`.
 
 On [Omarchy](https://omarchy.org) it also follows the desktop's theme as it changes, uses
 its town if you say so, and sets the tarot, horoscope and moon plugins on the bar, with a

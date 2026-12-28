@@ -11,7 +11,7 @@
 // Follows the desktop's language: on Omarchy the one picked under Setup > Region >
 // Language, live, and anywhere else the system's. Catalogs are
 // flat JSON objects from English source text to translation, one per Omarchy
-// language code (i18n/da.json, i18n/pt-BR.json), so QML keeps plain
+// language code (i18n/en.json, i18n/pt-BR.json), so QML keeps plain
 // qsTr("Save") and C++ keeps tr("Save"). A counted string,
 // qsTr("%n clips", "", count), maps to an object of plural forms keyed by
 // CLDR category ({"one": "%n klip", "other": "%n klip"}).
@@ -29,7 +29,7 @@ public:
     QString translate(const char *context, const char *sourceText, const char *disambiguation = nullptr,
                       int n = -1) const override;
 
-    // The first of these (da-DK, en, ...) there is a catalog for, or English.
+    // The first of these (pt-BR, en, ...) there is a catalog for, or English.
     static QString firstOf(const QStringList &languages, const QString &catalogs);
     static QString readLanguage(const QString &path);
     static QString pluralCategory(const QString &language, long long count);

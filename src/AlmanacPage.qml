@@ -61,11 +61,24 @@ Flickable {
         onTriggered: root.now = Date.now()
     }
 
+    // The tree stands still at the right while the page scrolls past it. A narrow
+    // page has no room for it, and line pictures don't go with it.
+    readonly property bool scenic: !look.linePictures && width >= 760
+    readonly property real scene: Math.min(560, width * 0.42)
+    Loader {
+        parent: root
+        z: -1
+        active: root.scenic && root.visible
+        anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+        width: root.scene
+        sourceComponent: Tree { objectName: "tree"; now: win.minute; south: root.south }
+    }
+
     ColumnLayout {
         id: column
         x: 28
         y: 28
-        width: root.width - 56
+        width: root.width - (root.scenic ? 28 + root.scene * 0.9 : 56)
         spacing: 20
 
         ColumnLayout {
@@ -101,9 +114,11 @@ Flickable {
             onClicked: win.go("weather")
         }
 
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
-            spacing: 24
+            columnSpacing: 24
+            rowSpacing: 12
+            columns: column.width < 620 ? 1 : 2
 
             YearWheel {
                 Layout.preferredWidth: 380

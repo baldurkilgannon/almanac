@@ -141,7 +141,7 @@ void Translator::reload() {
     }
 
     // Catalogs are compiled in, so only a different language needs a reload.
-    const QString language = m_languageFile.isEmpty() ? firstOf(QLocale::system().uiLanguages(), m_catalogDirectory) : readLanguage(m_languageFile);
+    const QString language = m_languageFile.isEmpty() ? firstOf(QLocale::system().uiLanguages(), m_catalogDirectory) : firstOf({readLanguage(m_languageFile)}, m_catalogDirectory);
     if (language == this->language())
         return;
 

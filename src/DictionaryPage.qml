@@ -119,6 +119,8 @@ Item {
                             text: row.heading ? row.modelData.heading : row.modelData.name
                             color: row.heading ? theme.accent : theme.foreground
                             elide: Text.ElideRight
+                            fontSizeMode: Text.HorizontalFit
+                            minimumPixelSize: 10
                         }
                         MouseArea { anchors.fill: parent; enabled: !row.heading; cursorShape: Qt.PointingHandCursor; onClicked: root.chosen = row.modelData.key }
                     }

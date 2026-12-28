@@ -74,8 +74,8 @@ Item {
         spacing: 28
 
         ColumnLayout {
-            Layout.preferredWidth: 210
-            Layout.maximumWidth: 210
+            Layout.preferredWidth: Math.max(210, Math.ceil(toFamous.implicitWidth) + 1)
+            Layout.maximumWidth: Layout.preferredWidth
             Layout.fillHeight: true
             spacing: 10
             Title { text: qsTr("Charts") }
@@ -116,7 +116,7 @@ Item {
             }
             PixelButton { objectName: "addYou"; visible: !root.haveYou; Layout.fillWidth: true; text: qsTr("Add yourself"); onClicked: root.edit(true, null) }
             PixelButton { objectName: "addPerson"; Layout.fillWidth: true; text: qsTr("Add somebody"); onClicked: root.edit(false, null) }
-            PixelButton { objectName: "addFamous"; Layout.fillWidth: true; text: qsTr("Somebody famous"); onClicked: root.mode = "famous" }
+            PixelButton { id: toFamous; objectName: "addFamous"; Layout.fillWidth: true; text: qsTr("Somebody famous"); onClicked: root.mode = "famous" }
         }
 
         Flickable {

@@ -38,6 +38,7 @@
 #include "photos.h"
 #include "theme.h"
 #include "tides.h"
+#include "treescene.h"
 #include "translator.h"
 #include "weather.h"
 #include "wildlife.h"
@@ -230,15 +231,16 @@ struct FakeWeather {
                 zeros << "2";
             }
             const QString z = zeros.join(',');
-            QStringList times, warm, humid;
+            QStringList times, warm, humid, press;
             for (int i = 0; i < 14 * 24; ++i) {
                 times << '"' + today.addDays(i / 24 - 7).toString(Qt::ISODate) + QString("T%1:00\"").arg(i % 24, 2, 10, QChar('0'));
                 warm << QString::number(i % 24);
                 humid << (i % 2 ? "60" : "80");
+                press << QString::number(1000 + i % 24);
             }
             const QString w = warm.join(',');
-            return QString(R"({"current":{"time":"%1T12:00","temperature_2m":7.5,"weather_code":61},"daily":{"time":[%2],"weather_code":[%3],"temperature_2m_max":[%3],"temperature_2m_min":[%4],"precipitation_sum":[%3],"precipitation_probability_max":[%3],"wind_speed_10m_max":[%3],"wind_direction_10m_dominant":[%3],"sunrise":["%1T08:30"]},"hourly":{"time":[%5],"temperature_2m":[%6],"weather_code":[%6],"precipitation_probability":[%6],"relative_humidity_2m":[%7],"is_day":[%6]},"utc_offset_seconds":%8})")
-                .arg(today.toString(Qt::ISODate), dates.join(','), z, lows.join(','), times.join(','), w, humid.join(','), QString::number(QDateTime::currentDateTime().offsetFromUtc())).toUtf8();
+            return QString(R"({"current":{"time":"%1T12:00","temperature_2m":7.5,"weather_code":61},"daily":{"time":[%2],"weather_code":[%3],"temperature_2m_max":[%3],"temperature_2m_min":[%4],"precipitation_sum":[%3],"precipitation_probability_max":[%3],"wind_speed_10m_max":[%3],"wind_direction_10m_dominant":[%3],"sunrise":["%1T08:30"]},"hourly":{"time":[%5],"temperature_2m":[%6],"weather_code":[%6],"precipitation_probability":[%6],"relative_humidity_2m":[%7],"is_day":[%6],"pressure_msl":[%9]},"utc_offset_seconds":%8})")
+                .arg(today.toString(Qt::ISODate), dates.join(','), z, lows.join(','), times.join(','), w, humid.join(','), QString::number(QDateTime::currentDateTime().offsetFromUtc()), press.join(',')).toUtf8();
         }
         // Two years with frost to 10 April and from 20 October.
         for (QDate d(2024, 1, 1); d.year() < 2026; d = d.addDays(1)) {
@@ -578,8 +580,13 @@ private slots:
         QVERIFY(look.themes().size() > 15);
 
         const QString catalogs = QFileInfo(QFINDTESTDATA("../src/i18n/en.json")).absolutePath();
-        QCOMPARE(Translator::firstOf({"xx-XX", "da-DK", "en"}, catalogs), QString("da"));
-        QCOMPARE(Translator::firstOf({"en-GB", "da"}, catalogs), QString("en"));
+        QTemporaryDir other;
+        QVERIFY(write(other.path() + "/da.json", "{}") && write(other.path() + "/en.json", "{}"));
+        QCOMPARE(Translator::firstOf({"xx-XX", "da-DK", "en"}, other.path()), QString("da"));
+        QCOMPARE(Translator::firstOf({"en-GB", "da"}, other.path()), QString("en"));
+        // A language there is no catalog for is English through and through, dates too.
+        QVERIFY(write(other.path() + "/language", "da\n"));
+        QCOMPARE(Translator(other.path() + "/language", catalogs).language(), QString("en"));
         QCOMPARE(Translator::firstOf({"xx"}, catalogs), QString("en"));
         // A home that never saw Omarchy: all of it starts, and nothing is kept under its names.
         const QByteArray home = qgetenv("HOME");
@@ -1927,6 +1934,104 @@ export function riseChecks() {
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
     }
 
+    void treeFollowsTheYearAndTheSun() {
+        const QSize size(180, 320);
+        const auto draw = [&](double month, double sun) { return TreeScene::draw(size, {month, sun, -10, 0.5, false}); };
+        // The mean color of a part of the picture.
+        const auto mean = [&](const QImage &image, double x, double y) {
+            double sum[3] = {};
+            for (int j = 0; j < 30; ++j)
+                for (int i = 0; i < 30; ++i) {
+                    const QColor c = image.pixelColor(int(x * size.width()) + i, int(y * size.height()) + j);
+                    sum[0] += c.red() / 900.0, sum[1] += c.green() / 900.0, sum[2] += c.blue() / 900.0;
+                }
+            return QList<double>{sum[0], sum[1], sum[2]};
+        };
+        const auto covered = [&](const QImage &image, double from, double to) {
+            int there = 0, all = 0;
+            for (int y = 0; y < size.height(); ++y)
+                for (int x = int(from * size.width()); x < int(to * size.width()); ++x, ++all)
+                    there += image.pixelColor(x, y).alpha() > 0;
+            return double(there) / all;
+        };
+        const QImage july = draw(6.5, 40), october = draw(9.5, 40), january = draw(0.5, 40), night = draw(6.5, -30);
+        QCOMPARE(draw(6.5, 40), july);
+        // Nothing at the left, all of it at the right, thinning out evenly between.
+        QVERIFY(covered(july, 0, 0.05) < 0.02);
+        QVERIFY(covered(july, 0.2, 0.4) < covered(july, 0.5, 0.7));
+        QCOMPARE(covered(july, 0.85, 1), 1.0);
+        // Green in summer, red in autumn, snow on the ground in January, dark at night.
+        const auto crown = mean(july, 0.75, 0.38), turned = mean(october, 0.75, 0.38);
+        QVERIFY(crown[1] > crown[0] && crown[1] > crown[2]);
+        QVERIFY(turned[0] > turned[1] * 1.3);
+        QVERIFY(mean(january, 0.8, 0.9)[2] > mean(july, 0.8, 0.9)[2] + 60);
+        QVERIFY(mean(night, 0.75, 0.38)[1] < crown[1] / 2);
+        // December runs on into January, and no size is too small to ask for.
+        QVERIFY(qAbs(mean(draw(11.999, 40), 0.8, 0.9)[0] - mean(draw(0, 40), 0.8, 0.9)[0]) < 2);
+        QVERIFY(TreeScene::draw({0, 0}, {}).isNull());
+        QVERIFY(!TreeScene::draw({9, 9}, {}).isNull() && !TreeScene::draw({400, 12}, {}).isNull());
+    }
+
+    // Another language runs longer than English: names and buttons have room for it.
+    void longerWordsAreNotCutOff() {
+        QTemporaryDir dir;
+        const QString catalog = QFileInfo(QFINDTESTDATA("../src/i18n/en.json")).filePath();
+        QVERIFY(QFile::copy(catalog, dir.path() + "/en.json"));
+        QJsonObject longer = readCatalog(catalog);
+        // A third more, and never less than two letters.
+        const auto stretch = [](const QString &text) { return text + QString(qMax(2, int(text.size() / 3)), QChar(0xe5)); };
+        for (auto it = longer.begin(); it != longer.end(); ++it)
+            if (it.value().isString())
+                it.value() = stretch(it.key());
+        QVERIFY(write(dir.path() + "/xx.json", QJsonDocument(longer).toJson()));
+        QVERIFY(write(dir.path() + "/language", "xx\n"));
+
+        Translator translator(dir.path() + "/language", dir.path());
+        QCOMPARE(translator.language(), QString("xx"));
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path());
+        Look look(&theme, {dir.path() + "/look.json", {}});
+        Desktop desktop;
+        Backend backend(desktop.paths());
+        FakeWeather service;
+        Weather weather(service.paths(dir.path()));
+        Charts charts(service.chartPaths(dir.path()));
+        Wildlife wildlife(&weather, service.wildPaths(dir.path()));
+        PhotoNetwork network(service);
+        Photos photos(dir.filePath("photos"), &network);
+        Tides tides(&weather, service.tidePaths(dir.path()));
+        Outdoors outdoors({dir.path() + "/seasons.json", "true", dir.path() + "/reminders"});
+        QQmlApplicationEngine engine;
+        const std::pair<const char *, QObject *> parts[] = {{"translator", &translator}, {"theme", &theme}, {"look", &look}, {"backend", &backend}, {"weather", &weather},
+            {"charts", &charts}, {"wildlife", &wildlife}, {"photos", &photos}, {"tides", &tides}, {"outdoors", &outdoors}};
+        for (const auto &[name, part] : parts)
+            engine.rootContext()->setContextProperty(name, part);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+
+        QStringList cut;
+        const std::function<void(QQuickItem *)> search = [&](QQuickItem *at) {
+            if (!at->isVisible())
+                return;
+            if (at->property("truncated").toBool())
+                cut << at->property("text").toString() + QString(" (%1 of %2)").arg(at->width()).arg(at->implicitWidth());
+            for (QQuickItem *child : at->childItems())
+                search(child);
+        };
+        const int pages = window->property("pages").toList().size();
+        QVERIFY(pages > 8);
+        for (int page = 0; page < pages; ++page) {
+            window->setProperty("page", page);
+            QTest::qWait(60);
+            search(window->contentItem());
+        }
+        cut.removeDuplicates();
+        QCoreApplication::removeTranslator(&translator);
+        QVERIFY2(cut.isEmpty(), qPrintable(cut.join('\n')));
+    }
+
     void windowLoadsAndAnswersTheKeyboard() {
         // A temp language and theme, so the test never depends on the desktop's.
         QTemporaryDir dir;
@@ -2061,6 +2166,11 @@ export function riseChecks() {
         QTRY_VERIFY(!weather.climate().isEmpty() && !weather.days().isEmpty());
         QCOMPARE(service.asked.filter("/search").size(), 1);
         QTRY_COMPARE(item(window->contentItem(), "place")->property("text").toString(), QString("Testby, North, Denmark"));
+        // The made-up pressure climbs one a hour from 1000 at midnight.
+        QTRY_VERIFY(item(window->contentItem(), "barometer"));
+        const double pressure = item(window->contentItem(), "barometer")->property("value").toDouble(), clock = QTime::currentTime().msecsSinceStartOfDay() / 3600000.0;
+        QVERIFY2(clock > 22.9 || qAbs(pressure - 1000 - clock) < 0.1, qPrintable(QString::number(pressure)));
+        QVERIFY(!item(window->contentItem(), "pressure")->property("text").toString().isEmpty());
         QTRY_VERIFY(item(window->contentItem(), "frostDates")->property("text").toString().contains("10 April"));
         QVERIFY(item(window->contentItem(), "frost")->property("text").toString().contains("-3"));
         // Twelve hours ahead, then a day closer up, the next one, and back.

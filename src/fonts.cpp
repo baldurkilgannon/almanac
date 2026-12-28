@@ -6,9 +6,11 @@
 
 #include "look.h"
 #include "pixelpanel.h"
+#include "treescene.h"
 
 bool loadFonts() {
     qmlRegisterType<PixelPanel>("Pixel", 1, 0, "PixelPanel");
+    qmlRegisterType<TreeScene>("Pixel", 1, 0, "TreeScene");
     bool loaded = true;
     for (const char *file : {":/fonts/Manaspace.ttf", ":/fonts/DepartureMono-Regular.otf", ":/fonts/Literata.ttf",
                              ":/fonts/IMFellEnglish-Regular.ttf", ":/fonts/AtkinsonHyperlegible-Regular.ttf",

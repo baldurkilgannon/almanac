@@ -149,6 +149,13 @@ Flickable {
             source: "qrc:/SunToday.qml"
         }
 
+        Loader {
+            active: root.visible && weather.days.length > 0
+            visible: active
+            Layout.fillWidth: true
+            source: "qrc:/Barometer.qml"
+        }
+
         Radar {
             visible: root.placed && weather.radar.enabled
             Layout.fillWidth: true

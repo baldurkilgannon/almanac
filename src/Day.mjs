@@ -1,7 +1,7 @@
 // The sun's and moon's day over a place, and the feeding times anglers and hunters
 // work out from the moon. Everything is in milliseconds, 0 for what doesn't happen.
 
-import { Body, Observer, SearchAltitude, SearchHourAngle, SearchRiseSet } from "./astro/lib/astronomy.mjs"
+import { Body, Equator, Horizon, Observer, SearchAltitude, SearchHourAngle, SearchRiseSet } from "./astro/lib/astronomy.mjs"
 
 const HOUR = 3600000, DAY = 86400000
 
@@ -18,6 +18,16 @@ export function day(start, place) {
         moonrise: time(SearchRiseSet(Body.Moon, seer, 1, from, 1)), moonset: time(SearchRiseSet(Body.Moon, seer, -1, from, 1)),
         over: over(Body.Moon, 0), under: over(Body.Moon, 12)
     }
+}
+
+// How high the sun and the moon stand over a place, in degrees.
+export function heights(ms, place) {
+    const seer = new Observer(place.latitude, place.longitude, 0), when = new Date(ms)
+    const height = body => {
+        const at = Equator(body, when, seer, true, true)
+        return Horizon(when, seer, at.ra, at.dec, "normal").altitude
+    }
+    return { sun: height(Body.Sun), moon: height(Body.Moon) }
 }
 
 // Two hours round the moon overhead and underfoot, one round its rising and setting.

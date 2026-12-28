@@ -61,8 +61,8 @@ ColumnLayout {
         Layout.maximumWidth: 820
         spacing: 8
         PixelField { id: name; objectName: "seasonName"; Layout.fillWidth: true; maximumLength: 60; placeholderText: root.fishing ? qsTr("Fish") : qsTr("Animal and method") }
-        PixelField { id: from; objectName: "seasonFrom"; Layout.preferredWidth: 150; maximumLength: 10; placeholderText: qsTr("First day") }
-        PixelField { id: to; objectName: "seasonTo"; Layout.preferredWidth: 150; maximumLength: 10; placeholderText: qsTr("Last day"); onAccepted: add.clicked() }
+        PixelField { id: from; objectName: "seasonFrom"; Layout.preferredWidth: 180; maximumLength: 10; placeholderText: qsTr("First day") }
+        PixelField { id: to; objectName: "seasonTo"; Layout.preferredWidth: 180; maximumLength: 10; placeholderText: qsTr("Last day"); onAccepted: add.clicked() }
         PixelButton {
             id: add
             objectName: "addSeason"

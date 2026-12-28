@@ -59,6 +59,8 @@ Flickable {
             text: swatch.name
             color: swatch.ink
             elide: Text.ElideRight
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 9
         }
         Row {
             x: 12
@@ -180,6 +182,8 @@ Flickable {
                         font.family: sample.modelData.font
                         font.pixelSize: 18
                         elide: Text.ElideRight
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: 9
                     }
                     Row {
                         x: 14

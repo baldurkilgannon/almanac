@@ -10,6 +10,8 @@
         <file>requests.h</file>
         <file>jsonfile.h</file>
         <file alias="Main.qml">Main.qml</file>
+        <file alias="Tree.qml">Tree.qml</file>
+        <file alias="Barometer.qml">Barometer.qml</file>
         <file alias="Choice.qml">Choice.qml</file>
         <file alias="Setting.qml">Setting.qml</file>
         <file alias="Notice.qml">Notice.qml</file>
@@ -93,6 +95,5 @@
         <file alias="PixelSelect.qml">PixelSelect.qml</file>
         <file alias="almanac.svg">../share/almanac.svg</file>
         <file alias="i18n/en.json">i18n/en.json</file>
-        <file alias="i18n/da.json">i18n/da.json</file>
     </qresource>
 </RCC>

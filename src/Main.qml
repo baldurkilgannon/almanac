@@ -160,7 +160,15 @@ ApplicationWindow {
 
             Panel {
                 visible: !win.immersive
-                Layout.preferredWidth: look.narrow ? 60 : 180
+                // Wide enough for the longest name, whatever the language.
+                Layout.preferredWidth: look.narrow ? 60 : Math.max(180, Math.min(260, names.widest + 76))
+                FontMetrics {
+                    id: names
+                    font.family: win.font.family
+                    font.pixelSize: 15
+                    // Reading the height makes it follow the font.
+                    readonly property real widest: height > 0 ? win.pages.reduce((most, page) => Math.max(most, advanceWidth(page.label)), 0) : 0
+                }
                 Layout.fillHeight: true
                 notch: 0
 
@@ -227,7 +235,7 @@ ApplicationWindow {
                         text: qsTr("? for shortcuts")
                         font.pixelSize: 11
                         opacity: 0.6
-                        elide: Text.ElideRight
+                        wrapMode: Text.Wrap
                     }
                     Panel {
                         id: fold
