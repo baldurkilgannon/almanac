@@ -15,7 +15,7 @@ Panel {
     readonly property var about: backend.plugins[plugin]
     readonly property bool old: needs.some(key => about.supports.indexOf(key) === -1)
 
-    visible: !about.installed || !about.onBar || old
+    visible: backend.omarchy && (!about.installed || !about.onBar || old)
     Layout.fillWidth: true
     implicitHeight: row.implicitHeight + 24
     edge: theme.accent

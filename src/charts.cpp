@@ -1,5 +1,7 @@
 #include "charts.h"
 
+#include "desktop.h"
+
 #include <QCalendar>
 #include <QCollator>
 #include <QDateTime>
@@ -69,9 +71,12 @@ QVariantMap readPerson(const QJsonObject &raw, bool you) {
 Charts::Paths Charts::userPaths() {
     const QString home = QDir::homePath();
     Paths paths;
-    paths.birth = qEnvironmentVariable("XDG_STATE_HOME", home + "/.local/state") + "/baldur.horoscope/birth.json";
+    const QString plugin = home + "/.config/omarchy/plugins/baldur.horoscope";
+    const bool omarchy = onOmarchy();
     paths.people = qEnvironmentVariable("XDG_DATA_HOME", home + "/.local/share") + "/almanac/people.json";
-    paths.plugin = home + "/.config/omarchy/plugins/baldur.horoscope";
+    paths.birth = omarchy ? qEnvironmentVariable("XDG_STATE_HOME", home + "/.local/state") + "/baldur.horoscope/birth.json"
+                          : QFileInfo(paths.people).path() + "/birth.json";
+    paths.plugin = omarchy && QFileInfo::exists(plugin) ? plugin : bundled() + "/horoscope";
     return paths;
 }
 
@@ -234,7 +239,11 @@ bool Charts::remove(const QString &id) {
     return done;
 }
 
-QString Charts::towns() const { return QString::fromUtf8(readFile(m_paths.plugin + "/data/cities.tsv", 60000000)); }
+QString Charts::towns() const {
+    const QString file = m_paths.plugin + "/data/cities.tsv";
+    // The one that comes with Almanac is packed.
+    return QString::fromUtf8(QFileInfo::exists(file) ? readFile(file, 60000000) : qUncompress(readFile(file + ".z", 20000000)));
+}
 
 QNetworkReply *Charts::ask(const QList<QPair<QString, QString>> &query) {
     m_trouble.clear();

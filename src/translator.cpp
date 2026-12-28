@@ -1,5 +1,7 @@
 #include "translator.h"
 
+#include "desktop.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -12,7 +14,7 @@
 
 Translator::Translator(const QString &languageFile, const QString &catalogDirectory, QObject *parent)
     : QTranslator(parent),
-      m_languageFile(languageFile.isEmpty() ? QDir::homePath() + "/.config/omarchy/language" : languageFile),
+      m_languageFile(!languageFile.isEmpty() ? languageFile : onOmarchy() ? QDir::homePath() + "/.config/omarchy/language" : QString()),
       m_catalogDirectory(catalogDirectory) {
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
@@ -38,6 +40,14 @@ bool Translator::isEmpty() const {
 Translator::~Translator() {
     if (QCoreApplication::instance())
         QCoreApplication::removeTranslator(this);
+}
+
+QString Translator::firstOf(const QStringList &languages, const QString &catalogs) {
+    for (const QString &name : languages)
+        for (const QString &code : {name, name.section('-', 0, 0)})
+            if (!code.isEmpty() && QFile::exists(catalogs + "/" + code + ".json"))
+                return code;
+    return "en";
 }
 
 // One registry code on the first line; anything else, or no file, is English.
@@ -121,15 +131,17 @@ void Translator::reload() {
     // omarchy-language replaces the file, which drops it from the watch, and a
     // first pick creates it, and maybe its directory; watch the nearest
     // existing directory too and re-arm every time.
-    QString directory = QFileInfo(m_languageFile).absolutePath();
-    while (!QFileInfo::exists(directory) && directory != "/")
-        directory = QFileInfo(directory).absolutePath();
-    m_watcher.addPath(directory);
-    if (QFileInfo::exists(m_languageFile))
-        m_watcher.addPath(m_languageFile);
+    if (!m_languageFile.isEmpty()) {
+        QString directory = QFileInfo(m_languageFile).absolutePath();
+        while (!QFileInfo::exists(directory) && directory != "/")
+            directory = QFileInfo(directory).absolutePath();
+        m_watcher.addPath(directory);
+        if (QFileInfo::exists(m_languageFile))
+            m_watcher.addPath(m_languageFile);
+    }
 
     // Catalogs are compiled in, so only a different language needs a reload.
-    const QString language = readLanguage(m_languageFile);
+    const QString language = m_languageFile.isEmpty() ? firstOf(QLocale::system().uiLanguages(), m_catalogDirectory) : readLanguage(m_languageFile);
     if (language == this->language())
         return;
 
@@ -156,7 +168,8 @@ void Translator::reload() {
     }
     // Dates, numbers, and Qt's own day and month names follow the language
     // too, and right-to-left languages mirror the window.
-    const QLocale locale = formatLocale(language);
+    // The system's own way of writing dates, unless its language isn't here.
+    const QLocale locale = m_languageFile.isEmpty() && QLocale::system().language() == QLocale(language).language() ? QLocale::system() : formatLocale(language);
     QLocale::setDefault(locale);
     QGuiApplication::setLayoutDirection(locale.textDirection());
     emit changed();

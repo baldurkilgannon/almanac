@@ -10,7 +10,7 @@
 class Theme;
 
 // How this window looks, when it isn't simply the desktop's theme: another of
-// Omarchy's themes, colors of the user's own over it, and the fonts. It is kept
+// The themes to pick from, colors of the user's own over it, and the fonts. It is kept
 // in Almanac's own settings; the desktop's theme is never touched.
 class Look : public QObject {
     Q_OBJECT

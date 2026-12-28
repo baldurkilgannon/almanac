@@ -1,4 +1,4 @@
-// almanac — the day, the year and the garden, and the tarot, horoscope and moon on the Omarchy bar.
+// almanac — the day, the year, the garden and the sky, with tarot and birth charts.
 
 #include <QGuiApplication>
 #include <QIcon>
@@ -37,7 +37,7 @@ int main(int argc, char *argv[]) {
     loadFonts();
 
     // Installed before anything is translated, and every qsTr() binding is
-    // re-evaluated when the Omarchy language changes.
+    // re-evaluated when the desktop's language changes.
     Translator translator;
     app.installTranslator(&translator);
 

@@ -4,8 +4,8 @@
 #include <QVariantList>
 
 // The user's own hunting and fishing seasons, kept in one file, and desktop
-// reminders, which systemd keeps when Almanac is closed. They are named as
-// Omarchy names its own, so its list shows them and can cancel them.
+// reminders, which systemd keeps when Almanac is closed. On Omarchy they
+// are named as its own are, so its list shows them and can cancel them.
 class Outdoors : public QObject {
     Q_OBJECT
     // { name, from, to, fishing }: the first and last day, as yyyy-MM-dd, soonest to end first.
@@ -18,6 +18,7 @@ public:
     struct Paths {
         QString file;
         QString timer = "systemd-run";
+        // Where Omarchy keeps the words of each reminder; empty elsewhere.
         QString reminders = {};
     };
     static Paths userPaths();

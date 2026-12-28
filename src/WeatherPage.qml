@@ -208,7 +208,7 @@ Flickable {
             }
             Text_ {
                 visible: weather.temporaryKey
-                text: qsTr("secret-tool is missing or unavailable. Keys can only be kept until you close the app.")
+                text: qsTr("The desktop has no keyring Almanac can use (secret-tool), so the key is only kept until you close the app.")
             }
             Text_ {
                 visible: text !== ""
@@ -228,6 +228,7 @@ Flickable {
                 onToggled: weather.sharing = checked
             }
             PixelButton {
+                visible: backend.omarchy
                 text: qsTr("Use this town for Omarchy's weather too")
                 enabled: !!weather.place.country
                 onClicked: weather.shareTown()

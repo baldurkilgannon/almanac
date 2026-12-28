@@ -37,6 +37,7 @@ Item {
         Setting {
             name: qsTr("Reversed cards")
             about: qsTr("Some cards come up upside down, with another meaning")
+            visible: backend.omarchy
             enabled: root.about.onBar
             PixelSwitch {
                 objectName: "reversals"
@@ -153,6 +154,7 @@ Item {
                     PixelButton {
                         id: useButton
                         objectName: "useDeck"
+                        visible: backend.omarchy
                         text: root.deck && root.canChoose && root.deck.slug === backend.deck ? qsTr("In use") : qsTr("Use this deck")
                         enabled: root.canChoose && !!root.deck && root.deck.missing === 0 && root.deck.slug !== backend.deck
                         highlighted: enabled

@@ -548,6 +548,57 @@ private slots:
         QCOMPARE(backend.deck(), QString());
     }
 
+    // On a desktop without the bar plugins everything comes with Almanac.
+    void standsOnItsOwn() {
+        QTemporaryDir dir;
+        const QString data = QFileInfo(QFINDTESTDATA("../data/tarot")).absolutePath();
+        const Backend::Paths paths{{}, {}, dir.path() + "/decks", {}, "true", dir.path() + "/config/options.json", data};
+        {
+            Backend backend(paths);
+            QVERIFY(!backend.omarchy());
+            QCOMPARE(backend.decks().size(), 1);
+            QCOMPARE(backend.decks()[0].toMap()["missing"].toInt(), 0);
+            QCOMPARE(backend.deck(), QString("rider-waite-smith"));
+            QVERIFY(backend.cardTexts().size() > 400);
+            backend.set("moon", "hemisphere", "south");
+            backend.set("moon", "nonsense", 1);
+            backend.set("horoscope", "lines", false);
+        }
+        Backend again(paths);
+        const auto setting = [&](const char *plugin, const char *key) { return again.plugins()[plugin].toMap()["settings"].toMap()[key]; };
+        QCOMPARE(setting("moon", "hemisphere").toString(), QString("south"));
+        QCOMPARE(setting("horoscope", "lines").toBool(), false);
+        QCOMPARE(setting("horoscope", "wheelColors").toString(), QString("plain"));
+        QVERIFY(!setting("moon", "nonsense").isValid());
+
+        Charts charts({dir.path() + "/birth.json", dir.path() + "/people.json", data + "/horoscope"});
+        QVERIFY(charts.towns().contains("\tCopenhagen\t") || charts.towns().contains("Copenhagen"));
+        Theme theme(dir.path());
+        Look look(&theme, {dir.path() + "/look.json", {data + "/themes"}});
+        QVERIFY(look.themes().size() > 15);
+
+        const QString catalogs = QFileInfo(QFINDTESTDATA("../src/i18n/en.json")).absolutePath();
+        QCOMPARE(Translator::firstOf({"xx-XX", "da-DK", "en"}, catalogs), QString("da"));
+        QCOMPARE(Translator::firstOf({"en-GB", "da"}, catalogs), QString("en"));
+        QCOMPARE(Translator::firstOf({"xx"}, catalogs), QString("en"));
+        // A home that never saw Omarchy: all of it starts, and nothing is kept under its names.
+        const QByteArray home = qgetenv("HOME");
+        const auto back = qScopeGuard([&] { qputenv("HOME", home); QLocale::setDefault(QLocale::c()); });
+        qputenv("HOME", dir.path().toUtf8());
+        Translator translator({}, catalogs);
+        QVERIFY(!translator.language().isEmpty());
+        Theme desktop;
+        QVERIFY(desktop.contrast() > 3);
+        const auto own = Backend::userPaths();
+        const auto birth = Charts::userPaths();
+        for (const QString &path : QStringList{own.shellFile, own.plugins, own.decks, own.omarchy, own.own, birth.birth, birth.people, birth.plugin,
+                                               Outdoors::userPaths().reminders} + Look::userPaths().themes)
+            QVERIFY2(!path.contains("omarchy") && !path.contains("baldur."), qPrintable(path));
+        const auto light = Theme::from(QColor("#ffff66"), Qt::white, Qt::black);
+        QVERIFY(light.light && light.colors["accent"] != QColor("#ffff66") && light.colors.contains("lighter_background"));
+        QCOMPARE(Theme::from(QColor("#3daee9"), QColor("#202326"), Qt::white).colors["accent"], QColor("#3daee9"));
+    }
+
     void zonesFollowTheScale() {
         const auto zone = [](double f) { return Weather::zoneOf((f - 32) * 5 / 9 + 1e-9); };
         QCOMPARE(zone(-70), QString("1a"));

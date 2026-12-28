@@ -98,7 +98,7 @@ Flickable {
             opacity: 0.75
             text: qsTr("Around new and full moon the Sun and Moon pull together: highs are higher and lows lower, the spring tides. Around the quarters the range is smallest, the neap tides.")
         }
-        Title { text: qsTr("On the bar"); small: true }
+        Title { visible: backend.omarchy; text: qsTr("On the bar"); small: true }
         Notice { plugin: "moon"; pluginName: qsTr("Moon"); needs: ["hemisphere"] }
         Setting {
             name: qsTr("Hemisphere")

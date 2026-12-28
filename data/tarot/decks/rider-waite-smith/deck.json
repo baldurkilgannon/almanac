@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "name": "Rider-Waite-Smith",
+  "artist": "Pamela Colman Smith, 1909",
+  "license": "Public domain",
+  "source": "https://commons.wikimedia.org/wiki/Category:Rider-Waite_tarot_deck_(Roses_%26_Lilies)",
+  "extension": "jpg",
+  "aspect": 0.585,
+  "labels": false,
+  "back": "back.jpg",
+  "colors": { "card": "#efe6d0", "line": "#8a7a5c", "text": "#3a3226" }
+}

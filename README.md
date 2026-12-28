@@ -1,7 +1,6 @@
 # Almanac
 
-Today at a glance, and one window for the tarot, horoscope and moon plugins on
-the Omarchy bar.
+The day, the garden, the weather and the sky in one window, for the Linux desktop.
 
 ![Today](docs/today.png)
 
@@ -9,7 +8,7 @@ the Omarchy bar.
   the feasts and named moons coming up. Solstices and equinoxes are worked out on
   your computer, to within a couple of minutes. South of the equator the wheel turns the other way
   round; the hemisphere is set on the Moon page.
-- **Weather:** pick a town for the next twelve hours, the week and the day's sunrise and sunset. Choose the forecast source, turn on rain radar, keep links to weather sites, and share the town with Omarchy's own weather or the forecast with other programs.
+- **Weather:** pick a town for the next twelve hours, the week and the day's sunrise and sunset. Choose the forecast source, turn on rain radar, keep links to weather sites, and share the forecast with other programs.
 - **Garden:** uses the town from Weather to show the next twelve hours and the week's weather (click a day for more), its usual frost dates and rough
   growing zone, what to sow and plant now, and the old rules for planting by the Moon.
   The day's work puts the best watering times and the other jobs on a graph from
@@ -27,7 +26,6 @@ the Omarchy bar.
   they rate for spark, warmth, talk and staying power against random couples, and the links
   behind it. Charts with a birth time are exact to a few hundredths of a degree.
 - **Moon:** tonight's phase, when it rises and sets, and a graph of high and low tide.
-- **Horoscope and Moon:** change how they look. Changes show on the bar straight away.
 - **Night sky:** look around from inside the Dome. Drag to turn and scroll to zoom.
   The compass shows azimuth clockwise from true north and altitude above the horizon.
   Click or search for a star, planet or constellation to follow it through the night.
@@ -43,7 +41,7 @@ the Omarchy bar.
   off and is saved in `look.json`. The credit under a Wikimedia picture opens the article.
 - **Settings:** hide Tarot or Astrology if they aren't for you. Pick a style (Pixel, Plain,
   Paper, Soft, or the desktop's own corners and font), pixel or line pictures, and the size
-  of everything. Colors follow the desktop's theme, another installed Omarchy theme, or a
+  of everything. Colors follow the desktop, one of two dozen themes, or a
   color wheel. Eleven title fonts, each with a text font that goes with it. The desktop
   itself is never changed. Kept in `~/.config/almanac/look.json`.
 
@@ -59,8 +57,11 @@ the Omarchy bar.
 
 ![Look](docs/look.png)
 
-It needs the plugins it sets: omarchy-tarot, omarchy-horoscope and omarchy-moon.
-Any of them can be missing; its page says so.
+It speaks English and Danish, and follows the desktop's language.
+
+On [Omarchy](https://omarchy.org) it also follows the desktop's theme as it changes, uses
+its town if you say so, and sets the tarot, horoscope and moon plugins on the bar, with a
+page for the horoscope's look. Without Omarchy none of that shows.
 
 ## Shortcuts
 
@@ -137,8 +138,10 @@ are the town's own clock written as if it were UTC. Missing values are left out.
 
 ## Decks
 
-"Open decks folder" opens `~/.local/share/baldur.tarot/decks`. Put a deck's folder
-there and it appears in the list. The README of omarchy-tarot says how to make one.
+"Open decks folder" opens `~/.local/share/almanac/decks` (on Omarchy
+`~/.local/share/baldur.tarot/decks`, which the bar uses too). Put a deck's folder there
+and it appears in the list. `data/tarot/decks/rider-waite-smith` shows how one is laid
+out: `deck.json`, a back, and 78 pictures in `cards`.
 
 ## Build
 
@@ -148,8 +151,10 @@ there and it appears in the list. The README of omarchy-tarot says how to make o
     cmake --install build --prefix ~/.local
 
 Needs CMake and Qt 6. The tests also need `jq`. `bin/test-asan` runs the same tests
-with memory checks, in `build/asan`. Settings are changed with
-`omarchy bar set`; Almanac never edits Omarchy's files itself.
+with memory checks, in `build/asan`. Installing also puts the cards, towns and themes in
+`share/almanac`. Reminders need systemd and `notify-send`; saving a weather key needs
+`secret-tool`. Without them the rest works. On Omarchy the bar is set with
+`omarchy bar set`; Almanac never edits its files itself.
 
 ## Credits
 
@@ -161,7 +166,9 @@ with memory checks, in `build/asan`. Settings are changed with
   [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/) by the Braille Institute, and
   [IM Fell English](https://iginomarini.com/fell/) by Igino Marini.
 - Planet positions: [Astronomy Engine](https://github.com/cosinekitty/astronomy) by Don Cross, MIT.
-- Famous birth dates: [Wikidata](https://www.wikidata.org), CC0. Towns: GeoNames, CC BY 4.0, from omarchy-horoscope.
+- Famous birth dates: [Wikidata](https://www.wikidata.org), CC0. Towns: [GeoNames](https://www.geonames.org), CC BY 4.0.
+- Cards: Rider-Waite-Smith, drawn by Pamela Colman Smith in 1909, public domain, scans from Wikimedia Commons.
+- Color themes: from Omarchy by David Heinemeier Hansson, MIT (`data/themes/LICENSE.txt`).
 - Stars and constellation lines: [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn, BSD
   (`src/SkyData-LICENSE.txt`).
 - Animal sightings: [iNaturalist](https://www.inaturalist.org) and the people who share them. Its

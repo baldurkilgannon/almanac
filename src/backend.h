@@ -9,13 +9,16 @@
 #include <QVariantList>
 #include <QVariantMap>
 
-// What is installed, how it is set, and the tarot decks. Settings are the
-// plugins' own, in Omarchy's shell.json: this reads that file and changes it
-// only through `omarchy bar`, so the bar and this window always agree.
+// The tarot decks and the few settings that go with them, charts and the Moon.
+// On Omarchy those are the bar plugins' own, in its shell.json: this reads that
+// file and changes it only through `omarchy bar`, so the bar and this window always
+// agree. Anywhere else they are kept in a file of Almanac's.
 class Backend : public QObject {
     Q_OBJECT
     // By short name (tarot, horoscope, moon): installed, onBar, version,
     // settings (with defaults filled in), and supports (the keys it knows).
+    // Whether there is a bar with plugins to go with.
+    Q_PROPERTY(bool omarchy READ omarchy CONSTANT)
     Q_PROPERTY(QVariantMap plugins READ plugins NOTIFY changed)
     Q_PROPERTY(QVariantList decks READ decks NOTIFY changed)
     // The tarot cards' names and readings, see Decks::texts().
@@ -31,8 +34,13 @@ public:
         QString shellFile;
         QString plugins;
         QString decks;
+        // Empty without Omarchy.
         QString omarchy;
+        // Empty for the desktop's own way of opening a folder.
         QString opener;
+        // The settings without Omarchy, and what comes with Almanac.
+        QString own = {};
+        QString bundle = {};
     };
     static Paths userPaths();
 
@@ -40,6 +48,7 @@ public:
     explicit Backend(const Paths &paths = userPaths(), QObject *parent = nullptr);
     ~Backend() override;
 
+    bool omarchy() const { return !m_paths.omarchy.isEmpty(); }
     QVariantMap plugins() const { return m_plugins; }
     QVariantList decks() const { return m_decks; }
     QVariantMap cardTexts() const { return m_cardTexts; }
@@ -58,6 +67,7 @@ signals:
 
 private:
     void reload();
+    QString tarot() const;
     void watch();
     void run(const QStringList &arguments);
     void next();

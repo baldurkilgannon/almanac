@@ -1,5 +1,7 @@
 #include "look.h"
 
+#include "desktop.h"
+
 #include "jsonfile.h"
 #include "theme.h"
 
@@ -27,6 +29,8 @@ bool validSlug(const QString &slug) {
 
 Look::Paths Look::userPaths() {
     const QString home = QDir::homePath(), config = qEnvironmentVariable("XDG_CONFIG_HOME", home + "/.config");
+    if (!onOmarchy())
+        return {config + "/almanac/look.json", {bundled() + "/themes"}};
     // The user's own themes stand in for Omarchy's of the same name.
     return {config + "/almanac/look.json",
             {qEnvironmentVariable("OMARCHY_PATH", "/usr/share/omarchy") + "/themes", home + "/.config/omarchy/themes"}};

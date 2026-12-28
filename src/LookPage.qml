@@ -125,7 +125,33 @@ Flickable {
                 onToggled: look.hunting = checked
             }
         }
-        Text_ { opacity: 0.65; text: qsTr("Turning one off hides it here. Nothing is deleted, and the desktop's bar doesn't change.") }
+        Text_ { opacity: 0.65; text: qsTr("Turning one off hides it here. Nothing is deleted.") + (backend.omarchy ? " " + qsTr("The desktop's bar doesn't change.") : "") }
+
+        // With the bar's horoscope these are on its page.
+        Setting {
+            objectName: "ownWheel"
+            visible: look.astrology && !backend.omarchy
+            name: qsTr("Wheel colors")
+            about: qsTr("By element gives fire, earth, air and water signs a color each")
+            Choice {
+                objectName: "ownWheelColors"
+                options: [{ value: "plain", label: qsTr("Plain") }, { value: "elements", label: qsTr("By element") }]
+                value: backend.plugins.horoscope.settings.wheelColors || "plain"
+                onChosen: value => backend.set("horoscope", "wheelColors", value)
+            }
+        }
+        Setting {
+            visible: look.astrology && !backend.omarchy
+            name: qsTr("Lines between planets")
+            about: qsTr("Which planets help each other and which pull apart")
+            PixelSwitch {
+                checked: backend.plugins.horoscope.settings.lines !== false
+                onToggled: {
+                    backend.set("horoscope", "lines", checked)
+                    checked = Qt.binding(() => backend.plugins.horoscope.settings.lines !== false)
+                }
+            }
+        }
 
         Title { text: qsTr("Style"); small: true }
         Flow {

@@ -1,13 +1,17 @@
 #include "backend.h"
 
 #include "decks.h"
+#include "desktop.h"
+#include "jsonfile.h"
 
+#include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QUrl>
 
 namespace {
 
@@ -15,9 +19,11 @@ const QStringList names{"tarot", "horoscope", "moon"};
 
 QString idOf(const QString &name) { return "baldur." + name; }
 
-QJsonObject readObject(const QString &path) {
-    QFile file(path);
-    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
+// Without the plugins: what each can be set to here, as they have it from the start.
+const QMap<QString, QVariantMap> &plain() {
+    static const QMap<QString, QVariantMap> settings{
+        {"tarot", {}}, {"horoscope", {{"wheelColors", "plain"}, {"lines", true}}}, {"moon", {{"hemisphere", "north"}}}};
+    return settings;
 }
 
 // The widget's entry on the bar, in whichever section it is; empty without one.
@@ -35,8 +41,10 @@ QJsonObject entryOnBar(const QJsonObject &shell, const QString &id) {
 Backend::Paths Backend::userPaths() {
     const QString home = QDir::homePath();
     const QString data = qEnvironmentVariable("XDG_DATA_HOME", home + "/.local/share");
+    if (!onOmarchy())
+        return {{}, {}, data + "/almanac/decks", {}, {}, qEnvironmentVariable("XDG_CONFIG_HOME", home + "/.config") + "/almanac/options.json", bundled()};
     return {home + "/.config/omarchy/shell.json", home + "/.config/omarchy/plugins", data + "/baldur.tarot/decks",
-            "omarchy", "xdg-open"};
+            "omarchy", {}, {}, bundled()};
 }
 
 Backend::Backend(const Paths &paths, QObject *parent) : QObject(parent), m_paths(paths) {
@@ -85,10 +93,26 @@ QString Backend::deck() const {
     return fallback.isEmpty() ? first : fallback;
 }
 
+// The plugin's decks and readings, or those that come with Almanac.
+QString Backend::tarot() const {
+    const QString plugin = m_paths.plugins + "/" + idOf("tarot");
+    return (omarchy() && QFileInfo::exists(plugin)) || m_paths.bundle.isEmpty() ? plugin : m_paths.bundle + "/tarot";
+}
+
 void Backend::reload() {
-    const QJsonObject shell = readObject(m_paths.shellFile);
+    const QJsonObject shell = readObject(omarchy() ? m_paths.shellFile : m_paths.own);
     QVariantMap plugins;
     for (const QString &name : names) {
+        if (!omarchy()) {
+            QVariantMap settings = plain()[name];
+            const QJsonObject saved = shell.value(name).toObject();
+            for (auto it = settings.begin(); it != settings.end(); ++it)
+                if (saved.value(it.key()).toVariant().typeId() == it.value().typeId())
+                    it.value() = saved.value(it.key()).toVariant();
+            const QStringList supports = settings.keys();
+            plugins[name] = QVariantMap{{"installed", true}, {"onBar", true}, {"version", QString()}, {"settings", settings}, {"supports", supports}};
+            continue;
+        }
         const QJsonObject manifest = readObject(m_paths.plugins + "/" + idOf(name) + "/manifest.json");
         const QJsonObject widget = manifest.value("barWidget").toObject();
         const QJsonObject entry = entryOnBar(shell, idOf(name));
@@ -107,9 +131,9 @@ void Backend::reload() {
             {"supports", supports},
         };
     }
-    const QVariantList decks = Decks::list({m_paths.plugins + "/" + idOf("tarot") + "/decks", m_paths.decks});
+    const QVariantList decks = Decks::list({tarot() + "/decks", m_paths.decks});
     watch();
-    const QVariantMap texts = Decks::texts(m_paths.plugins + "/" + idOf("tarot") + "/i18n/en.json");
+    const QVariantMap texts = Decks::texts(tarot() + "/i18n/en.json");
     if (plugins == m_plugins && decks == m_decks && texts == m_cardTexts)
         return;
     m_plugins = plugins;
@@ -121,10 +145,12 @@ void Backend::reload() {
 // Files are replaced rather than rewritten, and folders come and go, so the
 // watch is set again after every change, on the nearest folder that exists.
 void Backend::watch() {
-    QStringList wanted{m_paths.shellFile, QFileInfo(m_paths.shellFile).path(), m_paths.plugins, m_paths.decks};
-    for (const QString &name : names)
+    QStringList wanted{m_paths.decks};
+    if (omarchy())
+        wanted << m_paths.shellFile << QFileInfo(m_paths.shellFile).path() << m_paths.plugins;
+    for (const QString &name : omarchy() ? names : QStringList())
         wanted << m_paths.plugins + "/" + idOf(name) << m_paths.plugins + "/" + idOf(name) + "/manifest.json";
-    for (const QString &root : {m_paths.plugins + "/" + idOf("tarot") + "/decks", m_paths.decks}) {
+    for (const QString &root : {tarot() + "/decks", m_paths.decks}) {
         wanted << root;
         for (const QFileInfo &folder : QDir(root).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot))
             wanted << folder.filePath() << folder.filePath() + "/cards" << folder.filePath() + "/deck.json";
@@ -151,6 +177,14 @@ void Backend::set(const QString &plugin, const QString &key, const QVariant &val
         return;
     if (m_queue.isEmpty() && about.value("settings").toMap().value(key) == value)
         return;
+    if (!omarchy()) {
+        QJsonObject own = readObject(m_paths.own), part = own.value(plugin).toObject();
+        part[key] = QJsonValue::fromVariant(value);
+        own[plugin] = part;
+        writeObject(m_paths.own, own);
+        reload();
+        return;
+    }
     // A lone value isn't a JSON document, so write it as a list of one.
     QByteArray json = QJsonDocument(QJsonArray{QJsonValue::fromVariant(value)}).toJson(QJsonDocument::Compact);
     json = json.mid(1, json.size() - 2);
@@ -158,12 +192,12 @@ void Backend::set(const QString &plugin, const QString &key, const QVariant &val
 }
 
 void Backend::putOnBar(const QString &plugin) {
-    if (names.contains(plugin))
+    if (omarchy() && names.contains(plugin))
         run({"plugin", "enable", idOf(plugin)});
 }
 
 void Backend::openDecksFolder() {
-    if (!QDir().mkpath(m_paths.decks) || !QProcess::startDetached(m_paths.opener, {m_paths.decks}))
+    if (!QDir().mkpath(m_paths.decks) || !(m_paths.opener.isEmpty() ? QDesktopServices::openUrl(QUrl::fromLocalFile(m_paths.decks)) : QProcess::startDetached(m_paths.opener, {m_paths.decks})))
         setProblem(m_paths.decks);
 }
 

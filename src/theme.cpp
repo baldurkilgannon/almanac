@@ -1,18 +1,23 @@
 // Theme watching follows Omacut (MIT, David Heinemeier Hansson).
 #include "theme.h"
 
+#include "desktop.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QPalette>
 #include <QStandardPaths>
+#include <QStyleHints>
 #include <cmath>
 
 namespace {
 
-// Without Omarchy: a dark surface and Omarchy's fallback yellow.
+// For what a theme leaves out: a dark surface and a yellow accent.
 const QHash<QString, QColor> &fallbackColors() {
     static const QHash<QString, QColor> colors{
         {"accent", QColor("#FFD60A")},  {"background", QColor("#0e0e10")}, {"foreground", QColor("#e6e6e9")},
@@ -46,10 +51,16 @@ QColor mix(const QColor &a, const QColor &b, double share) {
     return QColor::fromRgbF(part(a.redF(), b.redF()), part(a.greenF(), b.greenF()), part(a.blueF(), b.blueF()));
 }
 
+void surfaces(QHash<QString, QColor> &colors, const QColor &background, const QColor &foreground) {
+    colors.insert("selection", mix(background, foreground, .2));
+    colors.insert("lighter_background", mix(background, foreground, .07));
+    colors.insert("muted", mix(background, foreground, .4));
+}
+
 } // namespace
 
 Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, const QString &hyprlandEvents)
-    : QObject(parent),
+    : QObject(parent), m_system(directory.isEmpty() && !onOmarchy()),
       m_directory(directory.isEmpty() ? QDir::homePath() + "/.local/state/omarchy/current" : directory) {
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
@@ -59,7 +70,7 @@ Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, 
 
     // Corners follow Hyprland's effective rounding, which themes and personal
     // overrides can both set, so ask hyprctl rather than reading its config.
-    // Without Hyprland the corners stay sharp, like Omarchy's default.
+    // Without Hyprland the corners stay sharp.
     const bool hyprland = directory.isEmpty() && !qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE");
     m_hyprctl = !hyprctl.isEmpty() ? hyprctl : hyprland ? QStandardPaths::findExecutable("hyprctl") : QString();
     m_roundingTimeout.setSingleShot(true);
@@ -110,6 +121,8 @@ Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, 
     if (!events.isEmpty())
         m_events.connectToServer(events, QIODevice::ReadOnly);
     refreshRounding();
+    if (m_system)
+        connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, &Theme::reload);
     reload();
 }
 
@@ -171,6 +184,20 @@ Theme::Palette Theme::readThemeColors(const QString &path) {
     return palette;
 }
 
+Theme::Palette Theme::from(QColor accent, const QColor &background, const QColor &foreground) {
+    Palette palette;
+    palette.light = luminance(background) > .179;
+    // It is used for text too, so one that hardly shows is moved toward the text.
+    const double under = luminance(background);
+    for (int i = 0; i < 8 && (std::max(luminance(accent), under) + .05) / (std::min(luminance(accent), under) + .05) < 3; ++i)
+        accent = mix(accent, foreground, .15);
+    palette.colors = {{"accent", accent}, {"background", background}, {"foreground", foreground}};
+    if (palette.light)
+        palette.colors.insert("red", QColor("#b3261e"));
+    surfaces(palette.colors, background, foreground);
+    return palette;
+}
+
 QColor Theme::color(const QString &key) const {
     if (const auto it = m_colors.constFind(key); it != m_colors.constEnd())
         return *it;
@@ -216,18 +243,20 @@ void Theme::reload() {
 
     // A theme switch replaces symlinks and files, so watch the parents too and
     // re-arm after every change. Watching the nearest existing ancestor means
-    // installing Omarchy later works without restarting the app.
-    QString ancestor = m_directory;
+    // a theme that comes later works without restarting the app.
+    QString ancestor = m_system ? QString("/") : m_directory;
     while (!QFileInfo::exists(ancestor) && ancestor != "/")
         ancestor = QFileInfo(ancestor).absolutePath();
     QStringList candidates{ancestor, QFileInfo(ancestor).absolutePath(), m_directory,
                            m_directory + "/theme", m_directory + "/theme/colors.toml"};
     candidates.removeDuplicates();
     for (const auto &path : candidates)
-        if (QFileInfo::exists(path))
+        if (!m_system && QFileInfo::exists(path))
             m_watcher.addPath(path);
 
-    const Palette desktop = readThemeColors(m_directory + "/theme/colors.toml");
+    const QPalette given = QGuiApplication::palette();
+    const Palette desktop = m_system ? from(given.color(QPalette::Accent), given.color(QPalette::Window), given.color(QPalette::WindowText))
+                                     : readThemeColors(m_directory + "/theme/colors.toml");
     Palette palette = m_file.isEmpty() ? desktop : readThemeColors(m_file);
     if (palette.colors.isEmpty())
         palette = desktop;
@@ -239,9 +268,7 @@ void Theme::reload() {
         const QColor background = palette.colors.value("background", fallbackColors().value("background"));
         const QColor foreground = palette.colors.value("foreground", fallbackColors().value("foreground"));
         light = luminance(background) > .179;
-        palette.colors.insert("selection", mix(background, foreground, .2));
-        palette.colors.insert("lighter_background", mix(background, foreground, .07));
-        palette.colors.insert("muted", mix(background, foreground, .4));
+        surfaces(palette.colors, background, foreground);
     }
     if (palette.colors != m_colors || light != m_light || desktop.colors != m_desktop) {
         m_desktop = desktop.colors;

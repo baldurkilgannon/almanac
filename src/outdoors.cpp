@@ -1,5 +1,6 @@
 #include "outdoors.h"
 
+#include "desktop.h"
 #include "jsonfile.h"
 
 #include <QDate>
@@ -34,7 +35,7 @@ void sort(QVariantList &list) {
 
 Outdoors::Paths Outdoors::userPaths() {
     return {qEnvironmentVariable("XDG_CONFIG_HOME", QDir::homePath() + "/.config") + "/almanac/seasons.json", "systemd-run",
-            qEnvironmentVariable("XDG_RUNTIME_DIR", QDir::tempPath()) + "/omarchy-reminders"};
+            onOmarchy() ? qEnvironmentVariable("XDG_RUNTIME_DIR", QDir::tempPath()) + "/omarchy-reminders" : QString()};
 }
 
 Outdoors::Outdoors(const Paths &paths, QObject *parent) : QObject(parent), m_paths(paths) {
@@ -98,16 +99,17 @@ void Outdoors::remind(double ms, const QString &message) {
         emit reminded(message, false);
         return;
     }
-    const QString unit = QString("omarchy-reminder-%1m-%2").arg(qCeil((ms - now) / 60000)).arg(qint64(now)), text = message.simplified().left(200);
-    const QString note = m_paths.reminders + "/" + unit + ".message";
-    QDir().mkpath(m_paths.reminders);
-    if (QFile file(note); file.open(QIODevice::WriteOnly))
+    const QString unit = QString(m_paths.reminders.isEmpty() ? "almanac-reminder-%1m-%2" : "omarchy-reminder-%1m-%2").arg(qCeil((ms - now) / 60000)).arg(qint64(now)), text = message.simplified().left(200);
+    const QString note = m_paths.reminders.isEmpty() ? QString() : m_paths.reminders + "/" + unit + ".message";
+    if (!note.isEmpty())
+        QDir().mkpath(m_paths.reminders);
+    if (QFile file(note); !note.isEmpty() && file.open(QIODevice::WriteOnly))
         file.write(text.toUtf8());
     auto *process = new QProcess(this);
     process->setStandardOutputFile(QProcess::nullDevice());
     process->setStandardErrorFile(QProcess::nullDevice());
     const auto done = [this, process, message, note](bool ok) {
-        if (!ok)
+        if (!ok && !note.isEmpty())
             QFile::remove(note);
         emit reminded(message, ok);
         process->deleteLater();

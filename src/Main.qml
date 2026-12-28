@@ -47,7 +47,7 @@ ApplicationWindow {
         { key: "look", label: qsTr("Settings") }
     ]
     // Some people would rather do without these.
-    function wanted(key) { return key === "tarot" ? look.tarot : key === "charts" || key === "horoscope" ? look.astrology : key === "fishing" ? look.fishing : key === "hunting" ? look.hunting : true }
+    function wanted(key) { return key === "tarot" ? look.tarot : key === "charts" ? look.astrology : key === "horoscope" ? look.astrology && backend.omarchy : key === "fishing" ? look.fishing : key === "hunting" ? look.hunting : true }
     readonly property var tabs: pages.map((p, i) => i).filter(i => wanted(pages[i].key))
     function open(nth) { if (nth < tabs.length) page = tabs[nth] }
     onTabsChanged: if (!wanted(pages[page].key)) page = 0

@@ -66,7 +66,7 @@ ColumnLayout {
     }
 
     Title { Layout.fillWidth: true; text: root.you ? qsTr("Your birth details") : root.person ? qsTr("Change birth details") : qsTr("Add somebody") }
-    Text_ { opacity: 0.75; text: root.you ? qsTr("These stay on this computer. The horoscope on the bar uses them too.") : qsTr("These stay on this computer.") }
+    Text_ { opacity: 0.75; text: qsTr("These stay on this computer.") + (root.you && backend.omarchy ? " " + qsTr("The horoscope on the bar uses them too.") : "") }
     Field { id: nameField; objectName: "personName"; visible: !root.you; maximumLength: 60; placeholderText: qsTr("Name"); text: root.person ? root.person.name : "" }
     Field { id: dateField; objectName: "personDate"; maximumLength: 10; placeholderText: qsTr("Born (year-month-day)"); text: root.person ? root.person.date : "" }
     Field { id: timeField; objectName: "personTime"; maximumLength: 5; placeholderText: qsTr("Time, 24-hour (empty if unknown)"); text: root.person ? root.person.time : "" }
@@ -79,7 +79,7 @@ ColumnLayout {
         function lookUp() { root.matches = root.towns ? Places.search(root.towns, text, 6) : [] }
         onTextEdited: { root.place = null; lookUp() }
     }
-    Text_ { visible: root.towns !== null && root.towns.text === ""; text: qsTr("The list of towns comes with the omarchy-horoscope plugin, which isn't installed.") }
+    Text_ { visible: root.towns !== null && root.towns.text === ""; text: qsTr("The list of towns is missing. Installing Almanac again should bring it back.") }
     Text_ { visible: root.towns !== null && root.towns.text !== "" && !root.place && root.matches.length === 0 && townField.text.trim().length > 2; opacity: 0.75; text: qsTr("No town by that name. Try another spelling, or the nearest larger town.") }
     ColumnLayout {
         visible: root.matches.length > 0

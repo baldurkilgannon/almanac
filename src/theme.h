@@ -9,8 +9,9 @@
 #include <QTimer>
 #include <QVariantMap>
 
-// Follows the Omarchy theme live: its whole palette, whether it is light or
-// dark, and Hyprland's window rounding as radius.
+// Follows the desktop live. On Omarchy that is its theme's whole palette; anywhere
+// else the accent, window and text colors the desktop gives its apps. Hyprland's
+// window rounding, where there is one, is the radius.
 class Theme : public QObject {
     Q_OBJECT
     Q_PROPERTY(QColor accent READ accent NOTIFY changed)
@@ -49,6 +50,8 @@ public:
         QHash<QString, QColor> colors;
         bool light = false;
     };
+    // A palette from the three colors every desktop has.
+    static Palette from(QColor accent, const QColor &background, const QColor &foreground);
     static Palette readThemeColors(const QString &path);
 
 signals:
@@ -59,6 +62,7 @@ private:
     void reload();
     void refreshRounding();
 
+    bool m_system = false;
     QString m_directory;
     QHash<QString, QColor> m_colors;
     QHash<QString, QColor> m_desktop;
