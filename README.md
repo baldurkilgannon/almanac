@@ -134,9 +134,11 @@ there and it appears in the list. The README of omarchy-tarot says how to make o
 
     bin/build
     bin/test
+    bin/test-asan
     cmake --install build --prefix ~/.local
 
-Needs CMake and Qt 6. The tests also need `jq`. Settings are changed with
+Needs CMake and Qt 6. The tests also need `jq`. `bin/test-asan` runs the same tests
+with memory checks, in `build/asan`. Settings are changed with
 `omarchy bar set`; Almanac never edits Omarchy's files itself.
 
 ## Credits

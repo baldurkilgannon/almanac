@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+
+# The same tests as bin/test, built with AddressSanitizer and
+# UndefinedBehaviorSanitizer in build/asan. Arguments go to ctest.
+# Qt itself is not instrumented, so a bad read inside Qt only shows if it crashes.
+root="$(cd "$(dirname "$0")/.." && pwd)"
+build="$root/build/asan"
+cmake -S "$root" -B "$build" -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -O1" >/dev/null
+cmake --build "$build" -j"$(nproc)" --target almanac_tests
+
+# Fontconfig keeps a little memory from reading its settings, and so does the
+# fcitx input plugin, which the tests do not need.
+echo "leak:libfontconfig" > "$build/leaks.supp"
+export QT_IM_MODULE=compose
+export ASAN_OPTIONS="detect_leaks=1:detect_stack_use_after_return=1"
+export LSAN_OPTIONS="suppressions=$build/leaks.supp:print_suppressions=0"
+export UBSAN_OPTIONS="print_stacktrace=1"
+QT_QPA_PLATFORM=offscreen ctest --test-dir "$build" --output-on-failure --no-tests=error "$@"
