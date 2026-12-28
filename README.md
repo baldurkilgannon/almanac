@@ -4,6 +4,8 @@ One window for the tarot, horoscope and moon plugins on the Omarchy bar: look
 through tarot decks and pick one, change how the horoscope looks, and set your
 hemisphere. Changes show on the bar straight away.
 
+![The tarot page](docs/almanac.png)
+
 It needs the plugins it sets: omarchy-tarot, omarchy-horoscope and omarchy-moon.
 Any of them can be missing; its page says so.
 
