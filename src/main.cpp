@@ -11,6 +11,7 @@
 #include <QUrl>
 
 #include "backend.h"
+#include "fonts.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -26,6 +27,7 @@ int main(int argc, char *argv[]) {
     app.setWindowIcon(QIcon::fromTheme("almanac", QIcon(":/almanac.svg")));
 
     QQuickStyle::setStyle("Material");
+    loadFonts();
 
     // Installed before anything is translated, and every qsTr() binding is
     // re-evaluated when the Omarchy language changes.

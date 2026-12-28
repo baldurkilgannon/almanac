@@ -31,7 +31,7 @@ Item {
         anchors.margins: 28
         spacing: 20
 
-        Label { text: qsTr("Tarot"); font.pixelSize: 28 }
+        Title { text: qsTr("Tarot") }
         Notice { plugin: "tarot"; pluginName: qsTr("Tarot"); needs: ["deck", "reversals"] }
 
         Setting {
@@ -135,12 +135,13 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 2
-                        Label {
+                        Title {
                             objectName: "deckName"
                             Layout.fillWidth: true
                             textFormat: Text.PlainText
                             text: root.deck ? root.deck.name : ""
-                            font.pixelSize: 20
+                            font.pixelSize: 16
+                            wrapMode: Text.NoWrap
                             elide: Text.ElideRight
                         }
                         Label {

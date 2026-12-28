@@ -1,11 +1,13 @@
 #include <QDir>
 #include <QFile>
+#include <QFontDatabase>
 #include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QQmlApplicationEngine>
+#include <QQmlComponent>
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickStyle>
@@ -14,8 +16,11 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include <memory>
+
 #include "backend.h"
 #include "decks.h"
+#include "fonts.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -207,7 +212,56 @@ class AlmanacTests : public QObject {
     Q_OBJECT
 
 private slots:
-    void initTestCase() { QQuickStyle::setStyle("Material"); }
+    void initTestCase() {
+        QQuickStyle::setStyle("Material");
+        QVERIFY(loadFonts());
+        QVERIFY(QFontDatabase::families().contains("Manaspace"));
+        QVERIFY(QFontDatabase::families().contains("Departure Mono"));
+    }
+
+    void yearTurnsWhenTheSkySays() {
+        // Times from astronomy-engine, to the minute, in UTC.
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData("import QtQml\nimport 'qrc:/Year.js' as Year\nQtObject {\n"
+                          "function solar(y, l) { return Year.solar(y, l) }\n"
+                          "function wheel(now, south) { return Year.wheel(now, south).map(p => p.key).join(' ') }\n"
+                          "function coming(now, south) { return Year.upcoming(now, south, 40).map(e => e.key + new Date(e.ms).getDate()).join(' ') }\n}", {});
+        std::unique_ptr<QObject> year(component.create());
+        QVERIFY2(year, qPrintable(component.errorString()));
+        const auto call = [&](const char *name, const QVariant &a, const QVariant &b) {
+            QVariant result;
+            QMetaObject::invokeMethod(year.get(), name, Q_RETURN_ARG(QVariant, result), Q_ARG(QVariant, a), Q_ARG(QVariant, b));
+            return result;
+        };
+        const struct { int year, sun; const char *time; } known[] = {
+            {1960, 0, "1960-03-20T14:42:00Z"},
+            {1960, 90, "1960-06-21T09:42:00Z"},
+            {1960, 180, "1960-09-23T00:58:00Z"},
+            {1960, 270, "1960-12-21T20:26:00Z"},
+            {2026, 0, "2026-03-20T14:45:00Z"},
+            {2026, 90, "2026-06-21T08:25:00Z"},
+            {2026, 180, "2026-09-23T00:05:00Z"},
+            {2026, 270, "2026-12-21T20:50:00Z"},
+            {2027, 0, "2027-03-20T20:24:00Z"},
+            {2027, 90, "2027-06-21T14:10:00Z"},
+            {2027, 180, "2027-09-23T06:01:00Z"},
+            {2027, 270, "2027-12-22T02:42:00Z"},
+            {2050, 0, "2050-03-20T10:19:00Z"},
+            {2050, 90, "2050-06-21T03:32:00Z"},
+            {2050, 180, "2050-09-22T19:28:00Z"},
+            {2050, 270, "2050-12-21T16:38:00Z"}};
+        for (const auto &k : known) {
+            const auto expected = QDateTime::fromString(k.time, Qt::ISODate).toMSecsSinceEpoch();
+            QVERIFY2(qAbs(call("solar", k.year, k.sun).toDouble() - expected) < 120000, k.time);
+        }
+        const double now = QDateTime(QDate(2027, 8, 20), QTime(12, 0)).toMSecsSinceEpoch();
+        QCOMPARE(call("wheel", now, false).toString(), QString("yule imbolc ostara beltane litha lughnasadh mabon samhain"));
+        QCOMPARE(call("wheel", now, true).toString(), QString("litha lughnasadh mabon samhain yule imbolc ostara beltane"));
+        const QString north = call("coming", now, false).toString(), south = call("coming", now, true).toString();
+        QVERIFY2(north.contains("harvest15") && north.contains("samhain31 allHallows1 allSouls2 martinmas11"), qPrintable(north));
+        QVERIFY2(!south.contains("harvest") && south.contains("beltane31 allHallows1"), qPrintable(south));
+    }
 
     void decksDropWhatIsWrong() {
         QTemporaryDir dir;
@@ -519,6 +573,16 @@ private slots:
             return backend.plugins().value(plugin).toMap().value("settings").toMap().value(key);
         };
 
+        // Round the wheel of the year, by key and by click.
+        auto *sabbat = item(window->contentItem(), "sabbat");
+        QVERIFY(sabbat);
+        click("wheel.samhain");
+        QTRY_COMPARE(sabbat->property("text").toString(), QString("Samhain"));
+        QCOMPARE(sabbat->property("font").value<QFont>().family(), QString("Manaspace"));
+        QTest::keyClick(window, Qt::Key_Right);
+        QCOMPARE(sabbat->property("text").toString(), QString("Yule"));
+        QTest::keyClick(window, Qt::Key_2);
+
         // Pick the second deck from the keyboard and put it in use.
         auto *name = item(window->contentItem(), "deckName");
         QVERIFY(name);
@@ -540,7 +604,7 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QVERIFY(!large->isVisible());
 
-        QTest::keyClick(window, Qt::Key_2);
+        QTest::keyClick(window, Qt::Key_3);
         QTRY_VERIFY(item(window->contentItem(), "wheel")->isVisible());
         click("wheelColors.elements");
         QTRY_COMPARE(setting("horoscope", "wheelColors").toString(), QString("elements"));

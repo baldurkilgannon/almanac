@@ -21,7 +21,7 @@ Flickable {
         width: root.width - 56
         spacing: 24
 
-        Label { text: qsTr("Horoscope"); font.pixelSize: 28 }
+        Title { text: qsTr("Horoscope") }
         Notice { plugin: "horoscope"; pluginName: qsTr("Horoscope"); needs: ["opensOn", "wheelColors", "lines", "reasons"] }
 
         SampleWheel {

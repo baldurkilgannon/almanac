@@ -19,7 +19,7 @@ Flickable {
         width: root.width - 56
         spacing: 24
 
-        Label { text: qsTr("Moon"); font.pixelSize: 28 }
+        Title { text: qsTr("Moon") }
         Notice { plugin: "moon"; pluginName: qsTr("Moon"); needs: ["hemisphere"] }
 
         // A waxing crescent, lit on the side the hemisphere sees it.

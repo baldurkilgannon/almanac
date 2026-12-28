@@ -5,13 +5,14 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
-    width: 960
-    height: 680
-    minimumWidth: 640
+    width: 1060
+    height: 760
+    minimumWidth: 800
     minimumHeight: 460
     visible: true
     title: "Almanac"
     color: theme.background
+    font.family: "Departure Mono"
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -22,17 +23,22 @@ ApplicationWindow {
 
     property int page: 0
     readonly property var pages: [
+        { key: "almanac", label: qsTr("Today") },
         { key: "tarot", label: qsTr("Tarot") },
         { key: "horoscope", label: qsTr("Horoscope") },
         { key: "moon", label: qsTr("Moon") }
     ]
-    readonly property bool onTarot: page === 0 && !help.opened
+    readonly property bool onToday: page === 0 && !help.opened
+    readonly property bool onTarot: page === 1 && !help.opened
 
     Shortcut { sequence: "?"; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Q"; onActivated: Qt.quit() }
     Shortcut { sequence: "1"; onActivated: win.page = 0 }
     Shortcut { sequence: "2"; onActivated: win.page = 1 }
     Shortcut { sequence: "3"; onActivated: win.page = 2 }
+    Shortcut { sequence: "4"; onActivated: win.page = 3 }
+    Shortcut { sequence: "Left"; enabled: win.onToday; onActivated: almanac.step(-1) }
+    Shortcut { sequence: "Right"; enabled: win.onToday; onActivated: almanac.step(1) }
     Shortcut { sequence: "Up"; enabled: win.onTarot; onActivated: tarot.pick(-1) }
     Shortcut { sequence: "Down"; enabled: win.onTarot; onActivated: tarot.pick(1) }
     Shortcut { sequence: "U"; enabled: win.onTarot; onActivated: tarot.use() }
@@ -104,6 +110,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     currentIndex: win.page
+                    AlmanacPage { id: almanac }
                     TarotPage { id: tarot }
                     HoroscopePage {}
                     MoonPage {}
@@ -161,11 +168,11 @@ ApplicationWindow {
 
             Repeater {
                 model: [
-                    { keys: "1 2 3", action: qsTr("Tarot, Horoscope, Moon") },
+                    { keys: "1 2 3 4", action: qsTr("Today, Tarot, Horoscope, Moon") },
                     { keys: "↑ ↓", action: qsTr("Look at another deck") },
                     { keys: "U", action: qsTr("Use the deck") },
                     { keys: "L", action: qsTr("See the cards large, or go back") },
-                    { keys: "← →", action: qsTr("Go through the large cards") },
+                    { keys: "← →", action: qsTr("Go round the year, or through the large cards") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
                     { keys: "Q", action: qsTr("Quit") }
                 ]
@@ -174,7 +181,7 @@ ApplicationWindow {
                     spacing: 24
 
                     Label {
-                        Layout.preferredWidth: 64
+                        Layout.preferredWidth: 80
                         text: modelData.keys
                         color: theme.accent
                         font.bold: true

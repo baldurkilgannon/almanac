@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Almanac
-Comment=Tarot decks, horoscope and moon settings for the bar
-Comment[da]=Tarotkort, horoskop og måne på bjælken
+Comment=Today, the wheel of the year, tarot, horoscope and moon
+Comment[da]=I dag, årets hjul, tarot, horoskop og måne
 Exec=almanac
 Icon=almanac
 Terminal=false
