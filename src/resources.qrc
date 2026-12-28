@@ -1,0 +1,15 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="Main.qml">Main.qml</file>
+        <file alias="Choice.qml">Choice.qml</file>
+        <file alias="Setting.qml">Setting.qml</file>
+        <file alias="Notice.qml">Notice.qml</file>
+        <file alias="TarotPage.qml">TarotPage.qml</file>
+        <file alias="SampleWheel.qml">SampleWheel.qml</file>
+        <file alias="HoroscopePage.qml">HoroscopePage.qml</file>
+        <file alias="MoonPage.qml">MoonPage.qml</file>
+        <file alias="almanac.svg">../share/almanac.svg</file>
+        <file alias="i18n/en.json">i18n/en.json</file>
+        <file alias="i18n/da.json">i18n/da.json</file>
+    </qresource>
+</RCC>

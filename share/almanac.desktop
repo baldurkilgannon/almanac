@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Almanac
+Comment=Tarot decks, horoscope and moon settings for the bar
+Comment[da]=Tarotkort, horoskop og måne på bjælken
+Exec=almanac
+Icon=almanac
+Terminal=false
+Categories=Settings;Utility;
+Keywords=tarot;horoscope;astrology;moon;
+StartupWMClass=almanac
