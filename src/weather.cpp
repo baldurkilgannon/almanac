@@ -744,10 +744,7 @@ void Weather::publish() {
     QJsonObject state{{"source", m_source}, {"updated", m_updated}, {"now", QJsonObject::fromVariantMap(m_now)},
                       {"today", QJsonObject::fromVariantMap(m_days.first().toMap())}, {"hours", QJsonArray::fromVariantList(next)}};
     QDir().mkpath(m_paths.state);
-    QSaveFile file(m_paths.state + "/weather.json");
-    const auto body = QJsonDocument(state).toJson(QJsonDocument::Compact);
-    if (!file.open(QIODevice::WriteOnly) || !ownerOnly(file)
-        || file.write(body) != body.size() || !file.commit())
+    if (!saveWhole(m_paths.state + "/weather.json", QJsonDocument(state).toJson(QJsonDocument::Compact), true))
         notify(tr("Could not save the forecast."));
 }
 

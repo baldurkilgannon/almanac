@@ -66,7 +66,9 @@ ApplicationWindow {
 
     // The astronomy is only loaded once somebody looks at a chart or the sky.
     onPageChanged: {
-        // A field on the page left behind would go on taking the keys.
+        // A field on the page left behind would go on taking the keys. Older Qt
+        // hands them straight back to it unless it lets go first.
+        if (activeFocusItem && activeFocusItem !== contentItem) activeFocusItem.focus = false
         contentItem.forceActiveFocus()
         if (pages[page].key === "charts") chartsPage.active = true
         if (pages[page].key === "sky") skyPage.active = true

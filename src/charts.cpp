@@ -179,12 +179,7 @@ bool Charts::write(const QString &path, const QByteArray &json) const {
             return false;
         QFile::setPermissions(folder, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     }
-    QSaveFile file(path);
-    file.setDirectWriteFallback(false);
-    if (!file.open(QIODevice::WriteOnly) || file.write(json) != json.size())
-        return false;
-    ownerOnly(file);
-    return file.commit();
+    return saveWhole(path, json, true);
 }
 
 bool Charts::writePeople(const QVariantList &others) const {

@@ -7,6 +7,7 @@
 #include <QJsonObject>
 #include <QLockFile>
 #include <QSaveFile>
+#include <QThread>
 
 #include <memory>
 
@@ -36,13 +37,6 @@ inline std::unique_ptr<QLockFile> hold(const QString &path) {
     return lock->tryLock(2000) ? std::move(lock) : nullptr;
 }
 
-inline bool writeObject(const QString &path, const QJsonObject &object) {
-    QDir().mkpath(QFileInfo(path).path());
-    QSaveFile file(path);
-    const auto data = QJsonDocument(object).toJson(QJsonDocument::Compact);
-    return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit();
-}
-
 // Files in the Windows profile inherit its ACL. Qt's permission bits there
 // only change the read-only attribute.
 inline bool ownerOnly(QSaveFile &file) {
@@ -52,4 +46,27 @@ inline bool ownerOnly(QSaveFile &file) {
 #else
     return file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
 #endif
+}
+
+// All of it or nothing. On Windows a virus scanner or a backup can hold a file
+// for a moment just after it was written, so a refusal there is tried again.
+inline bool saveWhole(const QString &path, const QByteArray &data, bool mine = false) {
+#ifdef Q_OS_WIN
+    const int tries = 6;
+#else
+    const int tries = 1;
+#endif
+    for (int i = 0; i < tries; ++i) {
+        if (i > 0)
+            QThread::msleep(60);
+        QSaveFile file(path);
+        if (file.open(QIODevice::WriteOnly) && (!mine || ownerOnly(file)) && file.write(data) == data.size() && file.commit())
+            return true;
+    }
+    return false;
+}
+
+inline bool writeObject(const QString &path, const QJsonObject &object) {
+    QDir().mkpath(QFileInfo(path).path());
+    return saveWhole(path, QJsonDocument(object).toJson(QJsonDocument::Compact));
 }

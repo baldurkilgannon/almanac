@@ -127,9 +127,7 @@ bool Journal::save() {
     m_rest["entries"] = QJsonArray::fromVariantList(m_entries);
     m_rest["plants"] = QJsonArray::fromVariantList(m_plants);
     const auto data = QJsonDocument(m_rest).toJson();
-    QSaveFile file(m_paths.file);
-    const bool ok = QDir().mkpath(QFileInfo(m_paths.file).path()) && file.open(QIODevice::WriteOnly) && ownerOnly(file)
-        && file.write(data) == data.size() && file.commit();
+    const bool ok = QDir().mkpath(QFileInfo(m_paths.file).path()) && saveWhole(m_paths.file, data, true);
     // What isn't on disk isn't shown as if it were.
     if (!ok)
         load();
