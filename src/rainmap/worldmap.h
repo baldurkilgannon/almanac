@@ -5,7 +5,7 @@
 #include <QQuickPaintedItem>
 #include <QVariantList>
 
-// A map of the world that comes with Almanac (Natural Earth, made by bin/map-data),
+// A map of the world that comes with Almanac (Natural Earth, made by tools/map-data.py),
 // drawn as terrain, or as a metro map: main roads as lines at eighth turns, with the
 // towns as their stations. The rain lies between the land and the names.
 class WorldMap : public QQuickPaintedItem {

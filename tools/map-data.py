@@ -4,7 +4,7 @@
 # ///
 """Makes src/rainmap/map from Natural Earth (public domain, https://www.naturalearthdata.com).
 
-    bin/map-data FOLDER     the folder its files are unpacked in
+    tools/map-data.py FOLDER     the folder its files are unpacked in
 
 world.map: qCompress'd. All numbers are little-endian. A count of names, each a length
 byte and UTF-8; then shapes until the end: layer, kind, first zoom times ten (a byte

@@ -91,8 +91,10 @@ int main(int argc, char **argv) {
             continue;
         QStringList words{app.arguments().first()};
         words += options;
-        if (const auto at = words.indexOf("-o") + 1; at > 0 && at < words.size() && !words[at].startsWith('-'))
-            words[at].insert(QRegularExpression("(\\.\\w+)?(,\\w+)?$").match(words[at]).capturedStart(), "-" + part.name);
+        // Every file, but not "-", which is the terminal.
+        for (qsizetype at = 1; at + 1 < words.size(); ++at)
+            if (words[at] == "-o" && !words[++at].startsWith('-'))
+                words[at].insert(QRegularExpression("(\\.\\w+)?(,\\w+)?$").match(words[at]).capturedStart(), "-" + part.name);
         words += chosen[part.name];
         const std::unique_ptr<QObject> tests(part.make());
         failed += QTest::qExec(tests.get(), words);
