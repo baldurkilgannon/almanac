@@ -6,6 +6,9 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <optional>
+#include <utility>
+
 class QLockFile;
 
 // What the user saw and when, and the plants they look after. Both are in one file
@@ -51,7 +54,7 @@ public:
     // wrong: "name", "date", "time", "future", "full", "save" or "broken".
     Q_INVOKABLE QString write(const QVariantMap &entry);
     Q_INVOKABLE QString keep(const QVariantMap &plant);
-    Q_INVOKABLE void remove(const QString &id);
+    Q_INVOKABLE bool remove(const QString &id);
     Q_INVOKABLE void water(const QString &id);
     // Takes back today's.
     Q_INVOKABLE void unwater(const QString &id);
@@ -87,4 +90,7 @@ private:
     // Whatever else a newer version keeps in there.
     QJsonObject m_rest;
     QString m_problem;
+    // A change to the timer is under way, and what to do after it.
+    bool m_setting = false;
+    std::optional<std::pair<bool, int>> m_next;
 };

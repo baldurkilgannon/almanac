@@ -58,13 +58,16 @@ ApplicationWindow {
     readonly property bool onDictionary: pages[page].key === "dictionary" && clear
     readonly property bool onCharts: pages[page].key === "charts" && clear && !!chartsShown
     // Single keys are letters while something is being typed.
-    readonly property bool typing: weatherPage.typing || garden.typing || dictionary.typing || lookPage.typing || (!!chartsShown && chartsShown.typing) || (!!skyPage.item && skyPage.item.typing)
-        || [fishingPage, huntingPage, moonPage, journalPage].some(p => !!p.item && p.item.typing)
+    // Only on the page in view: a field on a hidden one keeps its focus.
+    readonly property bool typing: [weatherPage, garden, dictionary, lookPage].some(p => p.visible && p.typing)
+        || [chartsPage, skyPage, fishingPage, huntingPage, moonPage, journalPage].some(p => p.visible && !!p.item && p.item.typing)
     readonly property bool onSky: pages[page].key === "sky" && clear && !!skyPage.item
     readonly property var chartsShown: chartsPage.item
 
     // The astronomy is only loaded once somebody looks at a chart or the sky.
     onPageChanged: {
+        // A field on the page left behind would go on taking the keys.
+        contentItem.forceActiveFocus()
         if (pages[page].key === "charts") chartsPage.active = true
         if (pages[page].key === "sky") skyPage.active = true
         if (pages[page].key === "moon") moonPage.active = true

@@ -2175,7 +2175,7 @@ export function riseChecks() {
         QVERIFY(write(paths.file, damaged));
         QCOMPARE(journal.write({{"name", "Fox"}, {"date", today}}), QString("broken"));
         QCOMPARE(journal.keep({{"name", "Fern"}}), QString("broken"));
-        journal.remove("x");
+        QVERIFY(!journal.remove("x"));
         QCOMPARE(journal.problem(), QString("broken"));
         QFile file(paths.file);
         QVERIFY(file.open(QIODevice::ReadOnly));
@@ -2227,6 +2227,14 @@ export function riseChecks() {
         QVERIFY(due(plant("bed", 1, 20), days(-7, 6, 8, 7))["days"].toInt() > 0);
         QCOMPARE(due(plant("bed", 1, 20), days(-7, 6, 23, 0))["days"].toInt(), -10);
         QVERIFY(due(plant("bed", 1, 14), days(-7, 6, 9, 0))["days"].toInt() > 0);
+        // In frost nothing outside is watered, however late: not before a milder day, if one is in sight.
+        const auto frost = days(-7, -3, 23, 0) + days(-2, 2, 1, 0) + days(3, 6, 12, 0);
+        for (const auto &late : {plant("pot", 3, 7), plant("pot", 3, -1), plant("bed", 1, 9, 4)}) {
+            QCOMPARE(due(late, frost)["days"].toInt(), 3);
+            QCOMPARE(due(late, frost)["why"].toString(), QString("cool"));
+            QVERIFY(!due(late, days(-7, 6, 1, 0)).contains("date"));
+        }
+        QCOMPARE(due(plant("indoors", 3, 7), frost)["days"].toInt(), -2);
         // A drizzle changes nothing, nor does any weather indoors or for a fixed number of days.
         QCOMPARE(due(plant("bed", 3, 0), days(-7, 6, 23, 1))["days"].toInt(), 4);
         QCOMPARE(due(plant("indoors", 2, 0), days(-7, 6, 34, 20))["days"].toInt(), 9);
@@ -2280,6 +2288,16 @@ export function riseChecks() {
         QVERIFY(changed.wait());
         QVERIFY(!journal.reminding() && unit("service").isEmpty() && journal.problem().isEmpty());
         QVERIFY(said().endsWith("--user disable --now almanac-watering.timer\n"));
+        // Changed again before systemd has answered: the last word counts.
+        journal.remind(true, 7);
+        journal.remind(false, 7);
+        journal.remind(true, 9);
+        QTRY_VERIFY(said().count("restart") == 3);
+        QTRY_VERIFY(journal.reminding() && journal.hour() == 9 && !unit("service").isEmpty());
+        QTest::qWait(150);
+        QVERIFY(journal.reminding());
+        journal.remind(false, 9);
+        QTRY_VERIFY(!journal.reminding());
         // Where it can't be done nothing is left behind.
         Journal without({dir.path() + "/journal.json", units, "false", "/bin/true"});
         QSignalSpy failed(&without, &Journal::changed);
@@ -2599,6 +2617,8 @@ QtObject { function check() {
         QTRY_VERIFY(item(window->contentItem(), "suggested.0"));
         click("suggested.0");
         QCOMPARE(item(window->contentItem(), "plantNeed")->property("value").toInt(), 3);
+        // The made-up town is freezing, which would leave one outside at rest.
+        click("plantWhere.indoors");
         click("savePlant");
         QTRY_COMPARE(journal.plants().size(), 1);
         QCOMPARE(journal.plants()[0].toMap()["crop"].toString(), QString("tomato"));
@@ -2626,6 +2646,15 @@ QtObject { function check() {
         QTRY_VERIFY(!info->property("visible").toBool());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!item(window->contentItem(), "plantName")->isVisible());
+
+        // A form left open on a hidden page doesn't keep the shortcuts.
+        click("addPlant");
+        QVERIFY(window->property("typing").toBool());
+        QMetaObject::invokeMethod(window, "go", Q_ARG(QVariant, "moon"));
+        QTRY_VERIFY(!window->property("typing").toBool());
+        QTest::keyClick(window, Qt::Key_3);
+        QTRY_VERIFY(item(window->contentItem(), "plantName")->isVisible());
+        QTest::keyClick(window, Qt::Key_Escape);
 
         // An animal, from its entry to the journal, changed and taken out again.
         QMetaObject::invokeMethod(window, "saw", Q_ARG(QVariant, QVariant::fromValue(QVariantMap{{"kind", "animal"}, {"name", "Red Fox"}})));

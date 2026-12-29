@@ -182,14 +182,14 @@ QString Journal::keep(const QVariantMap &raw) {
     return save() ? "" : "save";
 }
 
-void Journal::remove(const QString &id) {
+bool Journal::remove(const QString &id) {
     const auto lock = hold(m_paths.file);
     if (!begin(lock.get()))
-        return;
+        return false;
     const auto is = [&](const QVariant &one) { return one.toMap()["id"] == id; };
     m_entries.removeIf(is);
     m_plants.removeIf(is);
-    save();
+    return save();
 }
 
 template <typename Change> void Journal::change(const QString &id, Change change) {
@@ -238,10 +238,31 @@ int Journal::usual(const QString &where, int need) {
 // finger in the soil knows better.
 QVariantMap Journal::due(const QVariantMap &plant, const QVariantList &weather, const QDate &today) {
     const QStringList watered = plant["watered"].toStringList();
+    const QString where = plant["where"].toString();
     const QDate wait = day(plant["wait"]);
+    QHash<QDate, QVariantMap> known;
+    double sum = 0;
+    int count = 0;
+    for (const QVariant &value : where == "indoors" ? QVariantList() : weather) {
+        const QVariantMap one = value.toMap();
+        known.insert(QDateTime::fromMSecsSinceEpoch(qint64(one["date"].toDouble()), QTimeZone::UTC).date(), one);
+        if (one.contains("high"))
+            sum += thirst(one["high"].toDouble()), ++count;
+    }
+    // Days without a figure, long past or not forecast yet, are taken to be like the known ones.
+    const double other = count ? sum / count : 1;
+    const auto dries = [&](QDate date) { const auto here = known.constFind(date); return here != known.cend() && here->contains("high") ? thirst((*here)["high"].toDouble()) : other; };
     const auto on = [&](QDate date, QString why) -> QVariantMap {
         if (wait.isValid() && date < wait)
             date = wait, why = "wait";
+        // Nothing outside is watered in the frost, however dry: it waits for a milder day.
+        if (QDate mild = std::max(date, today); dries(mild) <= 0) {
+            while (dries(mild) <= 0 && today.daysTo(mild) < 120)
+                mild = mild.addDays(1);
+            if (dries(mild) <= 0)
+                return {{"days", 999}, {"why", "cool"}};
+            date = mild, why = "cool";
+        }
         return {{"date", date.toString(Qt::ISODate)}, {"days", int(today.daysTo(date))}, {"why", why}};
     };
     if (watered.isEmpty() || !day(watered.last()).isValid())
@@ -250,30 +271,16 @@ QVariantMap Journal::due(const QVariantMap &plant, const QVariantList &weather, 
     const QDate last = std::min(day(watered.last()), today);
     if (const int every = plant["every"].toInt(); every > 0)
         return on(last.addDays(every), "");
-    const QString where = plant["where"].toString();
     const int usual = Journal::usual(where, plant["need"].toInt());
     if (where == "indoors")
         return on(last.addDays(usual), "");
 
-    QHash<QDate, QVariantMap> known;
-    double sum = 0;
-    int count = 0;
-    for (const QVariant &value : weather) {
-        const QVariantMap one = value.toMap();
-        const QDate date = QDateTime::fromMSecsSinceEpoch(qint64(one["date"].toDouble()), QTimeZone::UTC).date();
-        known.insert(date, one);
-        if (one.contains("high"))
-            sum += thirst(one["high"].toDouble()), ++count;
-    }
-    // Days without a figure, long past or not forecast yet, are taken to be like the known ones.
-    const double other = count ? sum / count : 1;
     double dry = 0, rained = 0;
     QDate since;
     for (QDate date = last.addDays(1); date <= today.addDays(120); date = date.addDays(1)) {
-        const QVariantMap here = known.value(date);
-        dry += (here.contains("high") ? thirst(here["high"].toDouble()) : other) / usual;
+        dry += dries(date) / usual;
         // Under 2 mm hardly wets the soil. Leaves keep some off a pot.
-        if (const double rain = here["rain"].toDouble(); rain >= 2)
+        if (const double rain = known.value(date)["rain"].toDouble(); rain >= 2)
             dry = std::max(0.0, std::min(dry, 1.2) - rain / (where == "pot" ? 25.0 : 18.0)), rained += rain;
         // Dry a while ago, but rained on since: that did the watering.
         if (dry < 1 - 1e-9) {
@@ -327,6 +334,11 @@ bool Journal::canRemind() const {
 
 // systemd keeps this one over restarts, and runs a check it missed when the computer is on again.
 void Journal::remind(bool on, int hour) {
+    // One change at a time, and of those that come meanwhile only the last.
+    if (m_setting) {
+        m_next = std::pair(on, hour);
+        return;
+    }
     const QString path = m_paths.units + "/" + UNIT;
     if (!on) {
         if (reminding())
@@ -353,6 +365,7 @@ void Journal::remind(bool on, int hour) {
 }
 
 void Journal::run(const QString &commands, bool on) {
+    m_setting = true;
     auto *process = new QProcess(this);
     process->setStandardOutputFile(QProcess::nullDevice());
     process->setStandardErrorFile(QProcess::nullDevice());
@@ -365,6 +378,9 @@ void Journal::run(const QString &commands, bool on) {
         }
         m_problem = ok || !on ? "" : "timer";
         process->deleteLater();
+        m_setting = false;
+        if (const auto next = std::exchange(m_next, std::nullopt))
+            remind(next->first, next->second);
         emit changed();
     };
     connect(process, &QProcess::finished, this, [done](int code, QProcess::ExitStatus status) { done(!code && status == QProcess::NormalExit); });

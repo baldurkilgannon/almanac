@@ -192,7 +192,7 @@ Flickable {
                         visible: !!root.editing && !!root.editing.id
                         flat: true
                         text: root.sure ? qsTr("Really remove it?") : qsTr("Remove")
-                        onClicked: { if (root.sure) { journal.remove(root.editing.id); root.finish() } else root.sure = true }
+                        onClicked: { if (root.sure) { if (journal.remove(root.editing.id)) root.finish() } else root.sure = true }
                     }
                 }
             }
@@ -203,6 +203,7 @@ Flickable {
             opacity: 0.75
             text: qsTr("Nothing yet. A fox at the end of the road, the first swallow, a frost that came early: write it down, and next year you can look back.")
         }
+        Text_ { objectName: "journalUnsaved"; visible: journal.problem === "save"; color: theme.colors.red || theme.foreground; text: qsTr("It couldn't be saved.") }
         PixelField { id: filter; objectName: "journalFilter"; visible: journal.entries.length > 5 || text !== ""; Layout.fillWidth: true; Layout.maximumWidth: 360; maximumLength: 60; placeholderText: qsTr("Find in the journal"); Keys.onEscapePressed: { clear(); focus = false } }
         Text_ { visible: root.sought !== "" && root.shown.length === 0; opacity: 0.75; text: qsTr("Nothing like that in the journal.") }
 

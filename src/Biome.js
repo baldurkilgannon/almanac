@@ -29,9 +29,9 @@ function region(at) {
     if (lon > 165 && lat < -33) return "newZealand"
     if (lon > 110 && lat < -10) return "australia"
     if (lon < -30) return lat > 13 || lon < -95 ? "northAmerica" : "southAmerica"
-    if (lat > 36 && lon < 45) return "europe"
+    if (lat > 36 && lon < (lat > 42 ? 60 : 45)) return "europe"
     if (lat <= 36 && lon < 52 && !(lat > 12 && lon > 35)) return "africa"
-    return lon < 60 ? "arabia" : "asia"
+    return lon < 60 && lat <= 36 ? "arabia" : "asia"
 }
 
 // The tree, by the names TreeScene knows.
@@ -59,7 +59,8 @@ function tree(kind, at, warmth) {
         return dry ? "mesquite" : "jacaranda"
     }
     if (where === "africa" && lat < 30) return kind === "desertHot" && lat > 12 ? "datePalm" : kind === "rainforest" ? "kapok" : "umbrellaThorn"
-    if (where === "arabia" || kind === "desertHot") return "datePalm"
+    // Not up in the mountains, where it freezes.
+    if ((where === "arabia" && (!warmth || cold > 8)) || kind === "desertHot") return "datePalm"
     if (kind === "mediterranean" || where === "africa" || (where === "europe" && dry)) return "stonePine"
     if (where === "europe") return kind === "continental" ? "silverBirch" : "englishOak"
     if (kind === "rainforest" || kind === "savanna") return "coconutPalm"

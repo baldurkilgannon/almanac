@@ -154,12 +154,13 @@ ColumnLayout {
                     visible: !!root.editing && !!root.editing.id
                     flat: true
                     text: root.sure ? qsTr("Really remove it?") : qsTr("Remove")
-                    onClicked: { if (root.sure) { journal.remove(root.editing.id); root.finish() } else root.sure = true }
+                    onClicked: { if (root.sure) { if (journal.remove(root.editing.id)) root.finish() } else root.sure = true }
                 }
             }
         }
     }
 
+    Text_ { objectName: "plantsUnsaved"; visible: journal.problem === "save"; color: theme.colors.red || theme.foreground; text: qsTr("It couldn't be saved.") }
     Repeater {
         model: root.list
         RowLayout {

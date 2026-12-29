@@ -1,5 +1,6 @@
 import QtQml
 import "qrc:/Grows.js" as Grows
+import "qrc:/Biome.js" as Biome
 
 // Towns and what should, and should not, be suggested there. Answers "" if all is well.
 QtObject { function check(names) {
@@ -17,6 +18,7 @@ QtObject { function check(names) {
         || want("Fairbanks", keys(fairbanks, at(64.8, -147.7)), ["fireweed"], ["melon", "okra", "fig", "apple"])
         || want("Sydney", keys(sydney, at(-33.9, 151.2)), ["citrus", "grevillea"], ["apple", "rhubarb"])
         || (Grows.natives("mesquite", at(-28, -66)).includes("brittlebush") || Grows.natives("juniper", at(45, 85)).includes("rabbitbrush") ? "a continent off" : "")
+        || (Biome.tree("continental", at(55.8, 49.1), [-11, -10, -4, 6, 14, 18, 20, 18, 12, 5, -3, -9]) === "datePalm" || Biome.tree("desertHot", at(24.7, 46.7), [14, 17, 21, 27, 33, 35, 36, 36, 33, 28, 21, 16]) !== "datePalm" ? "Kazan or Riyadh" : "")
         || (keys({}, at(0, 0)).length || keys(null, at(0, 0)).length ? "nothing known" : "")
         || Object.keys(Grows.LASTING).concat(...Object.values(Grows.NATIVES), ...Object.values(Grows.ELSEWHERE).map(o => [].concat(...Object.values(o)))).filter(k => !names.includes("        " + k + ": qsTr(") && !names.includes(" " + k + ": qsTr(")).join(" ")
 } }
