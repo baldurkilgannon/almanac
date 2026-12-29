@@ -6,7 +6,7 @@ pkgdesc="The day, the garden, the weather and the sky in one window"
 arch=('x86_64' 'aarch64')
 url="https://github.com/baldurkilgannon/almanac"
 license=('MIT AND OFL-1.1')
-depends=('gcc-libs' 'glibc' 'hicolor-icon-theme' 'qt6-base' 'qt6-declarative' 'qt6-svg')
+depends=('glibc' 'hicolor-icon-theme' 'libgcc' 'libstdc++' 'qt6-base' 'qt6-declarative' 'qt6-svg')
 makedepends=('cmake')
 optdepends=('libnotify: reminders'
             'libsecret: keys for paid weather sources')
