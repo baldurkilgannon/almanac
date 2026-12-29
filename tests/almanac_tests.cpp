@@ -16,6 +16,7 @@
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQuickItem>
+#include <QQuickItemGrabResult>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QRegularExpression>
@@ -2725,7 +2726,25 @@ QtObject { function check() {
         QTRY_COMPARE(sabbat->property("text").toString(), QString("Halloween"));
         click("date.31");
         QTRY_COMPARE(sabbat->property("text").toString(), QString("Samhain"));
+        // The wheel has its own words beside it, and leaves the calendar's alone.
+        auto *beside = item(window->contentItem(), "wheelsabbat");
+        QTRY_VERIFY(beside->isVisible());
+        QTRY_COMPARE(beside->property("text").toString(), QString("Samhain"));
+        yearWheel->metaObject()->invokeMethod(yearWheel, "picked", Q_ARG(QString, "litha"));
+        QTRY_COMPARE(beside->property("text").toString(), QString("Litha"));
+        QCOMPARE(sabbat->property("text").toString(), QString("Samhain"));
         look.setYear("wheel");
+        // Each style draws the wheel its own way.
+        QList<QImage> faces;
+        for (const char *style : {"soft", "paper", "plain", "pixel"}) {
+            look.setStyle(style);
+            QTest::qWait(120);
+            const auto grab = item(window->contentItem(), "wheelFace")->grabToImage();
+            QSignalSpy ready(grab.data(), &QQuickItemGrabResult::ready);
+            QVERIFY(ready.wait());
+            QVERIFY2(!faces.contains(grab->image()), style);
+            faces << grab->image();
+        }
         QTRY_VERIFY(!calendar->isVisible());
         click("wheel.yule");
         QTRY_COMPARE(sabbat->property("text").toString(), QString("Yule"));

@@ -18,9 +18,13 @@ Flickable {
     readonly property var coming: Year.upcoming(now, south, 9, show, country)
     // Null follows the next one.
     property var picked: null
-    readonly property var shown: picked || Year.upcoming(now, south, 40, show, country).find(Year.isMain)
-    onShowChanged: picked = null
-    onSouthChanged: picked = null
+    readonly property var shown: show === "wheel" ? point
+        : picked || Year.upcoming(now, south, 40, "calendar", country).find(Year.isMain)
+    // The wheel's own.
+    property string pickedPoint: ""
+    readonly property var point: points.find(p => p.key === pickedPoint) || points.reduce((a, b) => b.ms < a.ms ? b : a)
+    onShowChanged: { picked = null; pickedPoint = "" }
+    onSouthChanged: { picked = null; pickedPoint = "" }
     onCountryChanged: picked = null
 
     readonly property var names: ({
@@ -47,11 +51,83 @@ Flickable {
     function step(by) {
         if (show === "wheel") {
             const at = points.findIndex(p => p.key === shown.key)
-            picked = points[(at + by + 8) % 8]
+            pickedPoint = points[(at + by + 8) % 8].key
             return
         }
         picked = Year.beside(shown, by, south, show, country)
         month.turnTo(picked.ms)
+    }
+
+    // What a day is, and what the sky does on it.
+    component About: ColumnLayout {
+        id: about
+        required property var event
+        property string name: ""
+        Layout.fillWidth: true
+        spacing: 10
+
+        Title { objectName: about.name + "sabbat"; Layout.fillWidth: true; text: root.nameOf(about.event) }
+        Label {
+            objectName: about.name + "sabbatDate"
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignLeft
+            wrapMode: Text.Wrap
+            color: theme.accent
+            text: root.date(about.event.ms, about.event.solar ? "d MMMM yyyy, HH:mm" : "d MMMM yyyy") + "\n" + root.wait(about.event.ms)
+        }
+        Label {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignLeft
+            wrapMode: Text.Wrap
+            lineHeight: 1.25
+            textFormat: Text.PlainText
+            text: root.about(about.event).text
+        }
+        Flow {
+            objectName: about.name + "facts"
+            Layout.fillWidth: true
+            Layout.topMargin: 2
+            spacing: 24
+            Repeater {
+                model: root.facts(about.event)
+                Column {
+                    required property var modelData
+                    spacing: 3
+                    Label { text: modelData[0]; font.pixelSize: 12; opacity: 0.65 }
+                    Label { text: modelData[1] }
+                }
+            }
+        }
+        PixelButton {
+            objectName: about.name + "moreAbout"
+            Layout.topMargin: 4
+            text: qsTr("More about %1").arg(root.nameOf(about.event))
+            onClicked: root.explain(about.event)
+        }
+    }
+
+    Daylight { id: light; now: root.now }
+    function long_(minutes) { return qsTr("%1 h %2 min").arg(Math.floor(minutes / 60)).arg(minutes % 60) }
+    // Pairs of a name and what it is on that day, in the town if there is one.
+    function facts(event) {
+        const list = [], noon = Year.startOfDay(event.ms) + 43200000, d = new Date(event.ms)
+        if (light.placed) {
+            const sun = light.at(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
+            if (sun.rise > 0 && sun.set > sun.rise) {
+                const minutes = Math.round((sun.set - sun.rise) / 60000)
+                list.push([qsTr("Sunrise and sunset"), light.span(sun.rise, sun.set)], [qsTr("Daylight"), long_(minutes)])
+                const more = light.usual ? minutes - Math.round((light.sun.set - light.sun.rise) / 60000) : 0
+                if (more) list.push([qsTr("Against today"), (more > 0 ? qsTr("%1 longer") : qsTr("%1 shorter")).arg(Math.abs(more) < 60 ? qsTr("%1 min").arg(Math.abs(more)) : long_(Math.abs(more)))])
+            }
+        }
+        list.push([qsTr("Moon"), qsTr("%1, %2% lit").arg(glossary.entry(Year.phaseKey(noon)).name).arg(Year.litPercent(noon))])
+        if (event.kind === "sabbat") {
+            // Between which two of the eight we are now.
+            const next = points.reduce((a, b) => b.ms < a.ms ? b : a), last = Year.before(now, south)
+            list.push([qsTr("Since %1").arg(names[last.key].name), qsTr("%Ln days", "", Year.daysUntil(last.ms, now))])
+            if (next.key !== event.key) list.push([names[next.key].name, wait(next.ms)])
+        }
+        return list
     }
 
     contentHeight: column.implicitHeight + 56
@@ -142,7 +218,7 @@ Flickable {
         GridLayout {
             Layout.fillWidth: true
             columnSpacing: 24
-            rowSpacing: 12
+            rowSpacing: root.show === "both" ? 28 : 12
             columns: column.width < 620 ? 1 : 2
 
             MonthCalendar {
@@ -157,12 +233,14 @@ Flickable {
                 show: root.show
                 country: root.country
                 chosen: root.shown
-                onPicked: event => root.picked = event
+                onPicked: event => {
+                    root.picked = event
+                    if (event.kind === "sabbat") root.pickedPoint = event.key
+                }
             }
             YearWheel {
                 objectName: "yearWheel"
                 visible: root.show !== "calendar"
-                // With both, what is picked stands between them, or beside the two.
                 Layout.row: root.show !== "both" ? 0 : parent.columns === 1 ? 2 : 1
                 Layout.column: 0
                 Layout.preferredWidth: 380
@@ -170,38 +248,23 @@ Flickable {
                 now: root.now
                 points: root.points
                 names: root.names
-                chosen: root.shown.kind === "sabbat" ? root.shown.key : ""
-                onPicked: key => { root.picked = root.points.find(p => p.key === key); month.turnTo(root.picked.ms) }
+                chosen: root.point.key
+                onPicked: key => root.pickedPoint = key
             }
-            ColumnLayout {
+            About {
                 Layout.row: parent.columns === 1 ? 1 : 0
                 Layout.column: parent.columns === 1 ? 0 : 1
-                Layout.rowSpan: parent.columns === 2 && root.show === "both" ? 2 : 1
                 Layout.alignment: root.show === "wheel" ? Qt.AlignVCenter : Qt.AlignTop
-                Layout.fillWidth: true
-                spacing: 10
-                Title { objectName: "sabbat"; Layout.fillWidth: true; text: root.nameOf(root.shown) }
-                Label {
-                    objectName: "sabbatDate"
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignLeft
-                    wrapMode: Text.Wrap
-                    color: theme.accent
-                    text: root.date(root.shown.ms, root.shown.solar ? "d MMMM yyyy, HH:mm" : "d MMMM yyyy") + "\n" + root.wait(root.shown.ms)
-                }
-                Label {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignLeft
-                    wrapMode: Text.Wrap
-                    lineHeight: 1.25
-                    textFormat: Text.PlainText
-                    text: root.about(root.shown).text
-                }
-                PixelButton {
-                    objectName: "moreAbout"
-                    text: qsTr("More about %1").arg(root.nameOf(root.shown))
-                    onClicked: root.explain(root.shown)
-                }
+                event: root.shown
+            }
+            // Beside the wheel, when the calendar has the first.
+            About {
+                name: "wheel"
+                visible: root.show === "both"
+                Layout.row: parent.columns === 1 ? 3 : 1
+                Layout.column: parent.columns === 1 ? 0 : 1
+                Layout.alignment: Qt.AlignVCenter
+                event: root.point
             }
         }
 

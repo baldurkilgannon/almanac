@@ -26,50 +26,127 @@ Item {
         return Qt.point(middle + Math.cos(a) * r, middle + Math.sin(a) * r)
     }
 
+    // Drawn as the style draws boxes: in squares, engraved, rounded, or plain.
+    readonly property string style: look.style === "desktop" ? (theme.radius > 0 ? "soft" : "plain") : look.style
+
     Canvas {
         id: canvas
-        readonly property var ready: visible && win.foreground && [root.now, root.points, root.chosen, root.ink, root.hand]
+        objectName: "wheelFace"
+        readonly property var ready: visible && win.foreground && [root.now, root.points, root.chosen, root.ink, root.hand, root.style, theme.background]
         onReadyChanged: if (ready) requestPaint()
         anchors.fill: parent
-        onPaint: {
-            const ctx = getContext("2d"), c = root.middle, r = root.rim
-            ctx.reset()
-            for (let i = 0; i < 4; ++i) {
-                const from = (i * 90 - 45 - 90) * Math.PI / 180
-                ctx.fillStyle = Qt.alpha(root.seasons[root.south ? (i + 2) % 4 : i], 0.32)
-                ctx.beginPath()
-                ctx.arc(c, c, r, from, from + Math.PI / 2, false)
-                ctx.arc(c, c, r * 0.8, from + Math.PI / 2, from, true)
-                ctx.fill()
+
+        function season(i) { return root.seasons[root.south ? (i + 2) % 4 : i % 4] }
+        function pixels(ctx, c, r, sun) {
+            const size = 3, half = Math.ceil(c / size), inner = r * 0.8
+            const block = (x, y) => ctx.fillRect(Math.round(c / size + x) * size, Math.round(c / size + y) * size, size, size)
+            for (let y = -half; y <= half; ++y) for (let x = -half; x <= half; ++x) {
+                const far = Math.sqrt(x * x + y * y) * size
+                if (far > r) continue
+                // Quarters from the top, each about its own solstice or equinox.
+                const turn = (Math.atan2(x, -y) * 180 / Math.PI + 405) % 360, tone = season(Math.floor(turn / 90))
+                if (far > r - size || far <= inner && far > inner - size) ctx.fillStyle = Qt.alpha(root.ink, 0.55)
+                else if (far > inner) {
+                    // Lit from the upper left, with the light and dark halves in halftone.
+                    const lit = -(x + y) * size / (r * 1.4) + ((x + y) % 2 ? 0.3 : -0.3)
+                    ctx.fillStyle = Qt.alpha(lit > 0.45 ? Qt.lighter(tone, 1.25) : lit < -0.45 ? Qt.darker(tone, 1.35) : tone, 0.62)
+                } else {
+                    // The color fades towards the middle, one square in four, then one in eight.
+                    const faint = far > r * 0.55 ? x % 2 === 0 && y % 2 === 0 : x % 4 === 0 && y % 4 === 0 || (x + 2) % 4 === 0 && (y + 2) % 4 === 0
+                    if (!faint || far < r * 0.22) continue
+                    ctx.fillStyle = Qt.alpha(tone, 0.26)
+                }
+                block(x, y)
             }
-            ctx.strokeStyle = Qt.alpha(root.ink, 0.4)
-            ctx.lineWidth = 1
-            for (const ring of [r, r * 0.8]) {
-                ctx.beginPath()
-                ctx.arc(c, c, ring, 0, Math.PI * 2)
-                ctx.stroke()
+            const line = (angle, from, to, wide, gap) => {
+                const a = (angle - 270) * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a)
+                for (let k = from / size; k <= to / size; k += gap)
+                    for (let w = 0; w < wide; ++w) block(Math.round(dx * k) + (Math.abs(dy) > Math.abs(dx) ? w : 0), Math.round(dy * k) + (Math.abs(dy) > Math.abs(dx) ? 0 : w))
             }
             for (const point of root.points) {
-                const on = point.key === root.chosen
-                const p = root.at(point.sun, r * 0.8), q = root.at(point.sun, 0)
-                ctx.strokeStyle = on ? root.hand : Qt.alpha(root.ink, point.solar ? 0.3 : 0.14)
-                ctx.beginPath()
-                ctx.moveTo(p.x, p.y)
-                ctx.lineTo(q.x, q.y)
-                ctx.stroke()
-                const d = root.at(point.sun, r * 0.9), size = point.solar ? 6 : 4.5
-                ctx.fillStyle = on ? root.hand : root.ink
-                ctx.fillRect(Math.round(d.x - size), Math.round(d.y - size), size * 2, size * 2)
+                const on = point.key === root.chosen, a = (point.sun - 270) * Math.PI / 180
+                ctx.fillStyle = on ? root.hand : Qt.alpha(root.ink, point.solar ? 0.45 : 0.25)
+                line(point.sun, 15, inner - 9, 1, on ? 1 : 3)
+                const x = Math.round(Math.sin(a) * r * 0.9 / size), y = Math.round(-Math.cos(a) * r * 0.9 / size), reach = point.solar ? 3 : 2
+                // A cut stone: a diamond with a dark rim.
+                for (let v = -reach - 1; v <= reach + 1; ++v) for (let u = -reach - 1; u <= reach + 1; ++u) {
+                    const d = Math.abs(u) + Math.abs(v)
+                    if (d > reach + 1) continue
+                    ctx.fillStyle = d > reach ? theme.background : u + v < 0 ? Qt.lighter(on ? root.hand : root.ink, 1.12) : on ? root.hand : root.ink
+                    block(x + u, y + v)
+                }
             }
-            const sun = Moon.position(root.now).sun, tip = root.at(sun, r * 0.76)
-            ctx.strokeStyle = root.hand
-            ctx.lineWidth = 3
-            ctx.beginPath()
-            ctx.moveTo(c, c)
-            ctx.lineTo(tip.x, tip.y)
-            ctx.stroke()
             ctx.fillStyle = root.hand
-            ctx.fillRect(c - 5, c - 5, 10, 10)
+            line(sun, 0, r * 0.72, 2, 1)
+            for (let v = -3; v <= 3; ++v) for (let u = -3; u <= 3; ++u) if (Math.abs(u) + Math.abs(v) < 5) {
+                ctx.fillStyle = Math.abs(u) + Math.abs(v) > 3 ? theme.background : u + v < 0 ? Qt.lighter(root.hand, 1.15) : root.hand
+                block(u, v)
+            }
+        }
+        function drawn(ctx, c, r, sun) {
+            const soft = root.style === "soft", paper = root.style === "paper", inner = r * 0.8
+            const arc = (radius, from, to) => { ctx.beginPath(); ctx.arc(c, c, radius, from, to); ctx.stroke() }
+            const line = (angle, from, to) => {
+                const p = root.at(angle, from), q = root.at(angle, to)
+                ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke()
+            }
+            for (let i = 0; i < 4; ++i) {
+                const from = (i * 90 - 135) * Math.PI / 180, to = from + Math.PI / 2
+                ctx.strokeStyle = Qt.alpha(season(i), soft ? 0.55 : 0.4)
+                if (paper) {
+                    // Hatched as in a woodcut, closer together from season to season.
+                    ctx.lineWidth = 1
+                    ctx.strokeStyle = Qt.alpha(Qt.tint(root.ink, Qt.alpha(season(i), 0.6)), 0.85)
+                    const step = [1.5, 2.25, 3, 2][i]
+                    for (let a = i * 90 - 45 + step / 2; a < i * 90 + 45; a += step) line(a + 270, inner + 3, r - 3)
+                } else {
+                    // Rounded ends need room between the seasons.
+                    const gap = soft ? 0.11 : 0.012
+                    ctx.lineCap = soft ? "round" : "butt"
+                    ctx.lineWidth = soft ? r * 0.17 : r * 0.12
+                    arc(r * 0.9, from + gap, to - gap)
+                }
+            }
+            ctx.lineCap = soft ? "round" : "butt"
+            ctx.lineWidth = 1
+            ctx.strokeStyle = Qt.alpha(root.ink, 0.7)
+            if (paper) for (const ring of [r + 3, r, inner, inner - 3]) arc(ring, 0, Math.PI * 2)
+            for (const point of root.points) {
+                const on = point.key === root.chosen, d = root.at(point.sun, r * 0.9), size = point.solar ? 6.5 : 5
+                ctx.strokeStyle = on ? root.hand : Qt.alpha(root.ink, point.solar ? 0.3 : 0.14)
+                ctx.lineWidth = on && soft ? 2 : 1
+                line(point.sun, soft ? 18 : 0, inner - (soft ? 8 : paper ? 3 : 0))
+                ctx.fillStyle = on ? root.hand : paper ? theme.background : root.ink
+                ctx.strokeStyle = on ? root.hand : root.ink
+                ctx.lineWidth = 1.5
+                ctx.beginPath()
+                if (paper) {
+                    ctx.moveTo(d.x, d.y - size - 2); ctx.lineTo(d.x + size + 2, d.y); ctx.lineTo(d.x, d.y + size + 2); ctx.lineTo(d.x - size - 2, d.y)
+                    ctx.closePath()
+                } else ctx.arc(d.x, d.y, soft ? size : size - 1, 0, Math.PI * 2)
+                ctx.fill()
+                if (paper) ctx.stroke()
+            }
+            ctx.strokeStyle = ctx.fillStyle = root.hand
+            const tip = root.at(sun, r * 0.74)
+            if (paper) {
+                // A long arrowhead, like a clock's.
+                const a = root.at(sun + 90, 4), b = root.at(sun - 90, 4)
+                ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(tip.x, tip.y); ctx.lineTo(b.x, b.y); ctx.closePath(); ctx.fill()
+            } else {
+                ctx.lineWidth = soft ? 6 : 2
+                line(sun, 0, r * 0.72)
+            }
+            ctx.beginPath(); ctx.arc(c, c, soft ? 10 : 6, 0, Math.PI * 2); ctx.fill()
+            if (!soft) return
+            ctx.fillStyle = theme.background
+            ctx.beginPath(); ctx.arc(c, c, 4, 0, Math.PI * 2); ctx.fill()
+        }
+        onPaint: {
+            const ctx = getContext("2d"), sun = Moon.position(root.now).sun
+            ctx.reset()
+            if (root.style === "pixel") pixels(ctx, root.middle, root.rim, sun)
+            else drawn(ctx, root.middle, root.rim, sun)
         }
     }
 

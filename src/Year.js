@@ -204,6 +204,13 @@ function wheel(now, south) {
     return sabbats(year, south).map(function(s, i) { return s.ms >= today ? s : next[i] })
 }
 
+// The one of the eight last gone by.
+function before(now, south) {
+    var today = startOfDay(now), year = new Date(now).getFullYear()
+    return sabbats(year - 1, south).concat(sabbats(year, south)).filter(function(s) { return s.ms < today })
+        .reduce(function(a, b) { return b.ms > a.ms ? b : a })
+}
+
 function phaseKey(now) { return Moon.nameKey(now).replace("phase.", "") }
 function litPercent(now) { return Math.round(Moon.illumination(now) * 100) }
 function phase(now) { return Moon.phase(now) }
