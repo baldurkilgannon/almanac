@@ -253,21 +253,29 @@ QVariantMap Journal::due(const QVariantMap &plant, const QVariantList &weather, 
         const QVariantMap one = value.toMap();
         const QDate date = QDateTime::fromMSecsSinceEpoch(qint64(one["date"].toDouble()), QTimeZone::UTC).date();
         known.insert(date, one);
-        if (one.contains("high") && date >= today)
+        if (one.contains("high"))
             sum += thirst(one["high"].toDouble()), ++count;
     }
-    // Days nobody has forecast yet are taken to be like the ones that are.
+    // Days without a figure, long past or not forecast yet, are taken to be like the known ones.
     const double other = count ? sum / count : 1;
     double dry = 0, rained = 0;
+    QDate since;
     for (QDate date = last.addDays(1); date <= today.addDays(120); date = date.addDays(1)) {
         const QVariantMap here = known.value(date);
-        dry += (here.contains("high") ? thirst(here["high"].toDouble()) : date < today ? 1 : other) / usual;
+        dry += (here.contains("high") ? thirst(here["high"].toDouble()) : other) / usual;
         // Under 2 mm hardly wets the soil. Leaves keep some off a pot.
         if (const double rain = here["rain"].toDouble(); rain >= 2)
-            dry = std::max(0.0, dry - rain / (where == "pot" ? 25.0 : 18.0)), rained += rain;
-        if (dry >= 1 - 1e-9) {
-            const int off = int(last.daysTo(date)) - usual;
-            return on(date, off > 0 ? (rained > 0 ? "rain" : "cool") : off < 0 ? "heat" : "");
+            dry = std::max(0.0, std::min(dry, 1.2) - rain / (where == "pot" ? 25.0 : 18.0)), rained += rain;
+        // Dry a while ago, but rained on since: that did the watering.
+        if (dry < 1 - 1e-9) {
+            since = {};
+            continue;
+        }
+        if (!since.isValid())
+            since = date;
+        if (date >= today) {
+            const int off = int(last.daysTo(since)) - usual;
+            return on(since, off > 0 ? (rained > 0 ? "rain" : "cool") : off < 0 ? "heat" : "");
         }
     }
     return {{"days", 999}, {"why", "cool"}};

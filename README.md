@@ -2,67 +2,87 @@
 
 The day, the garden, the weather and the sky in one window, for the Linux desktop.
 
-![Today](docs/today.png)
+![The Today page: the forecast, the wheel of the year and a Douglas fir in the rain](docs/today.png)
 
-- **Today:** the Moon, the wheel of the year with its eight turning points, and
-  the feasts and named moons coming up. Solstices and equinoxes are worked out on
-  your computer, to within a couple of minutes. South of the equator the wheel turns the other way
-  round; the hemisphere is set on the Moon page. At the right stands a tree that grows round
-  your town, worked out from its climate, in the season, weather and light there now.
-- **Weather:** pick a town for the next twelve hours, the week and the day's sunrise and sunset. Choose the forecast source, turn on rain radar, keep links to weather sites, and share the forecast with other programs.
-- **Garden:** uses the town from Weather to show the next twelve hours and the week's weather (click a day for more), its usual frost dates and rough
-  growing zone, what to sow and plant now, and the old rules for planting by the Moon.
-  The day's work puts the best watering times and the other jobs on a graph from
-  sunrise to sunset, for today or tomorrow, with a desktop reminder for any of them.
-  My plants keeps the ones you look after and says when each wants water, by how thirsty it
-  is, where it stands, and the rain and heat since; one notification a day if you like.
-  Grows well here suggests vegetables, fruit and native plants for the town's climate.
-- **Fishing and Hunting:** the day's light, wind, air pressure and the Moon's feeding
-  times (a tradition, not science), tides, and shooting light by the usual half-hour
-  rule. No service lists every season, so you enter your own, with a link to the
-  official agency of each US state. Either page can be hidden in Settings.
+Pick your town and Almanac tells you what the day is like, what to do in the garden, which
+birds are about, when the tide turns and what is in the sky tonight. No account and no
+tracking. What you write in it stays on your computer, and it asks the internet only for
+what you turn on: [what it asks for](#what-is-sent-where).
+
+| | |
+|---|---|
+| ![Weather](docs/weather.png) **Weather** with a barometer and rain radar | ![Garden](docs/garden.png) **Garden** with your own plants and the day's work |
+| ![Animals](docs/animals.png) **Animals** seen around your town this month | ![Journal](docs/journal.png) **Journal** of what you saw, when and where |
+| ![Fishing](docs/fishing.png) **Fishing** with light, feeding times and tides | ![Night sky](docs/sky.png) **Night sky** all round you |
+
+## What is in it
+
+### Outdoors
+
+- **Today:** the next twelve hours and the week, the plants that want water, and the wheel of
+  the year with its eight turning points, feasts and named moons. At the right stands a
+  tree that grows round your town, in the season, weather and light there now: 28 kinds, from
+  dwarf birch to coconut palm. Solstices and equinoxes are worked out on your computer, to within a couple
+  of minutes. South of the equator the wheel turns the other way round.
+- **Weather:** twelve hours, the week (click a day for more), sunrise and sunset, a barometer
+  that says what its rise or fall usually means, and rain radar if you turn it on. Choose
+  the forecast source, keep links to weather sites, and share the forecast with other programs.
+- **Garden:**
+  - *My plants* says when each of yours wants water, by how thirsty it is, where it stands,
+    and the rain and heat since; one notification a day if you like.
+  - *The day's work* puts the best watering times and other jobs on a graph from sunrise to
+    sunset, with a desktop reminder for any of them.
+  - *Grows well here* suggests vegetables, fruit and native plants for the town's climate.
+  - Usual frost dates, a rough growing zone, what to sow and plant now, and the old rules
+    for planting by the Moon.
 - **Animals:** the birds and animals people see most around your town this month, which of
   them are best seen now, and what twenty familiar ones were said to foretell.
 - **Journal:** write down what you saw, when and roughly where: an animal, a plant, the sky or
-  anything else. The weather of the hour and the Moon go with it. **I saw one** on an animal
-  fills in the name.
-- **Tarot:** look through decks and pick one. Click a card for its upright and reversed
-  meanings, the story behind it, and the planet, sign or element that goes with it.
-- **Charts:** birth charts for you, your friends and family, and famous people, each with
-  its wheel, planets, houses and what they mean. Compare any two for compatibility: how
-  they rate for spark, warmth, talk and staying power against random couples, and the links
-  behind it. Charts with a birth time are exact to a few hundredths of a degree.
+  anything else. The weather of the hour and the Moon go with it. **I saw one** on an
+  animal fills in the name.
+- **Fishing and Hunting:** the day's light, wind, air pressure and the Moon's feeding
+  times (a tradition, not science), tides, and shooting light by the usual half-hour
+  rule. No service lists every season, so you enter your own, with a link to the
+  official agency of each US state.
+
+### The sky
+
 - **Moon:** tonight's phase, when it rises and sets, and a graph of high and low tide.
-- **Night sky:** look around from inside the Dome. Drag to turn and scroll to zoom.
-  The compass shows azimuth clockwise from true north and altitude above the horizon.
-  Click or search for a star, planet or constellation to follow it through the night.
-  Click empty sky to let go. Switch to Circle for the round chart held overhead.
-  Drag it round to face another way and click to learn about what you see.
-  Planet times, meteor showers and eclipses use your computer's time zone.
-  Immerse puts the dome on the whole screen. While a meteor shower is on, a lit box marks where its
-  meteors seem to come from; the streaks there are for show, not a count of the real ones.
-- **Dictionary:** what the holidays, moons, stars, animals, signs, planets, houses, cards and garden words
-  mean, by subject or A to Z, each with a link to Wikipedia. Clicking a holiday or a moon
-  on the Today page explains it on the spot. Click a crop in Garden for its entry.
-  Animal and plant entries offer **Show a picture**. **Always show pictures** starts
-  off and is saved in `look.json`. The credit under a Wikimedia picture opens the article.
-- **Settings:** hide Tarot or Astrology if they aren't for you. Pick a style (Pixel, Plain,
-  Paper, Soft, or the desktop's own corners and font), pixel or line pictures, and the size
-  of everything. Colors follow the desktop, one of two dozen themes, or a
-  color wheel. Eleven title fonts, each with a text font that goes with it. The desktop
-  itself is never changed. Kept in `~/.config/almanac/look.json`.
+- **Night sky:** a dome you look around in. Drag to turn, scroll to zoom, and click or search
+  for a star, planet or constellation to follow it through the night; click empty sky to let go.
+  A compass shows where you face. **Immerse** puts it on the whole screen, and **Circle** is the round chart held
+  overhead. Planet times, meteor showers and eclipses use your computer's time zone. While a
+  shower is on, a lit box marks where its meteors seem to come from; the streaks there are for show.
 
-![Garden](docs/garden.png)
+### Tarot and astrology
 
-![Animals](docs/animals.png)
+| | |
+|---|---|
+| ![Tarot](docs/tarot.png) **Tarot** | ![Compatibility](docs/charts.png) **Charts** for two |
 
-![Night sky](docs/sky.png)
+- **Tarot:** look through decks. Click a card for its upright and reversed meanings, the
+  story behind it, and the planet, sign or element that goes with it.
+- **Charts:** birth charts for you, your friends and family, and famous people, each with
+  its wheel, planets, houses and what they mean. Compare any two for compatibility: spark, warmth,
+  talk and staying power against random couples, and the links behind it. Charts with
+  a birth time are exact to a few hundredths of a degree.
 
-![Tarot](docs/tarot.png)
+Not for you? Hide either in Settings, and Fishing or Hunting too.
 
-![Compatibility](docs/charts.png)
+### The rest
 
-![Look](docs/look.png)
+- **Dictionary:** what the holidays, moons, stars, animals, plants, signs, planets, houses, cards
+  and garden words mean, by subject or A to Z, each with a link to Wikipedia. **Show a
+  picture** fetches one for an animal or plant; **Always show pictures** starts off.
+- **Settings:** five styles (Pixel, Plain, Paper, Soft, or the desktop's own corners and font), pixel or
+  line pictures, two dozen color themes or a color wheel, eleven title fonts, and the size of
+  everything. The desktop itself is never changed. Kept in `~/.config/almanac/look.json`.
+
+| | |
+|---|---|
+| ![Settings](docs/settings.png) | ![Today in a light theme](docs/light.png) |
+
+The pictures show an invented person in Portland, Oregon, in the Everforest and Flexoki Light themes.
 
 It is in English for now. Every text goes through a catalog, so another language is one
 file in `src/i18n`, named by its code and listed in `src/resources.qrc`.
@@ -79,6 +99,7 @@ page for the horoscope's look. Without Omarchy none of that shows.
 | , | Settings |
 | B | Sidebar with or without names |
 | / | Look something up in the dictionary |
+| J | The journal |
 | I | More about the holiday |
 | ↑ ↓ | Another deck, chart, word or night |
 | C | One chart, or two compared |

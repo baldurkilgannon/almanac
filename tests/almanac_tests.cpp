@@ -2080,6 +2080,10 @@ export function riseChecks() {
         QVERIFY(cool["days"].toInt() > 6 && cool["why"].toString() == "cool");
         QVERIFY(wet["days"].toInt() > 4 && wet["why"].toString() == "rain");
         QVERIFY(!due(plant("bed", 3, 0), days(-7, 6, 1, 0)).contains("date"));
+        // Rain after it had dried out is a watering too, and weeks without a figure are like the known ones.
+        QVERIFY(due(plant("bed", 1, 20), days(-7, 6, 8, 7))["days"].toInt() > 0);
+        QCOMPARE(due(plant("bed", 1, 20), days(-7, 6, 23, 0))["days"].toInt(), -10);
+        QVERIFY(due(plant("bed", 1, 14), days(-7, 6, 9, 0))["days"].toInt() > 0);
         // A drizzle changes nothing, nor does any weather indoors or for a fixed number of days.
         QCOMPARE(due(plant("bed", 3, 0), days(-7, 6, 23, 1))["days"].toInt(), 4);
         QCOMPARE(due(plant("indoors", 2, 0), days(-7, 6, 34, 20))["days"].toInt(), 9);
