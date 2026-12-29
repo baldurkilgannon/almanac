@@ -714,7 +714,7 @@ private slots:
             QCOMPARE(weather.hours().size(), old ? 0 : 2);
             const auto day = weather.days().first().toMap();
             QCOMPARE(weather.dayName(day.value("date").toDouble(), "yyyy-MM-dd"), QString("2026-03-29"));
-            QCOMPARE(weather.clock(day.value("sunrise").toDouble()), QLocale().toString(QTime(6, 30), QLocale::ShortFormat));
+            QCOMPARE(weather.clock(day.value("sunrise").toDouble()), QLocale().toString(QTime(6, 30), QLocale::ShortFormat).replace(QChar(0x202f), QChar(0xa0)));
             QCOMPARE(weather.updated() == 0, old);
             const auto stamp = [](const QString &iso) { return QDateTime::fromString(iso, Qt::ISODate).toMSecsSinceEpoch(); };
             QCOMPARE(weather.townHour(stamp("2026-03-29T00:30Z")), stamp("2026-03-29T01:00Z"));
@@ -2842,6 +2842,36 @@ QtObject { function check() {
         QCOMPARE(graphs->property("soFar").toDouble(), 8.0);
         QTest::mouseMove(window, QPoint(5, 5));
         QTRY_COMPARE(graphs->property("pointed").toDouble(), 0.0);
+        // Whatever hour is pointed at, nothing around the numbers moves.
+        const QSize usual = window->size();
+        for (const int wide : {760, 900, 1060, 1300}) {
+            window->resize(wide, usual.height());
+            QTRY_COMPARE(window->contentItem()->width(), wide);
+            QTest::qWait(60);
+            const auto places = [&] {
+                QStringList list;
+                std::function<void(QQuickItem *)> look_ = [&](QQuickItem *at) {
+                    if (at->property("legend").toBool())
+                        list << QString("%1 %2 %3").arg(at->mapToItem(graphs, {0, 0}).x()).arg(at->mapToItem(graphs, {0, 0}).y()).arg(at->height());
+                    for (auto *child : at->childItems())
+                        look_(child);
+                };
+                look_(graphs);
+                return list << QString::number(graphs->height());
+            };
+            graphs->setProperty("pointed", 0);
+            QTest::qWait(30);
+            const QStringList still = places();
+            QVERIFY(still.size() > 4);
+            for (const auto &hour : graphs->property("hours").toList()) {
+                graphs->setProperty("pointed", hour.toMap()["time"]);
+                QCoreApplication::processEvents();
+                QTest::qWait(1);
+                QCOMPARE(places(), still);
+            }
+        }
+        graphs->setProperty("pointed", 0);
+        window->resize(usual);
         click("day.0");
         QObject *closer = window->findChild<QObject *>("dayWeather");
         QTRY_VERIFY(closer->property("opened").toBool());

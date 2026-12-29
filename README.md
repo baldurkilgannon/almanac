@@ -15,6 +15,16 @@ what you turn on: [what it asks for](#what-is-sent-where).
 | ![Animals](docs/animals.png) **Animals** seen around your town this month | ![Journal](docs/journal.png) **Journal** of what you saw, when and where |
 | ![Fishing](docs/fishing.png) **Fishing** with light, feeding times and tides | ![Night sky](docs/sky.png) **Night sky** all round you |
 
+## Install
+
+Almanac runs on any Linux desktop with [Flatpak](https://flathub.org/setup) and Flathub. Download
+`almanac.flatpak` from the [latest release](https://github.com/baldurkilgannon/almanac/releases/latest), and then:
+
+    flatpak install --user almanac.flatpak
+
+The first time, Flatpak also fetches Qt, which is a large download. Almanac is then in your app
+menu. A new version is installed the same way, over the old one. Or [build it yourself](#build).
+
 ## What is in it
 
 ### Outdoors
@@ -195,7 +205,7 @@ with memory checks, in `build/asan`. Installing also puts the cards, towns and t
     bin/flatpak
     flatpak install --user build/flatpak/almanac.flatpak
 
-One file that runs on any Linux desktop with Flatpak and brings its own Qt. Building it
+This builds the file to [install](#install). Building it
 needs `flatpak`, `flatpak-builder` and [Flathub](https://flathub.org/setup) for the runtime.
 Its settings, journal and plants are in `~/.var/app/io.github.baldurkilgannon.Almanac`, apart from those of
 an Almanac installed another way.

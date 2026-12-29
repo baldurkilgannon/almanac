@@ -106,6 +106,8 @@ ColumnLayout {
         property var scale: null
         property bool arrows: false
         property string extra: ""
+        // All that `extra` may say.
+        property var extras: []
 
         readonly property var known: series.filter(s => root.hours.some(h => h[s.key] !== undefined))
         readonly property var span: {
@@ -124,6 +126,9 @@ ColumnLayout {
             }
             return { low: low, high: high }
         }
+        function told(key, hour) { return hour[key] === undefined ? "–" : unit.arg(root.number(turn(hour[key]), digits)) }
+        // As wide as the widest of some texts, so that nothing moves as they take turns.
+        function room(texts) { return Math.ceil(Array.from(new Set(texts)).reduce((most, text) => Math.max(most, metrics.advanceWidth(text)), 0)) + 1 }
         // Room for a value over the highest point, and under the lowest.
         readonly property int head: 18
         readonly property int base: tall - (series.some(s => s.mark === "least") ? 18 : 4)
@@ -148,15 +153,17 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 2
 
+        FontMetrics { id: metrics; font: sample.font }
         Flow {
             Layout.fillWidth: true
             spacing: 18
+            Label { id: sample; visible: false; font.pixelSize: 11 }
             Repeater {
                 model: graph.known
                 Row {
                     id: name
+                    readonly property bool legend: true
                     required property var modelData
-                    readonly property var value: root.hour[modelData.key]
                     spacing: 7
                     Row {
                         anchors.verticalCenter: parent.verticalCenter
@@ -167,10 +174,23 @@ ColumnLayout {
                         }
                     }
                     Label { font.pixelSize: 11; opacity: 0.7; text: name.modelData.name }
-                    Label { font.pixelSize: 11; text: name.value === undefined ? "–" : graph.unit.arg(root.number(graph.turn(name.value), graph.digits)) }
+                    Label {
+                        width: graph.room(["–"].concat(root.hours.map(h => graph.told(name.modelData.key, h))))
+                        horizontalAlignment: Text.AlignLeft
+                        font.pixelSize: 11
+                        text: graph.told(name.modelData.key, root.hour)
+                    }
                 }
             }
-            Label { visible: text !== ""; font.pixelSize: 11; opacity: 0.7; text: graph.extra }
+            Label {
+                readonly property bool legend: true
+                visible: graph.extras.length > 0
+                width: graph.room(graph.extras)
+                horizontalAlignment: Text.AlignLeft
+                font.pixelSize: 11
+                opacity: 0.7
+                text: graph.extra
+            }
         }
         Item {
             Layout.fillWidth: true
@@ -327,6 +347,16 @@ ColumnLayout {
                 digits: root.imperial ? 2 : 1
                 unit: root.imperial ? qsTr("%1 in") : qsTr("%1 mm")
                 extra: isNaN(root.soFar) ? "" : qsTr("Since midnight: %1").arg(root.rain(root.soFar))
+                extras: {
+                    const list = []
+                    let sum = NaN
+                    for (const h of root.hours) {
+                        if (h.time % 86400000 === 0) sum = 0
+                        sum += h.rain === undefined ? NaN : h.rain
+                        if (!isNaN(sum)) list.push(qsTr("Since midnight: %1").arg(root.rain(sum)))
+                    }
+                    return list
+                }
                 series: [{ key: "rain", name: qsTr("Rain or melted snow each hour"), color: root.blue, kind: "bar", mark: "most" }]
             }
             Graph {
@@ -336,6 +366,7 @@ ColumnLayout {
                 least: 10
                 arrows: true
                 unit: root.imperial ? qsTr("%1 mph") : qsTr("%1 km/h")
+                extras: root.hours.some(h => h.windFrom !== undefined) ? dayWeather.ways.map(way => qsTr("From the %1").arg(way)) : []
                 extra: root.hour.windFrom === undefined ? "" : qsTr("From the %1").arg(dayWeather.ways[Math.round(root.hour.windFrom / 45) % 8])
                 series: [{ key: "gusts", name: qsTr("Gusts"), color: root.faint, kind: "line", mark: "most" },
                          { key: "wind", name: qsTr("Wind"), color: theme.accent, kind: "line" }]

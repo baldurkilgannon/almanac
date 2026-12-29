@@ -70,7 +70,7 @@ Item {
         Saturn: { wiki: "Saturn", text: qsTr("The farthest planet that is easy to see without help. A small telescope shows its rings.") }
     })
 
-    function clock(ms) { return translator.language ? new Date(ms).toLocaleTimeString(Qt.locale(), Locale.ShortFormat) : "" }
+    function clock(ms) { return translator.language ? new Date(ms).toLocaleTimeString(Qt.locale(), Locale.ShortFormat).replace("\u202f", "\u00a0") : "" }
     function day(ms, format) { return translator.language ? new Date(ms).toLocaleString(Qt.locale(), format) : "" }
     function way(angle) { return ways[Math.round(angle / 45) % 8] }
     function bodyName(body) { return glossary.entry("planet." + body.toLowerCase()).name }

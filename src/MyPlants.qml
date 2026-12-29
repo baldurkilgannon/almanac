@@ -214,7 +214,7 @@ ColumnLayout {
         }
         Choice {
             visible: journal.reminding
-            options: [7, 9, 18].map(h => ({ value: h, label: translator.language ? new Date(2027, 0, 1, h).toLocaleTimeString(Qt.locale(), Locale.ShortFormat) : "" }))
+            options: [7, 9, 18].map(h => ({ value: h, label: translator.language ? new Date(2027, 0, 1, h).toLocaleTimeString(Qt.locale(), Locale.ShortFormat).replace("\u202f", "\u00a0") : "" }))
             value: journal.hour
             onChosen: to => journal.remind(true, to)
         }

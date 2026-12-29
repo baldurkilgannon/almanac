@@ -343,7 +343,8 @@ double Weather::real(double wallMs) const {
 }
 
 QString Weather::clock(double ms) const {
-    return QLocale().toString(QDateTime::fromMSecsSinceEpoch(qint64(ms), QTimeZone::UTC).time(), QLocale::ShortFormat);
+    // Few fonts have the thin space some languages put before AM and PM; one borrowed for it makes the line taller.
+    return QLocale().toString(QDateTime::fromMSecsSinceEpoch(qint64(ms), QTimeZone::UTC).time(), QLocale::ShortFormat).replace(QChar(0x202f), QChar(0xa0));
 }
 
 QString Weather::dayName(double ms, const QString &format) const {
