@@ -429,6 +429,11 @@ private slots:
         component.setData("import QtQml\nimport 'qrc:/Year.js' as Year\nQtObject {\n"
                           "function solar(y, l) { return Year.solar(y, l) }\n"
                           "function wheel(now, south) { return Year.wheel(now, south).map(p => p.key).join(' ') }\n"
+                          "function holidays(y, country) { return Year.holidays(y, country).map(h => h.key + (new Date(h.ms).getMonth() + 1) + '/' + new Date(h.ms).getDate()).join(' ') }\n"
+                          "function shown(now, show) { return Year.upcoming(now, false, 500, show, 'US').map(e => e.kind).join(' ') }\n"
+                          "function round(now, show) { let e = { key: 'none', ms: now }; const keys = [];\n"
+                          "  for (let i = 0; i < 60; ++i) { const n = Year.beside(e, 1, false, show, 'US'); if (Year.beside(n, -1, false, show, 'US').key !== e.key && i) return 'stuck at ' + n.key; e = n; keys.push(n.key) } return keys.join(' ') }\n"
+                          "function month(from, to) { const d = Year.byDay(from, to, false, 'both', 'US'); return Object.keys(d).map(k => k + ':' + d[k].map(e => e.key).join('+')).join(' ') }\n"
                           "function coming(now, south) { return Year.upcoming(now, south, 40).map(e => e.key + new Date(e.ms).getDate()).join(' ') }\n}", {});
         std::unique_ptr<QObject> year(component.create());
         QVERIFY2(year, qPrintable(component.errorString()));
@@ -464,6 +469,35 @@ private slots:
         const QString north = call("coming", now, false).toString(), south = call("coming", now, true).toString();
         QVERIFY2(north.contains("harvest15") && north.contains("samhain31 allHallows1 allSouls2 martinmas11"), qPrintable(north));
         QVERIFY2(!south.contains("harvest") && south.contains("beltane31 allHallows1"), qPrintable(south));
+
+        // Holidays that move, in years whose dates are known.
+        const struct { int year; const char *country, *days; } moving[] = {
+            {2027, "US", "kingDay1/18 presidentsDay2/15 easter3/28 goodFriday3/26 mothersDay5/9 memorialDay5/31 fathersDay6/20 laborDay9/6 columbusDay10/11 thanksgiving11/25"},
+            {2026, "US", "easter4/5 memorialDay5/25 thanksgiving11/26"},
+            {2038, "US", "easter4/25"},
+            {2008, "GB", "easter3/23 motheringSunday3/2 fathersDay6/15 boxingDay12/26"},
+            {2027, "CA", "victoriaDay5/24 thanksgiving10/11 canadaDay7/1"},
+            {2026, "CA", "victoriaDay5/18"},
+            {2027, "AU", "mothersDay5/9 fathersDay9/5 anzacDay4/25"},
+            {2027, "DK", "workersDay5/1 christmas12/25"}};
+        for (const auto &m : moving) {
+            const QStringList there = call("holidays", m.year, m.country).toString().split(' ');
+            for (const QString &day : QString(m.days).split(' '))
+                QVERIFY2(there.contains(day), qPrintable(QString::number(m.year) + m.country + day + ": " + there.join(' ')));
+            QCOMPARE(there.filter("independenceDay").isEmpty(), QString(m.country) != "US");
+        }
+        // The calendar has no festivals of the wheel, and the wheel no holidays.
+        const QString plain = call("shown", now, "calendar").toString(), old = call("shown", now, "wheel").toString(), both = call("shown", now, "both").toString();
+        QVERIFY(plain.contains("holiday") && plain.contains("season") && plain.contains("full") && !plain.contains("sabbat") && !plain.contains("feast"));
+        QVERIFY(old.contains("sabbat") && old.contains("feast") && !old.contains("holiday") && !old.contains("season"));
+        QVERIFY(both.contains("sabbat") && both.contains("feast") && both.contains("holiday") && !both.contains("season"));
+        // Stepping gets past days with two, over New Year, and back the same way.
+        const QString steps = call("round", now, "both").toString();
+        QVERIFY2(steps.contains("halloween samhain") && steps.contains("newYearsEve newYear kingDay"), qPrintable(steps));
+        QVERIFY(!call("round", now, "calendar").toString().contains("samhain"));
+        const auto start = [](int month) { return double(QDateTime(QDate(2027, month, 1), QTime(0, 0)).toMSecsSinceEpoch()); };
+        const QString october = call("month", start(10), start(11)).toString();
+        QVERIFY2(october.startsWith("11:columbusDay") && october.endsWith("31:halloween+samhain"), qPrintable(october));
     }
 
     void decksDropWhatIsWrong() {
@@ -1699,6 +1733,15 @@ export function riseChecks() {
 
     void stylesFontsAndContents() {
         QTemporaryDir dir;
+        // Settings from before there was a calendar keep the wheel; new ones start without.
+        for (const auto &[text, year] : {std::pair{"{\"zoom\":1}", "wheel"}, {"{\"year\":\"both\"}", "both"}, {"{\"year\":\"moon\"}", "calendar"}, {"", "calendar"}}) {
+            Theme shown;
+            QVERIFY(write(dir.path() + "/year.json", text));
+            Look look(&shown, {dir.path() + "/year.json", {}});
+            QCOMPARE(look.year(), QString(year));
+            look.setYear("nonsense");
+            QCOMPARE(look.year(), QString(year));
+        }
         const Look::Paths paths{dir.path() + "/look.json", {}};
         Theme shown(dir.path());
         {
@@ -1796,6 +1839,7 @@ export function riseChecks() {
                           "g.entries.forEach(e => { if (seen[e.key]) bad.push('twice ' + e.key); seen[e.key] = 1;\n"
                           "  if (!g.groups.some(x => x.key === e.group) || !e.name || !e.wiki || e.text.length < 20) bad.push(e.key) });\n"
                           "Year.upcoming(Date.now(), false, 500).concat(Year.upcoming(Date.now(), true, 500)).forEach(e => { if (!seen[e.key]) bad.push('no ' + e.key) });\n"
+                          "Year.HOLIDAYS.concat(Year.SEASONS.map(s => ({ key: s }))).forEach(h => { if (!seen[h.key]) bad.push('no ' + h.key) });\n"
                           "Tarot.ids().forEach(id => { if (c.about(id).includes('undefined') || c.about(id).length < 40 || c.links(id).some(l => !l.name || !seen[l.key]) || Tarot.article(id).includes('undefined')) bad.push(id) });\n"
                           "return bad.join(', ') }\n"
                           "function links(id) { return c.links(id).map(l => l.name).join(' ') }\n"
@@ -2624,6 +2668,8 @@ QtObject { function check() {
         engine.rootContext()->setContextProperty("tides", &tides);
         engine.rootContext()->setContextProperty("outdoors", &outdoors);
         engine.rootContext()->setContextProperty("journal", &journal);
+        QCOMPARE(look.year(), QString("calendar"));
+        look.setYear("wheel");
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
@@ -2652,6 +2698,37 @@ QtObject { function check() {
         QCOMPARE(sabbat->property("font").value<QFont>().family(), QString("Manaspace"));
         QTest::keyClick(window, Qt::Key_Right);
         QCOMPARE(sabbat->property("text").toString(), QString("Yule"));
+
+        // The same year as a calendar, by click and by key, and both at once.
+        auto *yearWheel = item(window->contentItem(), "yearWheel"), *calendar = item(window->contentItem(), "calendar");
+        QVERIFY(yearWheel->isVisible() && !calendar->isVisible());
+        look.setYear("calendar");
+        QTRY_VERIFY(calendar->isVisible() && !yearWheel->isVisible());
+        QVERIFY(sabbat->property("text").toString() != "Yule");
+        calendar->setProperty("month", 2027 * 12 + 9);
+        QTest::qWait(50);
+        const double high = calendar->height();
+        click("date.31");
+        QTRY_COMPARE(sabbat->property("text").toString(), QString("Halloween"));
+        QTest::keyClick(window, Qt::Key_Right);
+        QVERIFY(sabbat->property("text").toString() != "Halloween");
+        QCOMPARE(calendar->property("month").toInt(), 2027 * 12 + 10);
+        click("monthAfter");
+        QCOMPARE(calendar->property("month").toInt(), 2027 * 12 + 11);
+        QCOMPARE(calendar->height(), high);
+        QTRY_COMPARE(item(window->contentItem(), "month")->property("text").toString(), QString("December 2027"));
+        look.setYear("both");
+        QTRY_VERIFY(calendar->isVisible() && yearWheel->isVisible());
+        calendar->setProperty("month", 2027 * 12 + 9);
+        QTest::qWait(50);
+        click("date.31");
+        QTRY_COMPARE(sabbat->property("text").toString(), QString("Halloween"));
+        click("date.31");
+        QTRY_COMPARE(sabbat->property("text").toString(), QString("Samhain"));
+        look.setYear("wheel");
+        QTRY_VERIFY(!calendar->isVisible());
+        click("wheel.yule");
+        QTRY_COMPARE(sabbat->property("text").toString(), QString("Yule"));
 
         // The holiday explained, and on to the dictionary.
         auto *info = window->findChild<QObject *>("info");
@@ -3170,6 +3247,12 @@ QtObject { function check() {
         QTest::keyClick(window, Qt::Key_Comma);
         QTRY_VERIFY(item(window->contentItem(), "theme.pale-moon"));
         QTest::qWait(100);
+        // The themes are below what to show, so scroll there.
+        QQuickItem *settings = item(window->contentItem(), "theme.pale-moon");
+        while (settings && !settings->property("contentY").isValid())
+            settings = settings->parentItem();
+        QVERIFY(settings);
+        settings->setProperty("contentY", 120);
         click("theme.pale-moon");
         QTRY_COMPARE(theme.accent(), QColor("#aa0000"));
         auto *disk = item(window->contentItem(), "disk");

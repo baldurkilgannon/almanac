@@ -1,0 +1,29 @@
+#!/bin/bash
+# Builds the Arch package in build/arch, in a clean container (podman). From the release's
+# tag on GitHub, whose checksum it writes into build/arch/PKGBUILD, or with --local from this commit.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+out="$root/build/arch"
+version="$(sed -n 's/^pkgver=//p' "$root/arch/PKGBUILD")"
+rm -rf "$out"
+mkdir -p "$out"
+cp "$root/arch/PKGBUILD" "$out/"
+tarball="$out/almanac-$version.tar.gz"
+if [[ ${1:-} == --local ]]; then
+  git -C "$root" archive --prefix="almanac-$version/" -o "$tarball" HEAD
+else
+  curl -fsSL -o "$tarball" "https://github.com/baldurkilgannon/almanac/archive/refs/tags/v$version.tar.gz"
+fi
+sum="$(sha256sum "$tarball" | cut -d' ' -f1)"
+sed -i "/^# Filled in by/d; s/^sha256sums=.*/sha256sums=('$sum')/" "$out/PKGBUILD"
+podman run --rm -v "$out:/out" docker.io/library/archlinux:latest bash -euc '
+  pacman -Syu --noconfirm --needed base-devel cmake namcap qt6-base qt6-declarative qt6-svg >/dev/null 2>&1
+  useradd -m builder
+  cp -r /out /home/builder/almanac && chown -R builder /home/builder/almanac && cd /home/builder/almanac
+  su builder -c "MAKEFLAGS=-j$(nproc) PKGEXT=.pkg.tar.zst makepkg --noconfirm && makepkg --printsrcinfo > .SRCINFO"
+  namcap PKGBUILD almanac-[0-9]*.pkg.tar.zst || true
+  pacman -U --noconfirm almanac-[0-9]*.pkg.tar.zst >/dev/null
+  QT_QPA_PLATFORM=offscreen OMARCHY_LOOK_SCREENSHOT=/tmp/shot.png timeout 30 almanac && test -s /tmp/shot.png && echo "It starts."
+  cp almanac-[0-9]*.pkg.tar.zst .SRCINFO /out/'
+ls -lh "$out"

@@ -2,7 +2,7 @@
 
 The day, the garden, the weather and the sky in one window, for the Linux desktop.
 
-![The Today page: the forecast, the wheel of the year and a Douglas fir in the rain](docs/today.png)
+![The Today page: the forecast, the month with its holidays and a Douglas fir in the rain](docs/today.png)
 
 Pick your town and Almanac tells you what the day is like, what to do in the garden, which
 birds are about, when the tide turns and what is in the sky tonight. No account and no
@@ -23,14 +23,22 @@ Almanac runs on any Linux desktop with [Flatpak](https://flathub.org/setup) and 
     flatpak install --user almanac.flatpak
 
 The first time, Flatpak also fetches Qt, which is a large download. Almanac is then in your app
-menu. A new version is installed the same way, over the old one. Or [build it yourself](#build).
+menu.
+
+On Arch Linux and Omarchy there is a package instead, `almanac-…-x86_64.pkg.tar.zst`:
+
+    sudo pacman -U almanac-*-x86_64.pkg.tar.zst
+
+A new version is installed the same way, over the old one. The two keep their own settings, journal
+and plants. Or [build it yourself](#build).
 
 ## What is in it
 
 ### Outdoors
 
-- **Today:** the next twelve hours and the week, the plants that want water, and the wheel of
-  the year with its eight turning points, feasts and named moons. At the right stands a
+- **Today:** the next twelve hours and the week, the plants that want water, and the year:
+  a month calendar with the holidays of your town's country and the Moon, or the old wheel of the
+  year with its eight festivals and feast days, or both, as you choose in Settings. At the right stands a
   tree that grows round your town, in the season, weather and light there now: 28 kinds, from
   dwarf birch to coconut palm. Solstices and equinoxes are worked out on your computer, to within a couple
   of minutes. South of the equator the wheel turns the other way round.
@@ -92,7 +100,7 @@ Not for you? Hide either in Settings, and Fishing or Hunting too.
 
 | | |
 |---|---|
-| ![Settings](docs/settings.png) | ![Today in a light theme](docs/light.png) |
+| ![Settings](docs/settings.png) | ![Today in a light theme, with the wheel of the year](docs/light.png) |
 
 The pictures show an invented person in Portland, Oregon, in the Everforest and Flexoki Light themes.
 
@@ -117,7 +125,7 @@ page for the horoscope's look. Without Omarchy none of that shows.
 | C | One chart, or two compared |
 | U | Use the deck |
 | L | See the cards one by one, or go back |
-| ← → | Go round the year, through the cards or the night |
+| ← → | Go through the holidays or round the wheel, through the cards or the night |
 | M | The dome on the whole screen; Escape leaves |
 | V | Switch between Dome and Circle |
 | N E S W | Face north, east, south or west |
@@ -199,6 +207,13 @@ with memory checks, in `build/asan`. Installing also puts the cards, towns and t
 `share/almanac`. Reminders need systemd and `notify-send`; saving a weather key needs
 `secret-tool`. Without them the rest works. On Omarchy the bar is set with
 `omarchy bar set`; Almanac never edits its files itself.
+
+## Arch package
+
+    bin/arch
+
+This builds the package for Arch Linux and Omarchy from the release on GitHub, in a clean container
+(it needs `podman`), and puts it in `build/arch`. `bin/arch --local` takes the last commit instead.
 
 ## Flatpak
 

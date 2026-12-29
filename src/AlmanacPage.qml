@@ -4,7 +4,7 @@ import QtQuick.Controls.Material
 import QtQuick.Layouts
 import "Year.js" as Year
 
-// Today, the wheel of the year, and what is coming up.
+// Today, the year as a calendar, a wheel or both, and what is coming up.
 Flickable {
     id: root
 
@@ -12,12 +12,16 @@ Flickable {
     // The hemisphere is the moon plugin's setting.
     readonly property bool south: String(backend.plugins.moon.settings.hemisphere).toLowerCase() === "south"
     readonly property var points: Year.wheel(now, south)
-    readonly property var coming: Year.upcoming(now, south, 9)
-    readonly property var nextPoint: points.reduce((a, b) => b.ms < a.ms ? b : a)
-    // Empty follows the next one.
-    property string picked: ""
-    readonly property string chosen: picked || nextPoint.key
-    readonly property var shown: points.find(p => p.key === chosen)
+    readonly property string show: look.year
+    // Whose holidays: the town's country, or else the computer's.
+    readonly property string country: weather.place.country || Qt.locale().name.split("_")[1] || ""
+    readonly property var coming: Year.upcoming(now, south, 9, show, country)
+    // Null follows the next one.
+    property var picked: null
+    readonly property var shown: picked || Year.upcoming(now, south, 40, show, country).find(Year.isMain)
+    onShowChanged: picked = null
+    onSouthChanged: picked = null
+    onCountryChanged: picked = null
 
     readonly property var names: ({
         yule: { name: qsTr("Yule"), text: qsTr("The winter solstice and the longest night. Evergreens, candles and a log on the fire keep the house bright until the Sun turns back.") },
@@ -30,7 +34,8 @@ Flickable {
         samhain: { name: qsTr("Samhain"), text: qsTr("The last harvest and the old new year. The dark half begins, the dead are remembered, and a place is set for them.") }
     })
 
-    function nameOf(event) { return event.kind === "sabbat" ? names[event.key].name : glossary.entry(event.key).name }
+    function about(event) { return event.kind === "sabbat" ? names[event.key] : glossary.entry(event.key) }
+    function nameOf(event) { return about(event).name }
     // The holiday or moon in a box, with its day.
     function explain(event) { info.show(event.key, date(event.ms, "d MMMM yyyy") + ", " + wait(event.ms)) }
     // Reading the language makes dates follow a switch.
@@ -40,8 +45,13 @@ Flickable {
         return days === 0 ? qsTr("today") : days === 1 ? qsTr("tomorrow") : qsTr("in %Ln days", "", days)
     }
     function step(by) {
-        const at = points.findIndex(p => p.key === chosen)
-        picked = points[(at + by + 8) % 8].key
+        if (show === "wheel") {
+            const at = points.findIndex(p => p.key === shown.key)
+            picked = points[(at + by + 8) % 8]
+            return
+        }
+        picked = Year.beside(shown, by, south, show, country)
+        month.turnTo(picked.ms)
     }
 
     contentHeight: column.implicitHeight + 56
@@ -135,19 +145,42 @@ Flickable {
             rowSpacing: 12
             columns: column.width < 620 ? 1 : 2
 
+            MonthCalendar {
+                id: month
+                objectName: "calendar"
+                visible: root.show !== "wheel"
+                Layout.preferredWidth: 380
+                Layout.minimumWidth: Math.min(380, column.width)
+                Layout.alignment: Qt.AlignTop
+                now: root.now
+                south: root.south
+                show: root.show
+                country: root.country
+                chosen: root.shown
+                onPicked: event => root.picked = event
+            }
             YearWheel {
+                objectName: "yearWheel"
+                visible: root.show !== "calendar"
+                // With both, what is picked stands between them, or beside the two.
+                Layout.row: root.show !== "both" ? 0 : parent.columns === 1 ? 2 : 1
+                Layout.column: 0
                 Layout.preferredWidth: 380
                 Layout.preferredHeight: 380
                 now: root.now
                 points: root.points
                 names: root.names
-                chosen: root.chosen
-                onPicked: key => root.picked = key
+                chosen: root.shown.kind === "sabbat" ? root.shown.key : ""
+                onPicked: key => { root.picked = root.points.find(p => p.key === key); month.turnTo(root.picked.ms) }
             }
             ColumnLayout {
+                Layout.row: parent.columns === 1 ? 1 : 0
+                Layout.column: parent.columns === 1 ? 0 : 1
+                Layout.rowSpan: parent.columns === 2 && root.show === "both" ? 2 : 1
+                Layout.alignment: root.show === "wheel" ? Qt.AlignVCenter : Qt.AlignTop
                 Layout.fillWidth: true
                 spacing: 10
-                Title { objectName: "sabbat"; Layout.fillWidth: true; text: root.names[root.chosen].name }
+                Title { objectName: "sabbat"; Layout.fillWidth: true; text: root.nameOf(root.shown) }
                 Label {
                     objectName: "sabbatDate"
                     Layout.fillWidth: true
@@ -161,11 +194,12 @@ Flickable {
                     horizontalAlignment: Text.AlignLeft
                     wrapMode: Text.Wrap
                     lineHeight: 1.25
-                    text: root.names[root.chosen].text
+                    textFormat: Text.PlainText
+                    text: root.about(root.shown).text
                 }
                 PixelButton {
                     objectName: "moreAbout"
-                    text: qsTr("More about %1").arg(root.names[root.chosen].name)
+                    text: qsTr("More about %1").arg(root.nameOf(root.shown))
                     onClicked: root.explain(root.shown)
                 }
             }
@@ -195,7 +229,7 @@ Flickable {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignLeft
                         text: root.nameOf(line.modelData)
-                        color: line.modelData.kind === "sabbat" ? theme.accent : theme.foreground
+                        color: Year.isMain(line.modelData) ? theme.accent : theme.foreground
                         font.underline: over.hovered
                         elide: Text.ElideRight
                     }

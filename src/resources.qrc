@@ -28,6 +28,7 @@
         <file alias="MoonPage.qml">MoonPage.qml</file>
         <file alias="AlmanacPage.qml">AlmanacPage.qml</file>
         <file alias="YearWheel.qml">YearWheel.qml</file>
+        <file alias="MonthCalendar.qml">MonthCalendar.qml</file>
         <file alias="Title.qml">Title.qml</file>
         <file>WeatherPage.qml</file>
         <file>Radar.qml</file>

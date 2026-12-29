@@ -51,7 +51,7 @@ int main(int argc, char *argv[]) {
         return withoutWindow(argc, argv, true);
     QGuiApplication app(argc, argv);
     app.setApplicationName("almanac");
-    app.setApplicationVersion("0.1.0");
+    app.setApplicationVersion(ALMANAC_VERSION);
 
     // Matches the window to almanac.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers

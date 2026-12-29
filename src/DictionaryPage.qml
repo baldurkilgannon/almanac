@@ -9,8 +9,9 @@ Item {
 
     readonly property bool typing: field.activeFocus
     property bool byLetter: false
-    property string chosen: "wheel"
+    property string chosen: ""
     readonly property var hidden: (look.tarot ? [] : ["tarot", "card"]).concat(look.astrology ? [] : ["sign", "planet", "house", "aspect", "chart"])
+        .concat(look.year === "calendar" ? ["wheel", "feast"] : look.year === "wheel" ? ["holiday"] : [])
     readonly property var all: glossary.entries.concat(look.tarot ? cards.entries() : []).filter(e => !hidden.includes(e.group))
     readonly property var entry: all.find(e => e.key === chosen) || all[0]
     readonly property var matching: {

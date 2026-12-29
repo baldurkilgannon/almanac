@@ -129,6 +129,17 @@ Flickable {
         }
         Text_ { opacity: 0.65; text: qsTr("Turning one off hides it here. Nothing is deleted.") + (backend.omarchy ? " " + qsTr("The desktop's bar doesn't change.") : "") }
 
+        Setting {
+            name: qsTr("The year")
+            about: qsTr("Holidays on a month calendar, the wheel of the year with its old festivals, or both")
+            Choice {
+                objectName: "year"
+                options: [{ value: "calendar", label: qsTr("Calendar") }, { value: "wheel", label: qsTr("Wheel") }, { value: "both", label: qsTr("Both") }]
+                value: look.year
+                onChosen: value => look.year = value
+            }
+        }
+
         // With the bar's horoscope these are on its page.
         Setting {
             objectName: "ownWheel"

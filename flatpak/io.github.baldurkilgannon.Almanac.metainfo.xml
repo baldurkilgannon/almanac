@@ -34,6 +34,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.0" date="2026-12-28">
+      <description>
+        <p>The year as a month calendar with the holidays of your country, as the wheel of the year, or both.</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-28"/>
   </releases>
 </component>

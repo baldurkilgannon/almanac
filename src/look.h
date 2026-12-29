@@ -35,6 +35,8 @@ class Look : public QObject {
     Q_PROPERTY(bool astrology READ astrology WRITE setAstrology NOTIFY contentsChanged)
     Q_PROPERTY(bool fishing READ fishing WRITE setFishing NOTIFY contentsChanged)
     Q_PROPERTY(bool hunting READ hunting WRITE setHunting NOTIFY contentsChanged)
+    // How Today tells the year: calendar, wheel or both.
+    Q_PROPERTY(QString year READ year WRITE setYear NOTIFY contentsChanged)
     // The sidebar shows only its pictures.
     Q_PROPERTY(bool alwaysPictures READ alwaysPictures WRITE setAlwaysPictures NOTIFY alwaysPicturesChanged)
     Q_PROPERTY(bool skyDome READ skyDome WRITE setSkyDome NOTIFY skyDomeChanged)
@@ -91,6 +93,8 @@ public:
     void setFishing(bool on);
     bool hunting() const { return m_hunting; }
     void setHunting(bool on);
+    QString year() const { return m_year; }
+    void setYear(const QString &year);
 
     // Reads the installed themes again.
     Q_INVOKABLE void refresh();
@@ -121,7 +125,7 @@ private:
     bool m_alwaysPictures = false;
     bool m_skyDome = true;
     bool m_tarot = true, m_astrology = true, m_fishing = true, m_hunting = true;
-    QString m_style = "pixel", m_pictures;
+    QString m_style = "pixel", m_pictures, m_year = "calendar";
     double m_zoom = 1;
     QHash<QString, QColor> m_own;
     QString m_titleFont = titleFonts().first();

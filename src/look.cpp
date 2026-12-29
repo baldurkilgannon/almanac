@@ -16,6 +16,7 @@ namespace {
 const QStringList roles{"accent", "background", "foreground"};
 
 // Each style, with the title font it suggests.
+const QStringList years{"calendar", "wheel", "both"};
 const QMap<QString, QString> styles{{"pixel", "Manaspace"}, {"plain", "Inter"}, {"paper", "IM FELL English"}, {"soft", "Nunito"}, {"desktop", "monospace"}};
 const QStringList pictureSets{"", "pixel", "line"};
 const QList<double> zooms{1, 1.2, 1.4};
@@ -59,6 +60,9 @@ void Look::load() {
     m_astrology = saved.value("astrology").toBool(true);
     m_fishing = saved.value("fishing").toBool(true);
     m_hunting = saved.value("hunting").toBool(true);
+    // Before there was a choice it was the wheel, so whoever had settings then keeps it.
+    if (const QString year = saved.value("year").toString(saved.isEmpty() ? "calendar" : "wheel"); years.contains(year))
+        m_year = year;
     if (const QString style = saved.value("style").toString(); styles.contains(style))
         m_style = style;
     if (const QString set = saved.value("pictures").toString(); pictureSets.contains(set))
@@ -108,6 +112,7 @@ void Look::save() {
     settings.insert("astrology", m_astrology);
     settings.insert("fishing", m_fishing);
     settings.insert("hunting", m_hunting);
+    settings.insert("year", m_year);
     settings.insert("style", m_style);
     settings.insert("pictures", m_pictures);
     settings.insert("zoom", m_zoom);
@@ -269,6 +274,14 @@ void Look::setHunting(bool on) {
     if (on == m_hunting)
         return;
     m_hunting = on;
+    m_saving.start();
+    emit contentsChanged();
+}
+
+void Look::setYear(const QString &year) {
+    if (year == m_year || !years.contains(year))
+        return;
+    m_year = year;
     m_saving.start();
     emit contentsChanged();
 }
