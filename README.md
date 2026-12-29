@@ -15,6 +15,10 @@ what you turn on: [what it asks for](#what-is-sent-where).
 | ![Animals](docs/animals.png) **Animals** seen around your town this month | ![Journal](docs/journal.png) **Journal** of what you saw, when and where |
 | ![Fishing](docs/fishing.png) **Fishing** with light, feeding times and tides | ![Night sky](docs/sky.png) **Night sky** all round you |
 
+**On this page:** [What it stands for](#what-it-stands-for) · [Install](#install) · [The first start](#the-first-start) ·
+[What is in it](#what-is-in-it) · [Good to know](#good-to-know) · [Shortcuts](#shortcuts) · [What is sent where](#what-is-sent-where) ·
+[Build](#build) · [Credits and license](#credits-and-license)
+
 ## What it stands for
 
 - **It's free,** with no ads, no accounts and nothing to buy.
@@ -25,37 +29,36 @@ what you turn on: [what it asks for](#what-is-sent-where).
 
 ## Install
 
-### Windows 10 and 11 (64-bit)
+Everything is on the [latest release](https://github.com/baldurkilgannon/almanac/releases/latest):
 
-Run `Almanac-Setup.exe`. It puts Almanac in your Start menu and installs it just for you,
-in `%LOCALAPPDATA%\Programs\Almanac`. Or unpack `Almanac-Portable.zip` and open
-`almanac.exe` in the folder. Keep the files beside it.
+| You have | Download | Then |
+| --- | --- | --- |
+| Windows 10 or 11, 64-bit | `Almanac-Setup.exe` | Open it. Almanac is then in the Start menu. |
+| Windows, without installing | `Almanac-Portable.zip` | Unpack it and open `almanac.exe` in the folder. |
+| Ubuntu, Fedora or any Linux with [Flatpak](https://flathub.org/setup) and Flathub | `almanac.flatpak` | `flatpak install --user almanac.flatpak` |
+| Arch Linux or Omarchy | `almanac-…-x86_64.pkg.tar.zst` | `sudo pacman -U almanac-*-x86_64.pkg.tar.zst` |
 
-Both use the same settings, journal, decks and other files in `%APPDATA%\Almanac`.
-The cache is in `%LOCALAPPDATA%\Almanac`. These take the place of the Linux folders
-named below. Weather keys go in Windows Credential Manager.
+A new version is installed the same way, over the old one. Your settings, journal and plants stay.
+`SHA256SUMS` on the same page lets you check a download. Or [build it yourself](#build).
 
-While there's a reminder, a second Almanac waits without a window and starts again
-when you sign in. If you move the portable copy, open it once in its new place.
-Close Almanac before updating or uninstalling. Uninstalling stops reminders and
-leaves your files alone.
+**On Windows** the installer isn't signed, so Windows may warn that it doesn't know who made it: choose More info, then
+Run anyway. It installs just for you, in `%LOCALAPPDATA%\Programs\Almanac`. Both downloads use the
+same files in `%APPDATA%\Almanac`, with the cache in `%LOCALAPPDATA%\Almanac`; these take the place
+of the Linux folders named below. Weather keys go in Windows Credential Manager. While there's a
+reminder, a second Almanac waits without a window and starts again when you sign in. If you move the
+portable copy, open it once in its new place. Close Almanac before updating or uninstalling.
+Uninstalling stops reminders and leaves your files alone.
 
-### Linux
+**With Flatpak** the first install also fetches Qt, which is a large download. The Flatpak and the Arch
+package each keep their own settings, journal and plants.
 
-Almanac runs on any Linux desktop with [Flatpak](https://flathub.org/setup) and Flathub. Download
-`almanac.flatpak` from the [latest release](https://github.com/baldurkilgannon/almanac/releases/latest), and then:
+## The first start
 
-    flatpak install --user almanac.flatpak
+![The first of four steps: style, size and colors](docs/setup.png)
 
-The first time, Flatpak also fetches Qt, which is a large download. Almanac is then in your app
-menu.
-
-On Arch Linux and Omarchy there is a package instead, `almanac-…-x86_64.pkg.tar.zst`:
-
-    sudo pacman -U almanac-*-x86_64.pkg.tar.zst
-
-A new version is installed the same way, over the old one. The two keep their own settings, journal
-and plants. Or [build it yourself](#build).
+Four short steps: how it looks, your town, what to show, and which extra lookups you want. Those are all
+off until you turn them on, and each says what it sends. You can skip the setup, change every answer later,
+or run it again from Settings.
 
 ## What is in it
 
@@ -135,12 +138,6 @@ file in `src/i18n`, named by its code and listed in `src/resources.qrc`.
 On [Omarchy](https://omarchy.org) it also follows the desktop's theme as it changes, uses
 its town if you say so, and sets the tarot, horoscope and moon plugins on the bar, with a
 page for the horoscope's look. Without Omarchy none of that shows.
-
-## The first start
-
-Four short steps: how it looks, your town, what to show, and which extra lookups you want. Those are all
-off until you turn them on, and each says what it sends. You can skip the setup, change every answer later,
-or run it again from Settings.
 
 ## Good to know
 
@@ -296,7 +293,7 @@ It can't reach systemd, so it keeps its own reminders in `reminders.json`: a sec
 without a window waits until each has been shown and then leaves. Desktops that let apps start at
 login, such as GNOME and KDE, start it again after a restart; on others, open Almanac once.
 
-## Credits
+## Credits and license
 
 - Titles: [Manaspace](https://zone38.net/font/) by codeman38, after the lettering in *Secret of Mana*.
 - Text: [Departure Mono](https://departuremono.com) by Helena Zhang, SIL Open Font License.
