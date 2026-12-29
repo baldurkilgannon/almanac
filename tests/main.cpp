@@ -92,7 +92,7 @@ int main(int argc, char **argv) {
         QStringList words{app.arguments().first()};
         words += options;
         if (const auto at = words.indexOf("-o") + 1; at > 0 && at < words.size() && !words[at].startsWith('-'))
-            words[at].replace(QRegularExpression("(\\.\\w+)?(,\\w+)?$"), "-" + part.name + "\\1\\2");
+            words[at].insert(QRegularExpression("(\\.\\w+)?(,\\w+)?$").match(words[at]).capturedStart(), "-" + part.name);
         words += chosen[part.name];
         const std::unique_ptr<QObject> tests(part.make());
         failed += QTest::qExec(tests.get(), words);
