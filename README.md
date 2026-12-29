@@ -15,6 +15,14 @@ what you turn on: [what it asks for](#what-is-sent-where).
 | ![Animals](docs/animals.png) **Animals** seen around your town this month | ![Journal](docs/journal.png) **Journal** of what you saw, when and where |
 | ![Fishing](docs/fishing.png) **Fishing** with light, feeding times and tides | ![Night sky](docs/sky.png) **Night sky** all round you |
 
+## What it stands for
+
+- **It's free,** with no ads, no accounts and nothing to buy.
+- **It collects nothing.** There is no Almanac server, and no statistics or crash reports are sent. Your
+  journal, plants, charts and settings never leave your computer.
+- **It says what it asks for.** [Every service it can contact](#what-is-sent-where) is listed with what it is
+  sent, and a test fails if the code can reach one that isn't on the list.
+
 ## Install
 
 ### Windows 10 and 11 (64-bit)
@@ -128,6 +136,23 @@ On [Omarchy](https://omarchy.org) it also follows the desktop's theme as it chan
 its town if you say so, and sets the tarot, horoscope and moon plugins on the bar, with a
 page for the horoscope's look. Without Omarchy none of that shows.
 
+## The first start
+
+Four short steps: how it looks, your town, what to show, and which extra lookups you want. Those are all
+off until you turn them on, and each says what it sends. You can skip the setup, change every answer later,
+or run it again from Settings.
+
+## Good to know
+
+Almanac is for information and enjoyment, and comes without any warranty, as the [license](LICENSE) says.
+
+- Forecasts, frost dates, tides, feeding times and light are estimates. The real weather and water can differ.
+- It doesn't send storm warnings. In dangerous weather, follow your official weather service.
+- Tides are not for navigation.
+- Before you hunt or fish, check seasons, limits and legal hours with your state or national agency.
+- Look at the Sun only through proper eclipse glasses, and never through binoculars or a telescope.
+- Tarot, horoscopes and birth charts are for fun, not advice.
+
 ## Shortcuts
 
 | Key | What it does |
@@ -178,6 +203,9 @@ make Almanac wait at least 1, 5, 15 and then 60 minutes between attempts. A rate
 constant returns, a failing forecast or archive can start at most
 four times in the first hour, then once an hour. Requests already sent can finish
 in the background. Further sightings requests wait until Animals is back in view.
+
+Every request says it is from Almanac, with its version and the address of this page, so that a service
+can tell who to ask if something is wrong. It says nothing about you.
 
 Pictures use HTTPS, including redirects. Each download is limited to 3 MB.
 Almanac keeps the newest files in `$XDG_CACHE_HOME/almanac/photos` up to 40 MB,
@@ -290,5 +318,7 @@ login, such as GNOME and KDE, start it again after a restart; on others, open Al
 
 The small pictures are drawn by `tools/pixels.py`.
 
-The fonts' licenses are beside them in `src/fonts`. The rest is [MIT](LICENSE), with
-starter files from the Omarchy app templates ([NOTICE](NOTICE)).
+The fonts' licenses are beside them in `src/fonts`. Almanac itself is
+free software under the [GNU General Public License](LICENSE), version 3 or later: use it, change it and share
+it, but whoever passes on a changed version has to share its source under the same terms. 0.1.0 and 0.2.0 were
+under the MIT License. The starter files from the Omarchy app templates still are ([NOTICE](NOTICE)).

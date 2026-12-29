@@ -6,15 +6,9 @@ import QtQuick.Layouts
 Flickable {
     id: root
 
-    readonly property bool typing: field.activeFocus || secret.activeFocus || site.activeFocus || address.activeFocus
+    readonly property bool typing: picker.typing || secret.activeFocus || site.activeFocus || address.activeFocus
     readonly property bool placed: !!weather.place.name
     property bool changing: false
-    function pick(place) {
-        weather.choose(place)
-        field.clear()
-        changing = false
-        field.focus = false
-    }
 
     contentHeight: column.implicitHeight + 56
     boundsBehavior: Flickable.StopAtBounds
@@ -58,7 +52,7 @@ Flickable {
             PixelButton {
                 visible: root.placed
                 text: root.changing ? qsTr("Cancel") : qsTr("Change town")
-                onClicked: { root.changing = !root.changing; if (root.changing) field.forceActiveFocus() }
+                onClicked: { root.changing = !root.changing; if (root.changing) picker.begin() }
             }
         }
 
@@ -67,56 +61,11 @@ Flickable {
             visible: !root.placed || root.changing
             Layout.fillWidth: true
             spacing: 12
-            Text_ {
-                text: qsTr("Search sends the name to Open-Meteo. Picking a town sends its rounded position to the forecast service and to Open-Meteo for frost dates.")
-            }
-            RowLayout {
+            TownPicker {
+                id: picker
                 Layout.fillWidth: true
-                spacing: 12
-                PixelField {
-                    id: field
-                    objectName: "town"
-                    Layout.fillWidth: true
-                    Layout.maximumWidth: 360
-                    maximumLength: 80
-                    placeholderText: qsTr("Town")
-                    font.family: win.font.family
-                    onAccepted: weather.search(text)
-                    Keys.onEscapePressed: { focus = false; root.changing = false }
-                }
-                PixelButton {
-                    text: qsTr("Search")
-                    enabled: field.text.trim().length > 1
-                    onClicked: weather.search(field.text)
-                }
-                PixelButton {
-                    readonly property var known: weather.omarchyPlace()
-                    visible: !!known.name
-                    text: known.name ? qsTr("Use %1").arg(known.name) : ""
-                    onClicked: root.pick(known)
-                }
-                Item { Layout.fillWidth: true }
-            }
-            Text_ {
-                visible: weather.searchFailed
-                text: qsTr("Town search failed. Wait a while and try again.")
-            }
-            Text_ { visible: weather.nothingFound; text: qsTr("No town by that name.") }
-            Repeater {
-                model: weather.found
-                PixelButton {
-                    id: result
-                    required property int index
-                    required property var modelData
-                    objectName: "found." + index
-                    flat: true
-                    contentItem: Label {
-                        textFormat: Text.PlainText
-                        text: result.modelData.name + (result.modelData.region ? "  ·  " + result.modelData.region : "")
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                    onClicked: root.pick(modelData)
-                }
+                onPicked: root.changing = false
+                onCancelled: root.changing = false
             }
             PixelButton {
                 visible: root.placed
@@ -152,6 +101,16 @@ Flickable {
             text: frost && translator.language ? qsTr("Frost on %1: down to %2. Cover anything tender.").arg(weather.dayName(frost.date, "dddd")).arg(dayWeather.degrees(frost.low)) : ""
         }
         Part { source: "qrc:/NextHours.qml" }
+        Text_ {
+            objectName: "warnings"
+            // Thunder, or gusts of a gale, by this time tomorrow.
+            readonly property bool rough: weather.hours.some(h => h.time >= weather.townHour(win.minute) && h.time < weather.townHour(win.minute) + 86400000 && (h.code >= 95 || h.gusts >= 75))
+            visible: root.placed && weather.days.length > 0
+            font.pixelSize: 12
+            opacity: rough ? 1 : 0.65
+            color: rough ? theme.colors.red || theme.accent : theme.foreground
+            text: (rough ? qsTr("Rough weather is possible within a day.") + " " : "") + qsTr("Almanac doesn't send storm warnings. In dangerous weather, follow your official weather service.")
+        }
         GridLayout {
             id: air
             readonly property bool wide: column.width >= 960

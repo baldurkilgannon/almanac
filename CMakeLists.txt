@@ -68,3 +68,7 @@ if(NOT WIN32)
 endif()
 file(GLOB font_licenses CONFIGURE_DEPENDS src/fonts/*-LICENSE.txt)
 install(FILES LICENSE NOTICE ${font_licenses} DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/almanac)
+if(WIN32)
+  # The package brings Qt along.
+  install(FILES windows/Qt-NOTICE.txt windows/Qt-LGPL-3.0.txt DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/almanac)
+endif()

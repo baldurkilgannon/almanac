@@ -39,40 +39,6 @@ Flickable {
         horizontalAlignment: Text.AlignLeft
         wrapMode: Text.Wrap
     }
-    component Swatch: Panel {
-        id: swatch
-        property string slug
-        property string name
-        property color accent
-        property color paper
-        property color ink
-        readonly property bool on: look.theme === slug
-        objectName: "theme." + (slug || "desktop")
-        width: 196
-        height: 62
-        color: paper
-        edge: on ? theme.accent : hover.hovered ? theme.foreground : Qt.alpha(theme.foreground, 0.25)
-        Label {
-            x: 12
-            y: 10
-            width: parent.width - 24
-            text: swatch.name
-            color: swatch.ink
-            elide: Text.ElideRight
-            fontSizeMode: Text.HorizontalFit
-            minimumPixelSize: 9
-        }
-        Row {
-            x: 12
-            y: 38
-            spacing: 4
-            Rectangle { width: 44; height: 10; color: swatch.accent }
-            Rectangle { width: 22; height: 10; color: swatch.ink }
-        }
-        HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: look.theme = swatch.slug }
-    }
-
     ColumnLayout {
         id: column
         x: 28
@@ -90,6 +56,12 @@ Flickable {
                 Text_ { opacity: 0.75; text: qsTr("Only this window changes. Your desktop stays as it is.") }
             }
             PixelButton {
+                objectName: "setupAgain"
+                text: qsTr("Run the setup again")
+                flat: true
+                onClicked: look.started = false
+            }
+            PixelButton {
                 objectName: "resetLook"
                 text: qsTr("Reset the look")
                 enabled: root.changed
@@ -98,47 +70,7 @@ Flickable {
         }
 
         Title { text: qsTr("What to show"); small: true }
-        GridLayout {
-            columns: 2
-            columnSpacing: 24
-            rowSpacing: 0
-            PixelSwitch {
-                objectName: "showTarot"
-                text: qsTr("Tarot")
-                checked: look.tarot
-                onToggled: look.tarot = checked
-            }
-            PixelSwitch {
-                objectName: "showFishing"
-                text: qsTr("Fishing")
-                checked: look.fishing
-                onToggled: look.fishing = checked
-            }
-            PixelSwitch {
-                objectName: "showAstrology"
-                text: qsTr("Astrology: horoscope, birth charts and zodiac signs")
-                checked: look.astrology
-                onToggled: look.astrology = checked
-            }
-            PixelSwitch {
-                objectName: "showHunting"
-                text: qsTr("Hunting")
-                checked: look.hunting
-                onToggled: look.hunting = checked
-            }
-        }
-        Text_ { opacity: 0.65; text: qsTr("Turning one off hides it here. Nothing is deleted.") + (backend.omarchy ? " " + qsTr("The desktop's bar doesn't change.") : "") }
-
-        Setting {
-            name: qsTr("The year")
-            about: qsTr("Holidays on a month calendar, the wheel of the year with its old festivals, or both")
-            Choice {
-                objectName: "year"
-                options: [{ value: "calendar", label: qsTr("Calendar") }, { value: "wheel", label: qsTr("Wheel") }, { value: "both", label: qsTr("Both") }]
-                value: look.year
-                onChosen: value => look.year = value
-            }
-        }
+        Contents { Layout.fillWidth: true }
 
         // With the bar's horoscope these are on its page.
         Setting {
@@ -167,56 +99,7 @@ Flickable {
         }
 
         Title { text: qsTr("Style"); small: true }
-        Flow {
-            Layout.fillWidth: true
-            spacing: 10
-            Repeater {
-                model: [{ key: "pixel", name: qsTr("Pixel"), font: "Manaspace" }, { key: "plain", name: qsTr("Plain"), font: "Inter" },
-                        { key: "paper", name: qsTr("Paper"), font: "IM FELL English" }, { key: "soft", name: qsTr("Soft"), font: "Nunito" },
-                        { key: "desktop", name: qsTr("Same as desktop"), font: "monospace" }]
-                Panel {
-                    id: sample
-                    required property var modelData
-                    objectName: "style." + modelData.key
-                    style: modelData.key
-                    width: 196
-                    height: 104
-                    edge: look.style === modelData.key ? theme.accent : sampleHover.hovered ? theme.foreground : Qt.alpha(theme.foreground, 0.28)
-                    Accessible.role: Accessible.RadioButton
-                    Accessible.name: modelData.name
-                    Accessible.checked: look.style === modelData.key
-                    Label {
-                        x: 14
-                        y: 14
-                        width: parent.width - 28
-                        text: sample.modelData.name
-                        font.family: sample.modelData.font
-                        font.pixelSize: 18
-                        elide: Text.ElideRight
-                        fontSizeMode: Text.HorizontalFit
-                        minimumPixelSize: 9
-                    }
-                    Row {
-                        x: 14
-                        y: 54
-                        spacing: 10
-                        Panel {
-                            style: sample.style
-                            width: 76
-                            height: 34
-                            color: theme.accent
-                            glow: Qt.darker(theme.accent, 1.08)
-                            edge: Qt.darker(theme.accent, 1.3)
-                            reach: 0.3
-                            Label { anchors.centerIn: parent; text: "Aa"; color: theme.accentForeground; font.family: sample.modelData.font }
-                        }
-                        PixelIcon { width: 32; height: 32; picture: "weather_partly"; lines: sample.modelData.key !== "pixel" }
-                    }
-                    HoverHandler { id: sampleHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: look.style = sample.modelData.key }
-                }
-            }
-        }
+        StylePicker { Layout.fillWidth: true }
         RowLayout {
             spacing: 14
             Label { text: qsTr("Pictures"); opacity: 0.75 }
@@ -229,27 +112,7 @@ Flickable {
         }
 
         Title { text: qsTr("Colors"); small: true }
-        Flow {
-            Layout.fillWidth: true
-            spacing: 10
-            Swatch {
-                name: qsTr("Same as desktop")
-                accent: theme.desktop.accent
-                paper: theme.desktop.background
-                ink: theme.desktop.foreground
-            }
-            Repeater {
-                model: look.themes
-                Swatch {
-                    required property var modelData
-                    slug: modelData.slug
-                    name: modelData.name
-                    accent: modelData.accent
-                    paper: modelData.background
-                    ink: modelData.foreground
-                }
-            }
-        }
+        ThemePicker { Layout.fillWidth: true }
 
         Title { text: qsTr("Your own colors"); small: true }
         GridLayout {

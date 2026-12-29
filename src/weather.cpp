@@ -205,7 +205,7 @@ void Weather::search(const QString &text) {
     query.addQueryItem("name", QString::fromUtf8(QUrl::toPercentEncoding(term)));
     query.addQueryItem("count", "6");
     url.setQuery(query);
-    QNetworkReply *reply = m_network.get(QNetworkRequest(url));
+    QNetworkReply *reply = m_network.get(asAlmanac(url));
     limitAnswer(reply, 200000);
     reply->setProperty("term", term);
     m_search = reply;
@@ -302,8 +302,7 @@ void Weather::refresh(bool evenIfFresh) {
 void Weather::ask(Retry &retry, QString &problem, const QUrl &url, qint64 limit, const std::function<bool(const QByteArray &)> &read, bool last) {
     ++m_waiting;
     emit busyChanged();
-    QNetworkRequest request(url);
-    request.setRawHeader("User-Agent", "Weather client");
+    auto request = asAlmanac(url);
     QNetworkReply *reply = m_network.get(request);
     limitAnswer(reply, limit);
     connect(reply, &QNetworkReply::finished, this, [this, reply, read, last, &retry, &problem, round = m_round] {

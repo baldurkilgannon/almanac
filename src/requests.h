@@ -2,9 +2,19 @@
 
 #include <chrono>
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDeadlineTimer>
 #include <QNetworkReply>
+
+// Every request goes out as this: which app and version is asking, and where to
+// reach whoever makes it. Nothing about the user.
+inline QNetworkRequest asAlmanac(const QUrl &url) {
+    QNetworkRequest request(url);
+    request.setHeader(QNetworkRequest::UserAgentHeader,
+                      "Almanac/" + QCoreApplication::applicationVersion() + " (+https://github.com/baldurkilgannon/almanac)");
+    return request;
+}
 
 // Use elapsed time even if the clock is reset between visits.
 class Retry {

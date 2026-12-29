@@ -88,6 +88,7 @@ int main(int argc, char *argv[]) {
     Look look(&theme);
     Backend backend;
     Weather weather;
+    look.meet(weather.place().contains("name"));
     Wildlife wildlife(&weather);
     Tides tides(&weather);
     Reminders reminders;

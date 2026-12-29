@@ -99,6 +99,7 @@ ColumnLayout {
                             required property int index
                             width: 5
                             height: 5
+                            radius: look.style === "soft" ? 2.5 : 0
                             color: index < cell.main.length ? theme.accent : Qt.alpha(theme.foreground, 0.55)
                         }
                     }

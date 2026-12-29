@@ -65,8 +65,7 @@ void Radar::view(bool visible) {
 
 // done says whether the answer was any good.
 void Radar::get(const QUrl &url, const std::function<bool(QByteArray)> &done) {
-    QNetworkRequest request(url);
-    request.setRawHeader("User-Agent", "Weather client");
+    auto request = asAlmanac(url);
     auto reply = m_network.get(request);
     m_reply = reply;
     limitAnswer(reply, 1000000);

@@ -52,6 +52,8 @@ Look::~Look() {
 
 void Look::load() {
     const QJsonObject saved = readObject(m_paths.settings);
+    // Settings from before there was a setup need none.
+    m_started = saved.value("started").toBool(!saved.isEmpty());
     m_narrow = saved.value("narrow").toBool();
     m_alwaysPictures = saved.value("alwaysPictures").toBool();
     m_skyDome = saved.value("skyDome").toBool(true);
@@ -77,6 +79,23 @@ void Look::load() {
         m_titleFont = family;
     if (const QString family = saved.value("textFont").toString(); textFonts().contains(family))
         m_textFont = family;
+}
+
+void Look::setStarted(bool started) {
+    if (started == m_started)
+        return;
+    m_started = started;
+    save();
+    emit startedChanged();
+}
+
+void Look::meet(bool known) {
+    if (m_started || QFile::exists(m_paths.settings))
+        return;
+    m_started = known;
+    // Kept either way, so that a setup closed halfway is there again next time.
+    save();
+    emit startedChanged();
 }
 
 void Look::setAlwaysPictures(bool enabled) {
@@ -106,6 +125,7 @@ void Look::setNarrow(bool narrow) {
 void Look::save() {
     m_saving.stop();
     QJsonObject settings{{"theme", m_theme}, {"narrow", m_narrow}, {"skyDome", m_skyDome}, {"titleFont", m_titleFont}, {"textFont", m_textFont}};
+    settings.insert("started", m_started);
     settings.insert("alwaysPictures", m_alwaysPictures);
     settings.insert("tarot", m_tarot);
     settings.insert("astrology", m_astrology);

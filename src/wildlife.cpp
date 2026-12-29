@@ -89,8 +89,7 @@ void Wildlife::ask(const QString &path, const QList<QPair<QString, QString>> &qu
     for (const auto &[name, value] : query)
         items.addQueryItem(name, value);
     url.setQuery(items);
-    QNetworkRequest request(url);
-    request.setHeader(QNetworkRequest::UserAgentHeader, "Almanac/0.1");
+    auto request = asAlmanac(url);
     ++m_waiting;
     QNetworkReply *reply = m_network.get(request);
     limitAnswer(reply, 8000000);

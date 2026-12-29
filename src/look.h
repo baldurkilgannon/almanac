@@ -37,6 +37,8 @@ class Look : public QObject {
     Q_PROPERTY(bool hunting READ hunting WRITE setHunting NOTIFY contentsChanged)
     // How Today tells the year: calendar, wheel or both.
     Q_PROPERTY(QString year READ year WRITE setYear NOTIFY contentsChanged)
+    // False until the first setup is done or skipped.
+    Q_PROPERTY(bool started READ started WRITE setStarted NOTIFY startedChanged)
     // The sidebar shows only its pictures.
     Q_PROPERTY(bool alwaysPictures READ alwaysPictures WRITE setAlwaysPictures NOTIFY alwaysPicturesChanged)
     Q_PROPERTY(bool skyDome READ skyDome WRITE setSkyDome NOTIFY skyDomeChanged)
@@ -95,6 +97,11 @@ public:
     void setHunting(bool on);
     QString year() const { return m_year; }
     void setYear(const QString &year);
+    bool started() const { return m_started; }
+    void setStarted(bool started);
+    // Whoever has a town from before there was a setup isn't new. Asked at each
+    // start, but only counts while there are no settings at all.
+    void meet(bool known);
 
     // Reads the installed themes again.
     Q_INVOKABLE void refresh();
@@ -109,6 +116,7 @@ signals:
     void alwaysPicturesChanged();
     void skyDomeChanged();
     void contentsChanged();
+    void startedChanged();
     void changed();
 
 private:
@@ -121,6 +129,7 @@ private:
     Paths m_paths;
     QVariantList m_themes;
     QString m_theme;
+    bool m_started = false;
     bool m_narrow = false;
     bool m_alwaysPictures = false;
     bool m_skyDome = true;

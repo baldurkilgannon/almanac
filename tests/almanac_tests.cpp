@@ -16,6 +16,7 @@
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQuickItem>
+#include <QQuickItemGrabResult>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QRegularExpression>
@@ -1323,7 +1324,8 @@ private slots:
         QTRY_COMPARE(ready.size(), 2);
         QCOMPARE(service.asked, QStringList({"/api/rest_v1/page/summary/Test_bird", "/photo"}));
         QCOMPARE(network.sent.first().url().host(), "en.wikipedia.org");
-        QCOMPARE(network.sent.last().rawHeader("User-Agent"), "Almanac/0.1");
+        QVERIFY(network.sent.last().rawHeader("User-Agent").startsWith("Almanac/"));
+        QVERIFY(network.sent.last().rawHeader("User-Agent").endsWith(" (+https://github.com/baldurkilgannon/almanac)"));
         QCOMPARE(ready.first()[2].toString(), "https://en.wikipedia.org/wiki/Bird");
         const auto bytes = QByteArray::fromBase64(ready.first()[1].toByteArray().split(',').last());
         QCOMPARE(QImage::fromData(bytes).size(), QSize(640, 300));
@@ -1806,6 +1808,19 @@ export function riseChecks() {
             look.setYear("nonsense");
             QCOMPARE(look.year(), QString(year));
         }
+        // Only somebody new gets the setup, and one closed halfway comes back.
+        for (const auto &[text, known, started] : {std::tuple{"", false, false}, {"", true, true}, {"{\"zoom\":1}", false, true}, {"{\"started\":false}", true, false}}) {
+            Theme theme;
+            const Look::Paths fresh{dir.path() + "/start.json", {}};
+            QFile::remove(fresh.settings);
+            QVERIFY(!*text || write(fresh.settings, text));
+            Look(&theme, fresh).meet(known);
+            Look look(&theme, fresh);
+            look.meet(true);
+            QCOMPARE(look.started(), started);
+            look.setStarted(true);
+            QVERIFY(Look(&theme, fresh).started());
+        }
         const Look::Paths paths{dir.path() + "/look.json", {}};
         Theme shown(dir.path());
         {
@@ -2160,6 +2175,36 @@ export function riseChecks() {
         QCOMPARE(translator.translate("Main", "%n clips", nullptr, 25), QString("%n клипов"));
         // An untranslated counted string falls back to English, with English rules.
         QCOMPARE(translator.translate("Main", "%n files", nullptr, 21), QString("%n files"));
+    }
+
+    void onlyListedServicesAreAsked() {
+        // The promise in README.md: nothing is contacted that isn't told there. A new
+        // service belongs in this list and in its table, or not in Almanac at all.
+        const QStringList listed{"geocoding-api.open-meteo.com", "api.open-meteo.com", "customer-api.open-meteo.com", "archive-api.open-meteo.com",
+                                 "marine-api.open-meteo.com", "api.openweathermap.org", "api.pirateweather.net", "api.weather.gov", "api.rainviewer.com",
+                                 "api.tidesandcurrents.noaa.gov", "api.inaturalist.org", "www.wikidata.org", "en.wikipedia.org"};
+        const QDir sources(QFileInfo(QFINDTESTDATA("../src/Main.qml")).absolutePath());
+        const auto textOf = [&](const QString &name) {
+            QFile file(sources.filePath(name));
+            return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+        };
+        const QRegularExpression address("\"https?://([^/\"%]+)");
+        QStringList found;
+        for (const QString &name : sources.entryList({"*.cpp", "*.h"})) {
+            const QString text = textOf(name);
+            QVERIFY2(!text.isEmpty(), qPrintable(name));
+            for (const auto &match : address.globalMatch(text))
+                if (!listed.contains(match.captured(1)))
+                    found << name + ": " + match.captured(1);
+            // Each goes out the one way, and says who asks.
+            if (name != "requests.h" && text.contains(QRegularExpression("QNetworkRequest( \\w+)?[({]")))
+                found << name + ": a request of its own";
+        }
+        // Pages ask through those classes only.
+        for (const QString &name : sources.entryList({"*.qml", "*.js", "*.mjs"}))
+            if (const QString text = textOf(name); text.contains("XMLHttpRequest") || text.contains("WebSocket"))
+                found << name + ": asks by itself";
+        QVERIFY2(found.isEmpty(), qPrintable(found.join('\n')));
     }
 
     void englishCatalogListsEveryString() {
@@ -2659,6 +2704,7 @@ QtObject { function check() {
         QCoreApplication::installTranslator(&translator);
         Theme theme(dir.path());
         Look look(&theme, {dir.path() + "/look.json", {}});
+        QVERIFY(!look.started());
         Desktop desktop;
         Backend backend(desktop.paths());
         FakeWeather service;
@@ -2691,6 +2737,14 @@ QtObject { function check() {
             for (QQuickItem *child : at->childItems())
                 search(child);
         };
+        auto *setup = item(window->contentItem(), "setup");
+        QVERIFY(setup && setup->property("item").value<QQuickItem *>());
+        for (int step = 0; step < 4; ++step) {
+            setup->property("item").value<QQuickItem *>()->setProperty("step", step);
+            QTest::qWait(60);
+            search(window->contentItem());
+        }
+        look.setStarted(true);
         const int pages = window->property("pages").toList().size();
         QVERIFY(pages > 8);
         for (int page = 0; page < pages; ++page) {
@@ -2756,7 +2810,6 @@ QtObject { function check() {
         engine.rootContext()->setContextProperty("outdoors", &outdoors);
         engine.rootContext()->setContextProperty("journal", &journal);
         QCOMPARE(look.year(), QString("calendar"));
-        look.setYear("wheel");
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
@@ -2764,6 +2817,53 @@ QtObject { function check() {
         QVERIFY(QTest::qWaitForWindowExposed(window));
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
+
+        // Somebody new gets the setup first, and nothing is asked of anyone by going through it.
+        {
+            auto *setup = item(window->contentItem(), "setup");
+            const auto press = [&](const QString &name) {
+                auto *target = item(setup, name);
+                QVERIFY2(target && target->isVisible(), qPrintable(name));
+                for (QPointF was(-1, -1); was != target->mapToScene({0, 0}); QTest::qWait(25))
+                    was = target->mapToScene({0, 0});
+                QTest::mouseClick(window, Qt::LeftButton, {}, target->mapToScene(QPointF(target->width() / 2, target->height() / 2)).toPoint());
+            };
+            const auto title = [&] { return item(setup, "setupTitle")->property("text").toString(); };
+            QCOMPARE(title(), QString("Welcome to Almanac"));
+            QTest::keyClick(window, Qt::Key_2);
+            QCOMPARE(window->property("page").toInt(), 0);
+            press("style.soft");
+            QTRY_COMPARE(look.style(), QString("soft"));
+            look.reset();
+            QTest::keyClick(window, Qt::Key_Return);
+            QTRY_COMPARE(title(), QString("Where are you?"));
+            press("units.true");
+            QTRY_VERIFY(weather.imperial());
+            press("units.false");
+            press("setupNext");
+            QTRY_COMPARE(title(), QString("What would you like to see?"));
+            press("showHunting");
+            QTRY_VERIFY(!look.hunting());
+            press("showHunting");
+            press("year.wheel");
+            QTRY_COMPARE(look.year(), QString("wheel"));
+            press("setupNext");
+            for (const char *name : {"enableRadar", "animalsNear", "tidesNear", "alwaysPictures"}) {
+                QTRY_VERIFY2(item(setup, name), name);
+                QVERIFY2(!item(setup, name)->property("checked").toBool(), name);
+            }
+            press("animalsNear");
+            QTRY_VERIFY(wildlife.on());
+            press("animalsNear");
+            QTRY_VERIFY(!wildlife.on());
+            press("setupBack");
+            QTRY_COMPARE(title(), QString("What would you like to see?"));
+            press("setupNext");
+            QTRY_COMPARE(title(), QString("What may Almanac look up?"));
+            press("setupNext");
+            QTRY_VERIFY(look.started());
+            QTRY_VERIFY(!setup->property("active").toBool());
+        }
 
         const auto click = [&](const QString &name) {
             auto *target = item(window->contentItem(), name);
@@ -2812,7 +2912,25 @@ QtObject { function check() {
         QTRY_COMPARE(sabbat->property("text").toString(), QString("Halloween"));
         click("date.31");
         QTRY_COMPARE(sabbat->property("text").toString(), QString("Samhain"));
+        // The wheel has its own words beside it, and leaves the calendar's alone.
+        auto *beside = item(window->contentItem(), "wheelsabbat");
+        QTRY_VERIFY(beside->isVisible());
+        QTRY_COMPARE(beside->property("text").toString(), QString("Samhain"));
+        yearWheel->metaObject()->invokeMethod(yearWheel, "picked", Q_ARG(QString, "litha"));
+        QTRY_COMPARE(beside->property("text").toString(), QString("Litha"));
+        QCOMPARE(sabbat->property("text").toString(), QString("Samhain"));
         look.setYear("wheel");
+        // Each style draws the wheel its own way.
+        QList<QImage> faces;
+        for (const char *style : {"soft", "paper", "plain", "pixel"}) {
+            look.setStyle(style);
+            QTest::qWait(120);
+            const auto grab = item(window->contentItem(), "wheelFace")->grabToImage();
+            QSignalSpy ready(grab.data(), &QQuickItemGrabResult::ready);
+            QVERIFY(ready.wait());
+            QVERIFY2(!faces.contains(grab->image()), style);
+            faces << grab->image();
+        }
         QTRY_VERIFY(!calendar->isVisible());
         click("wheel.yule");
         QTRY_COMPARE(sabbat->property("text").toString(), QString("Yule"));
