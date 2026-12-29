@@ -1955,6 +1955,10 @@ export function riseChecks() {
         QCOMPARE(utc("1990-01-01", "", copenhagen), QString("1990-01-01 11:00"));
         // Each town's own noon, 49 minutes before London's.
         QCOMPARE(utc("1850-03-01", "12:00", copenhagen), QString("1850-03-01 11:11"));
+        // New York's clocks changed over in November 1883.
+        const QVariantMap newYork{{"zone", "America/New_York"}, {"latitude", 40.7}, {"longitude", -74.0}};
+        QCOMPARE(utc("1885-06-01", "12:00", newYork), QString("1885-06-01 17:00"));
+        QCOMPARE(utc("1880-06-01", "12:00", newYork), QString("1880-06-01 16:56"));
         // Clocks went from 2 to 3 that night.
         QCOMPARE(utc("2024-03-31", "02:30", copenhagen), QString("zone"));
         QCOMPARE(utc("1990-02-30", "", copenhagen), QString("date"));
@@ -3501,7 +3505,8 @@ QtObject { function check() {
         QTRY_VERIFY(!help->property("visible").toBool());
 
 #if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
-        // Older Qt says this of pages that have not been given a size yet. They are laid out again when shown.
+        // Older Qt says this of layouts that come out the same as on newer Qt, where
+        // any such message still fails this test.
         warnings.removeIf([](const QString &line) { return line.contains("polish loop"); });
 #endif
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
