@@ -152,6 +152,16 @@ Flickable {
             text: frost && translator.language ? qsTr("Frost on %1: down to %2. Cover anything tender.").arg(weather.dayName(frost.date, "dddd")).arg(dayWeather.degrees(frost.low)) : ""
         }
         Part { source: "qrc:/NextHours.qml" }
+        Text_ {
+            objectName: "warnings"
+            // Thunder, or gusts of a gale, by this time tomorrow.
+            readonly property bool rough: weather.hours.some(h => h.time >= weather.townHour(win.minute) && h.time < weather.townHour(win.minute) + 86400000 && (h.code >= 95 || h.gusts >= 75))
+            visible: root.placed && weather.days.length > 0
+            font.pixelSize: 12
+            opacity: rough ? 1 : 0.65
+            color: rough ? theme.colors.red || theme.accent : theme.foreground
+            text: (rough ? qsTr("Rough weather is possible within a day.") + " " : "") + qsTr("Almanac doesn't send storm warnings. In dangerous weather, follow your official weather service.")
+        }
         GridLayout {
             id: air
             readonly property bool wide: column.width >= 960

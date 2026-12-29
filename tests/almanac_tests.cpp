@@ -1262,7 +1262,8 @@ private slots:
         QTRY_COMPARE(ready.size(), 2);
         QCOMPARE(service.asked, QStringList({"/api/rest_v1/page/summary/Test_bird", "/photo"}));
         QCOMPARE(network.sent.first().url().host(), "en.wikipedia.org");
-        QCOMPARE(network.sent.last().rawHeader("User-Agent"), "Almanac/0.1");
+        QVERIFY(network.sent.last().rawHeader("User-Agent").startsWith("Almanac/"));
+        QVERIFY(network.sent.last().rawHeader("User-Agent").endsWith(" (+https://github.com/baldurkilgannon/almanac)"));
         QCOMPARE(ready.first()[2].toString(), "https://en.wikipedia.org/wiki/Bird");
         const auto bytes = QByteArray::fromBase64(ready.first()[1].toByteArray().split(',').last());
         QCOMPARE(QImage::fromData(bytes).size(), QSize(640, 300));
@@ -2093,6 +2094,36 @@ export function riseChecks() {
         QCOMPARE(translator.translate("Main", "%n clips", nullptr, 25), QString("%n клипов"));
         // An untranslated counted string falls back to English, with English rules.
         QCOMPARE(translator.translate("Main", "%n files", nullptr, 21), QString("%n files"));
+    }
+
+    void onlyListedServicesAreAsked() {
+        // The promise in README.md: nothing is contacted that isn't told there. A new
+        // service belongs in this list and in its table, or not in Almanac at all.
+        const QStringList listed{"geocoding-api.open-meteo.com", "api.open-meteo.com", "customer-api.open-meteo.com", "archive-api.open-meteo.com",
+                                 "marine-api.open-meteo.com", "api.openweathermap.org", "api.pirateweather.net", "api.weather.gov", "api.rainviewer.com",
+                                 "api.tidesandcurrents.noaa.gov", "api.inaturalist.org", "www.wikidata.org", "en.wikipedia.org"};
+        const QDir sources(QFileInfo(QFINDTESTDATA("../src/Main.qml")).absolutePath());
+        const auto textOf = [&](const QString &name) {
+            QFile file(sources.filePath(name));
+            return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+        };
+        const QRegularExpression address("\"https?://([^/\"%]+)");
+        QStringList found;
+        for (const QString &name : sources.entryList({"*.cpp", "*.h"})) {
+            const QString text = textOf(name);
+            QVERIFY2(!text.isEmpty(), qPrintable(name));
+            for (const auto &match : address.globalMatch(text))
+                if (!listed.contains(match.captured(1)))
+                    found << name + ": " + match.captured(1);
+            // Each goes out the one way, and says who asks.
+            if (name != "requests.h" && text.contains(QRegularExpression("QNetworkRequest( \\w+)?[({]")))
+                found << name + ": a request of its own";
+        }
+        // Pages ask through those classes only.
+        for (const QString &name : sources.entryList({"*.qml", "*.js", "*.mjs"}))
+            if (const QString text = textOf(name); text.contains("XMLHttpRequest") || text.contains("WebSocket"))
+                found << name + ": asks by itself";
+        QVERIFY2(found.isEmpty(), qPrintable(found.join('\n')));
     }
 
     void englishCatalogListsEveryString() {

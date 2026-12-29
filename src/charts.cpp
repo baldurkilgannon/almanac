@@ -267,8 +267,7 @@ QNetworkReply *Charts::ask(const QList<QPair<QString, QString>> &query) {
     for (const auto &[key, value] : query)
         items.addQueryItem(key, QString::fromUtf8(QUrl::toPercentEncoding(value)));
     url.setQuery(items);
-    QNetworkRequest request(url);
-    request.setHeader(QNetworkRequest::UserAgentHeader, "Almanac/0.1");
+    auto request = asAlmanac(url);
     QNetworkReply *reply = m_network.get(request);
     limitAnswer(reply, 1000000);
     connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);

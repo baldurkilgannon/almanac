@@ -127,9 +127,8 @@ void Photos::finish(const QUrl &key, const QString &source, const QString &artic
 }
 
 void Photos::download(const QUrl &key, const QUrl &url, bool summary, int redirects) {
-    QNetworkRequest request(url);
+    auto request = asAlmanac(url);
     request.setTransferTimeout(20000);
-    request.setHeader(QNetworkRequest::UserAgentHeader, "Almanac/0.1");
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
     request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);

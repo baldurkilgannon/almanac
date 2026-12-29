@@ -168,8 +168,7 @@ void Tides::refresh() {
         query.setQueryItems({{"latitude", at[0]}, {"longitude", at[1]}, {"hourly", "sea_level_height_msl"}, {"timezone", "GMT"}, {"past_days", "1"}, {"forecast_days", "8"}});
     }
     url.setQuery(query);
-    QNetworkRequest request(url);
-    request.setRawHeader("User-Agent", "Weather client");
+    auto request = asAlmanac(url);
     m_busy = true;
     auto *reply = m_network.get(request);
     limitAnswer(reply, 500000);
