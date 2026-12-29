@@ -59,9 +59,9 @@ Item {
             property var from: [0, 0, 1]
             property var to: [0, 0, 1]
             function aim() {
-                const side = Math.random() * 360, start = 8 + Math.random() * 22, long = 7 + start * 0.45
+                const side = Math.random() * 360, start = 8 + Math.random() * 22, length = 7 + start * 0.45
                 from = Sky.beside(root.shower.at, side, start)
-                to = Sky.beside(root.shower.at, side, start + long)
+                to = Sky.beside(root.shower.at, side, start + length)
             }
             Repeater {
                 model: 14

@@ -159,10 +159,9 @@ QVariantMap Charts::moment(const QString &dateText, const QString &timeText, con
     // Before a country set its clocks to one time, each town kept its own.
     bool localMean = moment.timeZoneAbbreviation() == "LMT";
 #ifdef Q_OS_WIN
-    // ICU can give the first offset without calling it LMT. Windows' own
-    // rules may not go back that far. Estimate early dates by longitude.
-    if (date.year() < 1900 && !zone.previousTransition(moment).atUtc.isValid())
-        localMean = localMean || date.year() < 1880 || moment.offsetFromUtc() % 60 != 0;
+    // Windows has no record of when a country set its clocks to one time and
+    // answers with today's offset. Most did so around 1890.
+    localMean = localMean || (date.year() < 1890 && zone.id() != "UTC" && !zone.id().startsWith("Etc/"));
 #endif
     if (moment.isValid() && localMean)
         return {{"ms", double(QDateTime(date, clock, QTimeZone::UTC).toMSecsSinceEpoch()) - place.value("longitude").toDouble() * 240000}};

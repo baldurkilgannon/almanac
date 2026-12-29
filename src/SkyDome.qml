@@ -274,10 +274,10 @@ Item {
             if (root.targetAt) taken.push(bounds(panel))
             for (const label of labels) {
                 ctx.font = label.size + family
-                const long = ctx.measureText(label.text).width
-                let left = label.middle ? label.x - long / 2 : label.x
-                if (label.offset && left + long + 3 > w - side) left -= long + label.offset
-                const box = [left - 3, label.y - label.size, left + long + 3, label.y + 4]
+                const wide = ctx.measureText(label.text).width
+                let left = label.middle ? label.x - wide / 2 : label.x
+                if (label.offset && left + wide + 3 > w - side) left -= wide + label.offset
+                const box = [left - 3, label.y - label.size, left + wide + 3, label.y + 4]
                 if (box[0] < 0 || box[1] < strip || box[2] > w - side || box[3] > h) continue
                 if (taken.some(b => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1])) continue
                 taken.push(box)
