@@ -52,14 +52,14 @@ ApplicationWindow {
     readonly property var tabs: pages.map((p, i) => i).filter(i => wanted(pages[i].key))
     function open(nth) { if (nth < tabs.length) page = tabs[nth] }
     onTabsChanged: if (!wanted(pages[page].key)) page = 0
-    readonly property bool clear: !help.opened && !info.opened && !dayWeather.opened
+    readonly property bool clear: !setup.active && !help.opened && !info.opened && !dayWeather.opened
     readonly property bool onToday: pages[page].key === "almanac" && clear
     readonly property bool onTarot: pages[page].key === "tarot" && clear
     readonly property bool onDictionary: pages[page].key === "dictionary" && clear
     readonly property bool onCharts: pages[page].key === "charts" && clear && !!chartsShown
     // Single keys are letters while something is being typed.
     // Only on the page in view: a field on a hidden one keeps its focus.
-    readonly property bool typing: [weatherPage, garden, dictionary, lookPage].some(p => p.visible && p.typing)
+    readonly property bool typing: setup.active || [weatherPage, garden, dictionary, lookPage].some(p => p.visible && p.typing)
         || [chartsPage, skyPage, fishingPage, huntingPage, moonPage, journalPage].some(p => p.visible && !!p.item && p.item.typing)
     readonly property bool onSky: pages[page].key === "sky" && clear && !!skyPage.item
     readonly property var chartsShown: chartsPage.item
@@ -167,8 +167,19 @@ ApplicationWindow {
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
 
+        // The first start, instead of the pages.
+        Loader {
+            id: setup
+            objectName: "setup"
+            anchors.fill: parent
+            active: !look.started
+            source: "qrc:/Welcome.qml"
+            onActiveChanged: win.page = 0
+        }
+
         RowLayout {
             anchors.fill: parent
+            visible: !setup.active
             spacing: 0
 
             Panel {

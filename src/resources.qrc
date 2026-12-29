@@ -31,6 +31,11 @@
         <file alias="MonthCalendar.qml">MonthCalendar.qml</file>
         <file alias="Title.qml">Title.qml</file>
         <file>WeatherPage.qml</file>
+        <file>Welcome.qml</file>
+        <file>TownPicker.qml</file>
+        <file>StylePicker.qml</file>
+        <file>ThemePicker.qml</file>
+        <file>Contents.qml</file>
         <file>Radar.qml</file>
         <file>Graphs.qml</file>
         <file>DayStrip.qml</file>
