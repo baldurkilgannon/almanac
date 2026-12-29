@@ -557,9 +557,10 @@ void Weather::requestSource(const QString &name, const QString &key, bool testin
         query.addQueryItem("current", "temperature_2m,weather_code,is_day");
         query.addQueryItem("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,"
                                     "apparent_temperature_max,apparent_temperature_min,wind_speed_10m_max,wind_direction_10m_dominant,wind_gusts_10m_max,uv_index_max,sunrise,sunset");
-        query.addQueryItem("hourly", "temperature_2m,weather_code,precipitation_probability,relative_humidity_2m,is_day,wind_speed_10m,wind_direction_10m,pressure_msl,snow_depth");
+        query.addQueryItem("hourly", "temperature_2m,weather_code,precipitation_probability,relative_humidity_2m,is_day,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,snow_depth,"
+                                     "apparent_temperature,dew_point_2m,cloud_cover,precipitation");
         query.addQueryItem("timezone", "auto");
-        query.addQueryItem("forecast_days", "7");
+        query.addQueryItem("forecast_days", "10");
         query.addQueryItem("past_days", "7");
         if (!key.isEmpty()) query.addQueryItem("apikey", encoded);
         url.setQuery(query);

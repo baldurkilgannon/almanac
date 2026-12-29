@@ -187,15 +187,15 @@ struct FakeWeather {
         if (line.contains("bad-key"))
             return R"({"cod":401})";
         if (line.startsWith("/onecall"))
-            return R"({"timezone":"America/New_York","timezone_offset":-18000,"current":{"dt":1767283200,"temp":3,"weather":[{"id":601,"icon":"13d"}]},"hourly":[{"dt":1767283200,"temp":3,"pop":0.4,"wind_speed":10,"weather":[{"id":500,"icon":"10n"}]}],"daily":[{"dt":1767283200,"sunrise":1767270000,"temp":{"min":-2,"max":5},"rain":1.5,"weather":[{"id":804}]}]})";
+            return R"({"timezone":"America/New_York","timezone_offset":-18000,"current":{"dt":1767283200,"temp":3,"weather":[{"id":601,"icon":"13d"}]},"hourly":[{"dt":1767283200,"temp":3,"feels_like":-1,"dew_point":1.5,"clouds":80,"snow":{"1h":0.7},"pop":0.4,"wind_speed":10,"weather":[{"id":500,"icon":"10n"}]}],"daily":[{"dt":1767283200,"sunrise":1767270000,"temp":{"min":-2,"max":5},"rain":1.5,"weather":[{"id":804}]}]})";
         if (line.startsWith("/pirate/"))
-            return R"({"timezone":"America/New_York","offset":-5,"currently":{"time":1767283200,"temperature":3,"icon":"rain"},"hourly":{"data":[{"time":1767283200,"temperature":3,"humidity":0.5,"icon":"partly-cloudy-night"}]},"daily":{"data":[{"time":1767243600,"temperatureMax":5,"temperatureMin":-2,"precipIntensity":0.5,"icon":"snow"}]}})";
+            return R"({"timezone":"America/New_York","offset":-5,"currently":{"time":1767283200,"temperature":3,"icon":"rain"},"hourly":{"data":[{"time":1767283200,"temperature":3,"humidity":0.5,"apparentTemperature":-1,"dewPoint":1.5,"cloudCover":0.8,"precipIntensity":0.2,"icon":"partly-cloudy-night"}]},"daily":{"data":[{"time":1767243600,"temperatureMax":5,"temperatureMin":-2,"precipIntensity":0.5,"icon":"snow"}]}})";
         if (line.startsWith("/points/"))
             return R"({"properties":{"forecast":"https://api.weather.gov/daily","forecastHourly":"https://api.weather.gov/hourly","timeZone":"America/New_York"}})";
         if (line.startsWith("/daily"))
             return R"({"properties":{"periods":[{"startTime":"2026-01-01T06:00:00-05:00","isDaytime":true,"temperature":50,"temperatureUnit":"F","shortForecast":"Mostly Sunny"},{"startTime":"2026-01-01T18:00:00-05:00","isDaytime":false,"temperature":32,"temperatureUnit":"F","shortForecast":"Clear"}]}})";
         if (line.startsWith("/hourly"))
-            return R"({"properties":{"periods":[{"startTime":"2026-01-01T11:00:00-05:00","isDaytime":true,"temperature":41,"temperatureUnit":"F","windSpeed":"5 to 10 mph","windDirection":"S","shortForecast":"Light Rain"}]}})";
+            return R"({"properties":{"periods":[{"startTime":"2026-01-01T11:00:00-05:00","isDaytime":true,"temperature":41,"temperatureUnit":"F","windSpeed":"5 to 10 mph","windDirection":"S","dewpoint":{"unitCode":"wmoUnit:degC","value":2.5},"shortForecast":"Light Rain"}]}})";
         if (line.startsWith("/public/weather-maps.json"))
             return QString(R"({"host":"https://tilecache.rainviewer.com","radar":{"past":[{"time":%1,"path":"/v2/radar/abc123"}]}})").arg(QDateTime::currentSecsSinceEpoch() - 600).toUtf8();
         if (line.startsWith("/v2/radar/")) {
@@ -241,8 +241,8 @@ struct FakeWeather {
                 press << QString::number(1000 + i % 24);
             }
             const QString w = warm.join(',');
-            return QString(R"({"current":{"time":"%1T12:00","temperature_2m":7.5,"weather_code":61},"daily":{"time":[%2],"weather_code":[%3],"temperature_2m_max":[%3],"temperature_2m_min":[%4],"precipitation_sum":[%3],"precipitation_probability_max":[%3],"wind_speed_10m_max":[%3],"wind_direction_10m_dominant":[%3],"sunrise":["%1T08:30"]},"hourly":{"time":[%5],"temperature_2m":[%6],"weather_code":[%6],"precipitation_probability":[%6],"relative_humidity_2m":[%7],"is_day":[%6],"pressure_msl":[%9]},"utc_offset_seconds":%8})")
-                .arg(today.toString(Qt::ISODate), dates.join(','), z, lows.join(','), times.join(','), w, humid.join(','), QString::number(QDateTime::currentDateTime().offsetFromUtc()), press.join(',')).toUtf8();
+            return QString(R"({"current":{"time":"%1T12:00","temperature_2m":7.5,"weather_code":61},"daily":{"time":[%2],"weather_code":[%3],"temperature_2m_max":[%3],"temperature_2m_min":[%4],"precipitation_sum":[%3],"precipitation_probability_max":[%3],"wind_speed_10m_max":[%3],"wind_direction_10m_dominant":[%3],"sunrise":["%1T08:30"]},"hourly":{"time":[%5],"temperature_2m":[%6],"weather_code":[%6],"precipitation_probability":[%6],"relative_humidity_2m":[%7],"is_day":[%6],"pressure_msl":[%9],"cloud_cover":[%7],"precipitation":[%10],"dew_point_2m":[%6]},"utc_offset_seconds":%8})")
+                .arg(today.toString(Qt::ISODate), dates.join(','), z, lows.join(','), times.join(','), w, humid.join(','), QString::number(QDateTime::currentDateTime().offsetFromUtc()), press.join(','), QStringList(times.size(), "2").join(',')).toUtf8();
         }
         // Two years with frost to 10 April and from 20 October.
         for (QDate d(2024, 1, 1); d.year() < 2026; d = d.addDays(1)) {
@@ -775,6 +775,12 @@ private slots:
             QCOMPARE(weather.now()["code"].toInt(), 73);
             QCOMPARE(hour["wind"].toDouble(), 36.0);
             QCOMPARE(hour["chance"].toDouble(), 40.0);
+            const auto graphed = [&](double rain) {
+                const auto first = weather.hours().first().toMap();
+                return first["feels"].toDouble() == -1 && first["dew"].toDouble() == 1.5 && qFuzzyCompare(first["cloud"].toDouble(), 80.0)
+                    && first["rain"].toDouble() == rain;
+            };
+            QVERIFY(graphed(0.7));
             QCOMPARE(QDateTime::fromMSecsSinceEpoch(hour["time"].toLongLong(), QTimeZone::UTC).time(), QTime(11, 0));
             QVERIFY(!day.contains("uv"));
 
@@ -785,6 +791,7 @@ private slots:
             QCOMPARE(day["rain"].toDouble(), 12.0);
             QCOMPARE(day["code"].toInt(), 73);
             QCOMPARE(weather.hours().first().toMap()["humidity"].toDouble(), 50.0);
+            QVERIFY(graphed(0.2));
 
             weather.setSharing(true);
             const QString shared = paths.state + "/weather.json";
@@ -830,6 +837,7 @@ private slots:
         QCOMPARE(capped.days().first().toMap()["high"].toDouble(), 10.0);
         QCOMPARE(capped.days().first().toMap()["low"].toDouble(), 0.0);
         QCOMPARE(capped.now()["windFrom"].toDouble(), 180.0);
+        QCOMPARE(capped.hours().first().toMap()["dew"].toDouble(), 2.5);
         // Outside the US it hands over to Open-Meteo rather than leaving no weather.
         capped.choose({{"name", "Testby"}, {"country", "DK"}, {"latitude", 55}, {"longitude", 11}});
         QTRY_VERIFY(!capped.busy());
@@ -2809,6 +2817,24 @@ QtObject { function check() {
 
         // Twelve hours ahead, then a day closer up, the next one, and back.
         QCOMPARE(item(window->contentItem(), "nextHours")->property("hours").toList().size(), 12);
+        // Graphs of what the forecast has, and nothing for the wind it lacks.
+        for (const char *graph : {"graph.warmth", "graph.sky", "graph.rain", "graph.pressure"})
+            QVERIFY2(item(window->contentItem(), graph)->isVisible(), graph);
+        QVERIFY(!item(window->contentItem(), "graph.wind")->isVisible());
+        auto *graphs = item(window->contentItem(), "graphs");
+        QCOMPARE(graphs->property("days").toList().size(), 7);
+        // Pointing at 03:00 on the second day tells of that hour, and of the day's rain so far.
+        const auto point = [&](double hours) {
+            const double x = graphs->property("gutter").toDouble() + graphs->property("wide").toDouble() * hours / (7 * 24);
+            auto *plot = item(graphs, "plot");
+            QTest::mouseMove(window, plot->mapToScene(QPointF(x, 20)).toPoint());
+        };
+        point(27);
+        QTRY_COMPARE(graphs->property("hour").toMap()["temperature"].toInt(), 3);
+        QVERIFY(graphs->property("pointed").toDouble() > 0);
+        QCOMPARE(graphs->property("soFar").toDouble(), 8.0);
+        QTest::mouseMove(window, QPoint(5, 5));
+        QTRY_COMPARE(graphs->property("pointed").toDouble(), 0.0);
         click("day.0");
         QObject *closer = window->findChild<QObject *>("dayWeather");
         QTRY_VERIFY(closer->property("opened").toBool());

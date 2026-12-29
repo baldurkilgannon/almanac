@@ -31,6 +31,7 @@
         <file alias="Title.qml">Title.qml</file>
         <file>WeatherPage.qml</file>
         <file>Radar.qml</file>
+        <file>Graphs.qml</file>
         <file alias="GardenPage.qml">GardenPage.qml</file>
         <file alias="Forecast.qml">Forecast.qml</file>
         <file alias="LookPage.qml">LookPage.qml</file>

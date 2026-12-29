@@ -56,7 +56,9 @@ static bool meteo(const QJsonObject &root, Forecast &out) {
         if (std::isfinite(code)) hour["code"] = int(code);
         if (std::isfinite(chance)) hour["chance"] = chance;
         if (const auto light = hourNumber("is_day", i); std::isfinite(light)) hour["light"] = light != 0;
-        for (const auto &[name, key] : {std::pair("wind", "wind_speed_10m"), std::pair("windFrom", "wind_direction_10m"), std::pair("pressure", "pressure_msl"), std::pair("snow", "snow_depth")})
+        for (const auto &[name, key] : {std::pair("wind", "wind_speed_10m"), std::pair("windFrom", "wind_direction_10m"), std::pair("pressure", "pressure_msl"), std::pair("snow", "snow_depth"),
+                                        std::pair("humidity", "relative_humidity_2m"), std::pair("feels", "apparent_temperature"), std::pair("dew", "dew_point_2m"),
+                                        std::pair("cloud", "cloud_cover"), std::pair("rain", "precipitation"), std::pair("gusts", "wind_gusts_10m")})
             if (const double value = hourNumber(key, i); std::isfinite(value)) hour[name] = value;
         hours << hour;
     }
@@ -165,6 +167,9 @@ static bool oneCall(const QJsonObject &root, Forecast &out) {
         copy(values, "humidity", row["humidity"], pirate ? 100 : 1);
         copy(values, "uv", row[pirate ? "uvIndex" : "uvi"]);
         copy(values, "pressure", row["pressure"]);
+        copy(values, "feels", row[pirate ? "apparentTemperature" : "feels_like"]);
+        copy(values, "dew", row[pirate ? "dewPoint" : "dew_point"]);
+        copy(values, "cloud", row[pirate ? "cloudCover" : "clouds"], pirate ? 100 : 1);
         if (pirate) {
             copy(values, "rain", row["precipIntensity"]);
             if (icon.endsWith("-night") || icon.endsWith("-day")) values["light"] = icon.endsWith("-day");
@@ -189,6 +194,8 @@ static bool oneCall(const QJsonObject &root, Forecast &out) {
             const auto time = local(row[stamp]);
             if (!daily) {
                 if (!data.contains("temperature")) continue;
+                // OpenWeather leaves out the rain and snow of a dry hour.
+                if (!pirate) data["rain"] = row["rain"].toObject()["1h"].toDouble() + row["snow"].toObject()["1h"].toDouble();
                 data["time"] = wall(time);
                 out.hours << data;
                 continue;
@@ -248,6 +255,9 @@ static bool national(const QJsonObject &root, Forecast &out) {
                 day[light ? "high" : "low"] = temp;
             } else {
                 data["temperature"] = temp;
+                const auto dew = row["dewpoint"].toObject();
+                copy(data, "dew", dew["value"]);
+                if (dew["unitCode"].toString().endsWith("degF") && data.contains("dew")) data["dew"] = (data["dew"].toDouble() - 32) / 1.8;
                 if (row["isDaytime"].isBool()) data["light"] = row["isDaytime"].toBool();
                 if (out.hours.isEmpty()) {
                     out.now = data;

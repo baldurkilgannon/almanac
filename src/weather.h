@@ -37,7 +37,8 @@ class Weather : public QObject {
     // now: { temperature, code, offset (of the town's clock from UTC, seconds) };
     // days: today on, { date, code, high, low, rain, chance } and, where known, feelsHigh,
     // feelsLow, wind, windFrom, gusts, uv, humidity, sunrise, sunset; hours: from the start of
-    // today, { time, temperature, code, chance, light, wind, windFrom, pressure, snow (its depth in metres) }. Times are the town's own clock.
+    // today, { time, temperature, code, chance, light, wind, windFrom, pressure, snow (its depth in metres) }
+    // and, where known, feels, dew, humidity, cloud (percent), rain (that hour's millimetres) and gusts. Times are the town's own clock.
     Q_PROPERTY(QVariantMap now READ now NOTIFY changed)
     Q_PROPERTY(QVariantList days READ days NOTIFY changed)
     Q_PROPERTY(QVariantList hours READ hours NOTIFY changed)

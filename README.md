@@ -24,7 +24,9 @@ what you turn on: [what it asks for](#what-is-sent-where).
   tree that grows round your town, in the season, weather and light there now: 28 kinds, from
   dwarf birch to coconut palm. Solstices and equinoxes are worked out on your computer, to within a couple
   of minutes. South of the equator the wheel turns the other way round.
-- **Weather:** twelve hours, the week (click a day for more), sunrise and sunset, a barometer
+- **Weather:** twelve hours, then ten days (click one for more) over graphs of every hour:
+  temperature, dew point and what it feels like, cloud, humidity, rain, wind and pressure.
+  Point at an hour for its numbers. Sunrise and sunset, a barometer
   that says what its rise or fall usually means, and rain radar if you turn it on. Choose
   the forecast source, keep links to weather sites, and share the forecast with other programs.
 - **Garden:**
@@ -123,7 +125,7 @@ for Search or Enter and need at least two characters. Neither keeps a search his
 | Service | What starts a request and what it sends | What Almanac keeps |
 | --- | --- | --- |
 | [Open-Meteo town search](https://geocoding-api.open-meteo.com) | One request per submitted town name, up to 80 characters. | Matches in memory. Picking a town saves it in `~/.config/almanac/place.json`. |
-| [Open-Meteo forecast](https://api.open-meteo.com) | Picking a town sends its coordinates to two decimal places. Opening or returning to the window checks for a forecast at least an hour old, dated in the future or saved without hours. One request if needed. Try again can ask sooner. | The last good forecast, including the past week's rain, in `weather.json` in the app cache. Times follow the town's clock. |
+| [Open-Meteo forecast](https://api.open-meteo.com) | Picking a town sends its coordinates to two decimal places. Opening or returning to the window checks for a forecast at least an hour old, dated in the future or saved without hours. One request if needed. Try again can ask sooner. | The last good forecast, ten days of it by the hour, including the past week's rain, in `weather.json` in the app cache. Times follow the town's clock. |
 | Other forecast sources | Choosing one under Weather, Sources and sharing: Open-Meteo with a customer key, [OpenWeather](https://openweathermap.org), [Pirate Weather](https://pirateweather.net) or the [US National Weather Service](https://www.weather.gov). It then gets the forecast requests above instead, same rounding, plus your key if it needs one. At most 100 requests a day go to a source with a key. | The forecast, as above. The key goes in your keyring through `secret-tool` and nowhere else; without it, the key is forgotten when the app closes. Daily counts are in `~/.local/state/almanac/requests.json`. |
 | [RainViewer](https://www.rainviewer.com) radar | Off until you turn it on. While Weather is in view it asks for the list of pictures at most every ten minutes, and for up to four map squares round the town for each of six pictures. The squares are about 300 km wide or less. | The list and squares in `radar` in the app cache, for a day. Free for personal use. |
 | [Open-Meteo archive](https://archive-api.open-meteo.com) | The same checks ask once for twenty complete years of daily lows, highs and rain if the town has no estimates of frost, zone and climate. Same rounding. | Just the estimates in the same cache, until the town changes or the cache is cleared. |

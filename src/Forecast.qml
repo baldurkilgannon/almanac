@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "Garden.js" as Garden
 
-// The next hours, the week's days to click on, and a line when frost is on the way.
+// The next hours, the week's days to click on (in full, with graphs), and a line when frost is on the way.
 ColumnLayout {
     id: root
 
@@ -61,11 +61,18 @@ ColumnLayout {
         hours: root.next
         fromNow: root.next.length > 0 && root.next[0].time === root.hour
     }
-    Title { text: qsTr("The week"); small: true }
+    Title { text: root.full ? qsTr("The days ahead, hour by hour") : qsTr("The week"); small: true }
+    Loader {
+        active: root.full
+        visible: active
+        Layout.fillWidth: true
+        source: "qrc:/Graphs.qml"
+    }
     RowLayout {
+        visible: !root.full
         spacing: 6
         Repeater {
-            model: weather.days.slice(0, 7)
+            model: root.full ? [] : weather.days.slice(0, 7)
             Panel {
                 id: cell
                 required property var modelData
