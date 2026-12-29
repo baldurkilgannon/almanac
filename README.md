@@ -251,6 +251,8 @@ out: `deck.json`, a back, and 78 pictures in `cards`.
 
 ## Build
 
+Looking for something in the code? [src/README.md](src/README.md) says what is in each folder.
+
 ### Windows
 
 Use the x64 developer PowerShell for Visual Studio 2022, CMake, Ninja and Qt 6.8
@@ -319,11 +321,11 @@ login, such as GNOME and KDE, start it again after a restart; on others, open Al
 - Cards: Rider-Waite-Smith, drawn by Pamela Colman Smith in 1909, public domain, scans from Wikimedia Commons.
 - Color themes: from Omarchy by David Heinemeier Hansson, MIT (`data/themes/LICENSE.txt`).
 - Stars and constellation lines: [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn, BSD
-  (`src/SkyData-LICENSE.txt`).
+  (`src/sky/SkyData-LICENSE.txt`).
 - Animal sightings: [iNaturalist](https://www.inaturalist.org) and the people who share them. Its
   descriptions are from Wikipedia, CC BY-SA.
 - Weather data by [Open-Meteo.com](https://open-meteo.com), CC BY 4.0. Rain radar by [RainViewer](https://www.rainviewer.com).
-- Map: made with [Natural Earth](https://www.naturalearthdata.com), public domain; `bin/map-data` makes `src/map` from it.
+- Map: made with [Natural Earth](https://www.naturalearthdata.com), public domain; `tools/map-data.py` makes `src/rainmap/map` from it.
 - Astronomy after Jean Meeus, *Astronomical Algorithms*.
 
 The small pictures are drawn by `tools/pixels.py`.

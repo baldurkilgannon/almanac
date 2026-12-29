@@ -36,22 +36,22 @@
 #include <wincred.h>
 #endif
 
-#include "backend.h"
-#include "decks.h"
-#include "fonts.h"
-#include "charts.h"
-#include "journal.h"
-#include "look.h"
-#include "outdoors.h"
-#include "photos.h"
-#include "reminders.h"
-#include "theme.h"
-#include "tides.h"
-#include "treescene.h"
-#include "translator.h"
-#include "weather.h"
-#include "worldmap.h"
-#include "wildlife.h"
+#include "app/backend.h"
+#include "tarot/decks.h"
+#include "ui/fonts.h"
+#include "astrology/charts.h"
+#include "journal/journal.h"
+#include "settings/look.h"
+#include "outdoors/outdoors.h"
+#include "dictionary/photos.h"
+#include "app/reminders.h"
+#include "settings/theme.h"
+#include "outdoors/tides.h"
+#include "today/treescene.h"
+#include "app/translator.h"
+#include "weather/weather.h"
+#include "rainmap/worldmap.h"
+#include "animals/wildlife.h"
 
 namespace {
 
@@ -355,7 +355,8 @@ QStringList placeholders(const QString &text) {
 // single quotes count. A text that isn't a literal can't be in a catalog.
 QMap<QString, bool> translatables(const QString &folder, QStringList *problems) {
     QMap<QString, bool> found;
-    for (const QFileInfo &info : QDir(folder).entryInfoList({"*.qml", "*.js", "*.cpp", "*.h"}, QDir::Files)) {
+    for (QDirIterator each(folder, {"*.qml", "*.js", "*.cpp", "*.h"}, QDir::Files, QDirIterator::Subdirectories); each.hasNext();) {
+        const QFileInfo info(each.next());
         QFile file(info.filePath());
         if (!file.open(QIODevice::ReadOnly))
             continue;
@@ -2304,25 +2305,33 @@ export function riseChecks() {
         const QStringList listed{"geocoding-api.open-meteo.com", "api.open-meteo.com", "customer-api.open-meteo.com", "archive-api.open-meteo.com",
                                  "marine-api.open-meteo.com", "api.openweathermap.org", "api.pirateweather.net", "api.weather.gov", "api.rainviewer.com",
                                  "api.tidesandcurrents.noaa.gov", "api.inaturalist.org", "www.wikidata.org", "en.wikipedia.org"};
-        const QDir sources(QFileInfo(QFINDTESTDATA("../src/Main.qml")).absolutePath());
-        const auto textOf = [&](const QString &name) {
-            QFile file(sources.filePath(name));
+        // In every folder of the sources.
+        const auto files = [](const QStringList &kinds) {
+            QStringList paths;
+            for (QDirIterator it(QFileInfo(QFINDTESTDATA("../src/Main.qml")).absolutePath(), kinds, QDir::Files, QDirIterator::Subdirectories); it.hasNext();)
+                paths << it.next();
+            return paths;
+        };
+        const auto textOf = [](const QString &path) {
+            QFile file(path);
             return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
         };
         const QRegularExpression address("\"https?://([^/\"%]+)");
         QStringList found;
-        for (const QString &name : sources.entryList({"*.cpp", "*.h"})) {
+        const QStringList code = files({"*.cpp", "*.h"}), pages = files({"*.qml", "*.js", "*.mjs"});
+        QVERIFY(code.size() > 35 && pages.size() > 80);
+        for (const QString &name : code) {
             const QString text = textOf(name);
             QVERIFY2(!text.isEmpty(), qPrintable(name));
             for (const auto &match : address.globalMatch(text))
                 if (!listed.contains(match.captured(1)))
                     found << name + ": " + match.captured(1);
             // Each goes out the one way, and says who asks.
-            if (name != "requests.h" && text.contains(QRegularExpression("QNetworkRequest( \\w+)?[({]")))
+            if (!name.endsWith("/requests.h") && text.contains(QRegularExpression("QNetworkRequest( \\w+)?[({]")))
                 found << name + ": a request of its own";
         }
         // Pages ask through those classes only.
-        for (const QString &name : sources.entryList({"*.qml", "*.js", "*.mjs"}))
+        for (const QString &name : pages)
             if (const QString text = textOf(name); text.contains("XMLHttpRequest") || text.contains("WebSocket"))
                 found << name + ": asks by itself";
         QVERIFY2(found.isEmpty(), qPrintable(found.join('\n')));

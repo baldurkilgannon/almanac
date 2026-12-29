@@ -14,19 +14,19 @@
 #include <QTimer>
 #include <QUrl>
 
-#include "backend.h"
-#include "charts.h"
-#include "fonts.h"
-#include "journal.h"
-#include "look.h"
-#include "photos.h"
-#include "reminders.h"
-#include "theme.h"
-#include "translator.h"
-#include "outdoors.h"
-#include "tides.h"
-#include "weather.h"
-#include "wildlife.h"
+#include "app/backend.h"
+#include "astrology/charts.h"
+#include "ui/fonts.h"
+#include "journal/journal.h"
+#include "settings/look.h"
+#include "dictionary/photos.h"
+#include "app/reminders.h"
+#include "settings/theme.h"
+#include "app/translator.h"
+#include "outdoors/outdoors.h"
+#include "outdoors/tides.h"
+#include "weather/weather.h"
+#include "animals/wildlife.h"
 
 // `almanac --water`, which the daily timer runs: says which plants want water, by
 // the forecast saved last. It asks nobody anything.

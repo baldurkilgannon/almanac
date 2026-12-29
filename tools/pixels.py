@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Draws src/pixels.png, the sheet of small pictures: 64 by 64 pixels each, eight to a
-row, in the order of NAMES in src/Pixels.js.   tools/pixels.py [sheet.png]
+"""Draws src/ui/pixels.png, the sheet of small pictures: 64 by 64 pixels each, eight to a
+row, in the order of NAMES in src/ui/Pixels.js.   tools/pixels.py [sheet.png]
 Needs Pillow and numpy. Shapes are given on a 32 by 32 grid and drawn twice as fine.
 Each is lit by a low warm sun from the upper left, in muted tones, with the grain of
 what it is: fur and feathers in strokes, wood and stone in specks, clouds in billows."""
@@ -581,7 +581,7 @@ def map(p):
 
 NAMES = sorted(ALL)
 if __name__ == '__main__':
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'pixels.png')
+    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'ui', 'pixels.png')
     sheet = np.zeros((N * -(-len(NAMES) // 8), N * 8, 4), np.uint8)
     for i, name in enumerate(NAMES):
         sheet[i // 8 * N:i // 8 * N + N, i % 8 * N:i % 8 * N + N] = ALL[name]

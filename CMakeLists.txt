@@ -13,8 +13,8 @@ endif()
 find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2)
 
 # Everything but main.cpp, shared by the app and the tests, so each source
-# compiles once and a new file in src/ needs no line here.
-file(GLOB almanac_sources CONFIGURE_DEPENDS src/*.cpp src/*.h)
+# compiles once and a new file in any folder of src/ needs no line here.
+file(GLOB_RECURSE almanac_sources CONFIGURE_DEPENDS src/*.cpp src/*.h)
 list(REMOVE_ITEM almanac_sources ${CMAKE_SOURCE_DIR}/src/main.cpp)
 add_library(almanac_core STATIC ${almanac_sources})
 target_include_directories(almanac_core PUBLIC src)

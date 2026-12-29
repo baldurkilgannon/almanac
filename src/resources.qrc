@@ -1,157 +1,179 @@
 <RCC>
+    <!-- Every file goes by its own name in the program, whichever folder it is in:
+         ui/Panel.qml is qrc:/Panel.qml. So pages use one another without paths. -->
     <qresource prefix="/">
-        <file>providers.h</file>
-        <file>providers.cpp</file>
-        <file>radar.h</file>
-        <file>radar.cpp</file>
-        <file>photos.h</file>
-        <file>photos.cpp</file>
-        <file>Photo.qml</file>
-        <file>requests.h</file>
-        <file>jsonfile.h</file>
+        <file alias="almanac.svg">../share/almanac.svg</file>
         <file alias="Main.qml">Main.qml</file>
-        <file alias="Tree.qml">Tree.qml</file>
-        <file alias="JournalPage.qml">JournalPage.qml</file>
-        <file alias="MyPlants.qml">MyPlants.qml</file>
-        <file alias="GrowsHere.qml">GrowsHere.qml</file>
-        <file alias="Greenery.qml">Greenery.qml</file>
-        <file alias="Suggestions.qml">Suggestions.qml</file>
-        <file alias="Grows.js">Grows.js</file>
-        <file alias="Biome.js">Biome.js</file>
-        <file alias="Barometer.qml">Barometer.qml</file>
-        <file alias="Choice.qml">Choice.qml</file>
-        <file alias="Setting.qml">Setting.qml</file>
-        <file alias="Notice.qml">Notice.qml</file>
-        <file alias="TarotPage.qml">TarotPage.qml</file>
-        <file alias="SampleWheel.qml">SampleWheel.qml</file>
-        <file alias="HoroscopePage.qml">HoroscopePage.qml</file>
-        <file alias="MoonPage.qml">MoonPage.qml</file>
-        <file alias="AlmanacPage.qml">AlmanacPage.qml</file>
-        <file alias="YearWheel.qml">YearWheel.qml</file>
-        <file alias="MonthCalendar.qml">MonthCalendar.qml</file>
-        <file alias="Title.qml">Title.qml</file>
-        <file>WeatherPage.qml</file>
-        <file>Welcome.qml</file>
-        <file>TownPicker.qml</file>
-        <file>StylePicker.qml</file>
-        <file>ThemePicker.qml</file>
-        <file>Contents.qml</file>
-        <file>Radar.qml</file>
-        <file>RainMap.qml</file>
-        <file>RainTime.qml</file>
-        <file>RainCredit.qml</file>
-        <file>MapPage.qml</file>
-        <file>Daily.js</file>
-        <file>DayCard.qml</file>
-        <file>DayReading.qml</file>
-        <file>DayReadingBrief.qml</file>
-        <file>Graphs.qml</file>
-        <file>DayStrip.qml</file>
-        <file>NextHours.qml</file>
-        <file>Conditions.qml</file>
-        <file alias="GardenPage.qml">GardenPage.qml</file>
-        <file alias="Forecast.qml">Forecast.qml</file>
-        <file alias="LookPage.qml">LookPage.qml</file>
-        <file alias="ColorWheel.qml">ColorWheel.qml</file>
-        <file alias="DictionaryPage.qml">DictionaryPage.qml</file>
-        <file alias="Entry.qml">Entry.qml</file>
-        <file alias="CardDetails.qml">CardDetails.qml</file>
-        <file alias="Glossary.qml">Glossary.qml</file>
-        <file alias="Cards.qml">Cards.qml</file>
-        <file alias="Tarot.js">Tarot.js</file>
-        <file alias="ChartsPage.qml">ChartsPage.qml</file>
-        <file alias="ChartWheel.qml">ChartWheel.qml</file>
-        <file alias="PersonForm.qml">PersonForm.qml</file>
-        <file alias="FamousSearch.qml">FamousSearch.qml</file>
-        <file alias="Pairs.qml">Pairs.qml</file>
-        <file alias="Glyphs.js">Glyphs.js</file>
-        <file alias="Places.js">Places.js</file>
-        <file alias="astro/Chart.mjs">astro/Chart.mjs</file>
-        <file alias="astro/Synastry.mjs">astro/Synastry.mjs</file>
-        <file alias="astro/lib/astronomy.mjs">astro/lib/astronomy.mjs</file>
-        <file alias="pixels.png">pixels.png</file>
-        <file alias="Panel.qml">Panel.qml</file>
-        <file alias="PixelButton.qml">PixelButton.qml</file>
-        <file alias="PixelField.qml">PixelField.qml</file>
-        <file alias="PixelSlider.qml">PixelSlider.qml</file>
-        <file alias="PixelSwitch.qml">PixelSwitch.qml</file>
-        <file alias="MeteorArea.qml">MeteorArea.qml</file>
-        <file alias="HourStrip.qml">HourStrip.qml</file>
-        <file alias="DayWeather.qml">DayWeather.qml</file>
-        <file alias="PixelIcon.qml">PixelIcon.qml</file>
-        <file alias="Pixels.js">Pixels.js</file>
-        <file alias="AnimalsPage.qml">AnimalsPage.qml</file>
-        <file alias="SkyPage.qml">SkyPage.qml</file>
-        <file alias="SkyDome.qml">SkyDome.qml</file>
-        <file alias="Sky.mjs">Sky.mjs</file>
-        <file alias="SkyData.js">SkyData.js</file>
-        <file alias="Garden.js">Garden.js</file>
-        <file>Daylight.qml</file>
-        <file>SunToday.qml</file>
-        <file>DayChart.qml</file>
-        <file>GardenDay.qml</file>
-        <file>TidePanel.qml</file>
-        <file>OutdoorPage.qml</file>
-        <file>Seasons.qml</file>
-        <file>Day.mjs</file>
-        <file>Outdoors.js</file>
-        <file>stations.tsv</file>
-        <file>map/world.map</file>
-        <file>map/land-0-0.jpg</file>
-        <file>map/land-0-1.jpg</file>
-        <file>map/land-0-2.jpg</file>
-        <file>map/land-0-3.jpg</file>
-        <file>map/land-1-0.jpg</file>
-        <file>map/land-1-1.jpg</file>
-        <file>map/land-1-2.jpg</file>
-        <file>map/land-1-3.jpg</file>
-        <file>map/land-2-0.jpg</file>
-        <file>map/land-2-1.jpg</file>
-        <file>map/land-2-2.jpg</file>
-        <file>map/land-2-3.jpg</file>
-        <file>map/land-3-0.jpg</file>
-        <file>map/land-3-1.jpg</file>
-        <file>map/land-3-2.jpg</file>
-        <file>map/land-3-3.jpg</file>
-        <file>map/land-4-0.jpg</file>
-        <file>map/land-4-1.jpg</file>
-        <file>map/land-4-2.jpg</file>
-        <file>map/land-4-3.jpg</file>
-        <file>map/land-5-0.jpg</file>
-        <file>map/land-5-1.jpg</file>
-        <file>map/land-5-2.jpg</file>
-        <file>map/land-5-3.jpg</file>
-        <file>map/land-6-0.jpg</file>
-        <file>map/land-6-1.jpg</file>
-        <file>map/land-6-2.jpg</file>
-        <file>map/land-6-3.jpg</file>
-        <file>map/land-7-0.jpg</file>
-        <file>map/land-7-1.jpg</file>
-        <file>map/land-7-2.jpg</file>
-        <file>map/land-7-3.jpg</file>
-        <file>tides.h</file>
-        <file>tides.cpp</file>
-        <file>outdoors.h</file>
-        <file>outdoors.cpp</file>
-        <file alias="Year.js">Year.js</file>
-        <file alias="Moon.js">Moon.js</file>
-        <file alias="fonts/Manaspace.ttf">fonts/Manaspace.ttf</file>
-        <file alias="fonts/DepartureMono-Regular.otf">fonts/DepartureMono-Regular.otf</file>
-        <file alias="fonts/Literata.ttf">fonts/Literata.ttf</file>
-        <file alias="fonts/IMFellEnglish-Regular.ttf">fonts/IMFellEnglish-Regular.ttf</file>
-        <file alias="fonts/AtkinsonHyperlegible-Regular.ttf">fonts/AtkinsonHyperlegible-Regular.ttf</file>
+
+        <!-- app -->
+        <file alias="Notice.qml">app/Notice.qml</file>
+
+        <!-- ui -->
+        <file alias="Choice.qml">ui/Choice.qml</file>
+        <file alias="LineIcons.js">ui/LineIcons.js</file>
+        <file alias="Panel.qml">ui/Panel.qml</file>
+        <file alias="PixelButton.qml">ui/PixelButton.qml</file>
+        <file alias="PixelField.qml">ui/PixelField.qml</file>
+        <file alias="PixelIcon.qml">ui/PixelIcon.qml</file>
+        <file alias="Pixels.js">ui/Pixels.js</file>
+        <file alias="pixels.png">ui/pixels.png</file>
+        <file alias="PixelSelect.qml">ui/PixelSelect.qml</file>
+        <file alias="PixelSlider.qml">ui/PixelSlider.qml</file>
+        <file alias="PixelSwitch.qml">ui/PixelSwitch.qml</file>
+        <file alias="Setting.qml">ui/Setting.qml</file>
+        <file alias="Suggestions.qml">ui/Suggestions.qml</file>
+        <file alias="Title.qml">ui/Title.qml</file>
+
+        <!-- settings -->
+        <file alias="ColorWheel.qml">settings/ColorWheel.qml</file>
+        <file alias="Contents.qml">settings/Contents.qml</file>
+        <file alias="LookPage.qml">settings/LookPage.qml</file>
+        <file alias="StylePicker.qml">settings/StylePicker.qml</file>
+        <file alias="ThemePicker.qml">settings/ThemePicker.qml</file>
+        <file alias="Welcome.qml">settings/Welcome.qml</file>
+
+        <!-- today -->
+        <file alias="AlmanacPage.qml">today/AlmanacPage.qml</file>
+        <file alias="Day.mjs">today/Day.mjs</file>
+        <file alias="Daylight.qml">today/Daylight.qml</file>
+        <file alias="MonthCalendar.qml">today/MonthCalendar.qml</file>
+        <file alias="Tree.qml">today/Tree.qml</file>
+        <file alias="Year.js">today/Year.js</file>
+        <file alias="YearWheel.qml">today/YearWheel.qml</file>
+
+        <!-- weather -->
+        <file alias="Barometer.qml">weather/Barometer.qml</file>
+        <file alias="Conditions.qml">weather/Conditions.qml</file>
+        <file alias="DayStrip.qml">weather/DayStrip.qml</file>
+        <file alias="DayWeather.qml">weather/DayWeather.qml</file>
+        <file alias="Forecast.qml">weather/Forecast.qml</file>
+        <file alias="Graphs.qml">weather/Graphs.qml</file>
+        <file alias="HourStrip.qml">weather/HourStrip.qml</file>
+        <file alias="NextHours.qml">weather/NextHours.qml</file>
+        <file alias="SunToday.qml">weather/SunToday.qml</file>
+        <file alias="TownPicker.qml">weather/TownPicker.qml</file>
+        <file alias="WeatherPage.qml">weather/WeatherPage.qml</file>
+
+        <!-- rainmap -->
+        <file alias="map/land-0-0.jpg">rainmap/map/land-0-0.jpg</file>
+        <file alias="map/land-0-1.jpg">rainmap/map/land-0-1.jpg</file>
+        <file alias="map/land-0-2.jpg">rainmap/map/land-0-2.jpg</file>
+        <file alias="map/land-0-3.jpg">rainmap/map/land-0-3.jpg</file>
+        <file alias="map/land-1-0.jpg">rainmap/map/land-1-0.jpg</file>
+        <file alias="map/land-1-1.jpg">rainmap/map/land-1-1.jpg</file>
+        <file alias="map/land-1-2.jpg">rainmap/map/land-1-2.jpg</file>
+        <file alias="map/land-1-3.jpg">rainmap/map/land-1-3.jpg</file>
+        <file alias="map/land-2-0.jpg">rainmap/map/land-2-0.jpg</file>
+        <file alias="map/land-2-1.jpg">rainmap/map/land-2-1.jpg</file>
+        <file alias="map/land-2-2.jpg">rainmap/map/land-2-2.jpg</file>
+        <file alias="map/land-2-3.jpg">rainmap/map/land-2-3.jpg</file>
+        <file alias="map/land-3-0.jpg">rainmap/map/land-3-0.jpg</file>
+        <file alias="map/land-3-1.jpg">rainmap/map/land-3-1.jpg</file>
+        <file alias="map/land-3-2.jpg">rainmap/map/land-3-2.jpg</file>
+        <file alias="map/land-3-3.jpg">rainmap/map/land-3-3.jpg</file>
+        <file alias="map/land-4-0.jpg">rainmap/map/land-4-0.jpg</file>
+        <file alias="map/land-4-1.jpg">rainmap/map/land-4-1.jpg</file>
+        <file alias="map/land-4-2.jpg">rainmap/map/land-4-2.jpg</file>
+        <file alias="map/land-4-3.jpg">rainmap/map/land-4-3.jpg</file>
+        <file alias="map/land-5-0.jpg">rainmap/map/land-5-0.jpg</file>
+        <file alias="map/land-5-1.jpg">rainmap/map/land-5-1.jpg</file>
+        <file alias="map/land-5-2.jpg">rainmap/map/land-5-2.jpg</file>
+        <file alias="map/land-5-3.jpg">rainmap/map/land-5-3.jpg</file>
+        <file alias="map/land-6-0.jpg">rainmap/map/land-6-0.jpg</file>
+        <file alias="map/land-6-1.jpg">rainmap/map/land-6-1.jpg</file>
+        <file alias="map/land-6-2.jpg">rainmap/map/land-6-2.jpg</file>
+        <file alias="map/land-6-3.jpg">rainmap/map/land-6-3.jpg</file>
+        <file alias="map/land-7-0.jpg">rainmap/map/land-7-0.jpg</file>
+        <file alias="map/land-7-1.jpg">rainmap/map/land-7-1.jpg</file>
+        <file alias="map/land-7-2.jpg">rainmap/map/land-7-2.jpg</file>
+        <file alias="map/land-7-3.jpg">rainmap/map/land-7-3.jpg</file>
+        <file alias="map/world.map">rainmap/map/world.map</file>
+        <file alias="MapPage.qml">rainmap/MapPage.qml</file>
+        <file alias="Radar.qml">rainmap/Radar.qml</file>
+        <file alias="RainCredit.qml">rainmap/RainCredit.qml</file>
+        <file alias="RainMap.qml">rainmap/RainMap.qml</file>
+        <file alias="RainTime.qml">rainmap/RainTime.qml</file>
+
+        <!-- garden -->
+        <file alias="Biome.js">garden/Biome.js</file>
+        <file alias="DayChart.qml">garden/DayChart.qml</file>
+        <file alias="Garden.js">garden/Garden.js</file>
+        <file alias="GardenDay.qml">garden/GardenDay.qml</file>
+        <file alias="GardenPage.qml">garden/GardenPage.qml</file>
+        <file alias="Grows.js">garden/Grows.js</file>
+        <file alias="GrowsHere.qml">garden/GrowsHere.qml</file>
+        <file alias="MyPlants.qml">garden/MyPlants.qml</file>
+
+        <!-- animals -->
+        <file alias="AnimalsPage.qml">animals/AnimalsPage.qml</file>
+
+        <!-- outdoors -->
+        <file alias="OutdoorPage.qml">outdoors/OutdoorPage.qml</file>
+        <file alias="Outdoors.js">outdoors/Outdoors.js</file>
+        <file alias="Seasons.qml">outdoors/Seasons.qml</file>
+        <file alias="stations.tsv">outdoors/stations.tsv</file>
+        <file alias="TidePanel.qml">outdoors/TidePanel.qml</file>
+
+        <!-- sky -->
+        <file alias="MeteorArea.qml">sky/MeteorArea.qml</file>
+        <file alias="Moon.js">sky/Moon.js</file>
+        <file alias="MoonPage.qml">sky/MoonPage.qml</file>
+        <file alias="Sky.mjs">sky/Sky.mjs</file>
+        <file alias="SkyData.js">sky/SkyData.js</file>
+        <file alias="SkyDome.qml">sky/SkyDome.qml</file>
+        <file alias="SkyPage.qml">sky/SkyPage.qml</file>
+
+        <!-- tarot -->
+        <file alias="CardDetails.qml">tarot/CardDetails.qml</file>
+        <file alias="Cards.qml">tarot/Cards.qml</file>
+        <file alias="Daily.js">tarot/Daily.js</file>
+        <file alias="DayCard.qml">tarot/DayCard.qml</file>
+        <file alias="Tarot.js">tarot/Tarot.js</file>
+        <file alias="TarotPage.qml">tarot/TarotPage.qml</file>
+
+        <!-- astrology -->
+        <file alias="astro/Chart.mjs">astrology/astro/Chart.mjs</file>
+        <file alias="astro/lib/astronomy.mjs">astrology/astro/lib/astronomy.mjs</file>
+        <file alias="astro/Synastry.mjs">astrology/astro/Synastry.mjs</file>
+        <file alias="ChartsPage.qml">astrology/ChartsPage.qml</file>
+        <file alias="ChartWheel.qml">astrology/ChartWheel.qml</file>
+        <file alias="DayReading.qml">astrology/DayReading.qml</file>
+        <file alias="DayReadingBrief.qml">astrology/DayReadingBrief.qml</file>
+        <file alias="FamousSearch.qml">astrology/FamousSearch.qml</file>
+        <file alias="Glyphs.js">astrology/Glyphs.js</file>
+        <file alias="HoroscopePage.qml">astrology/HoroscopePage.qml</file>
+        <file alias="Pairs.qml">astrology/Pairs.qml</file>
+        <file alias="PersonForm.qml">astrology/PersonForm.qml</file>
+        <file alias="Places.js">astrology/Places.js</file>
+        <file alias="SampleWheel.qml">astrology/SampleWheel.qml</file>
+
+        <!-- journal -->
+        <file alias="JournalPage.qml">journal/JournalPage.qml</file>
+
+        <!-- dictionary -->
+        <file alias="DictionaryPage.qml">dictionary/DictionaryPage.qml</file>
+        <file alias="Entry.qml">dictionary/Entry.qml</file>
+        <file alias="Glossary.qml">dictionary/Glossary.qml</file>
+        <file alias="Greenery.qml">dictionary/Greenery.qml</file>
+        <file alias="Photo.qml">dictionary/Photo.qml</file>
+
+        <!-- fonts -->
         <file alias="fonts/AtkinsonHyperlegible-Bold.ttf">fonts/AtkinsonHyperlegible-Bold.ttf</file>
-        <file alias="fonts/PixelifySans.ttf">fonts/PixelifySans.ttf</file>
-        <file alias="fonts/VT323.ttf">fonts/VT323.ttf</file>
+        <file alias="fonts/AtkinsonHyperlegible-Regular.ttf">fonts/AtkinsonHyperlegible-Regular.ttf</file>
+        <file alias="fonts/DepartureMono-Regular.otf">fonts/DepartureMono-Regular.otf</file>
         <file alias="fonts/EBGaramond.ttf">fonts/EBGaramond.ttf</file>
+        <file alias="fonts/IMFellEnglish-Regular.ttf">fonts/IMFellEnglish-Regular.ttf</file>
         <file alias="fonts/Inter.ttf">fonts/Inter.ttf</file>
-        <file alias="fonts/Nunito.ttf">fonts/Nunito.ttf</file>
         <file alias="fonts/Lexend.ttf">fonts/Lexend.ttf</file>
+        <file alias="fonts/Literata.ttf">fonts/Literata.ttf</file>
+        <file alias="fonts/Manaspace.ttf">fonts/Manaspace.ttf</file>
         <file alias="fonts/NotoSansSymbols-signs.ttf">fonts/NotoSansSymbols-signs.ttf</file>
         <file alias="fonts/NotoSansSymbols2-sun.ttf">fonts/NotoSansSymbols2-sun.ttf</file>
-        <file alias="LineIcons.js">LineIcons.js</file>
-        <file alias="PixelSelect.qml">PixelSelect.qml</file>
-        <file alias="almanac.svg">../share/almanac.svg</file>
+        <file alias="fonts/Nunito.ttf">fonts/Nunito.ttf</file>
+        <file alias="fonts/PixelifySans.ttf">fonts/PixelifySans.ttf</file>
+        <file alias="fonts/VT323.ttf">fonts/VT323.ttf</file>
+
+        <!-- i18n -->
         <file alias="i18n/en.json">i18n/en.json</file>
     </qresource>
 </RCC>
