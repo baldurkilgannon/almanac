@@ -82,7 +82,7 @@ void Weather::load() {
     m_keyed = options["keyed"].toBool();
     m_sharing = options["sharing"].toBool();
     m_sites = options["sites"].toArray().toVariantList();
-    m_radar.setup(m_paths.settings, m_paths.cache, m_paths.testRoot, m_place);
+    m_radar.setup(m_paths.settings, m_paths.cache, m_paths.testRoot);
     if (m_keyed) secret({});
     const QJsonObject cache = readObject(m_paths.cache);
     if (m_place.isEmpty() || cache.value("latitude") != m_place.value("latitude").toDouble()
@@ -139,7 +139,7 @@ void Weather::clearData() {
     // The town's own, so its sun and moon are right before any forecast is.
     m_zone = zoneNamed(m_place.value("zone").toString());
     if (m_sharing) QFile::remove(m_paths.state + "/weather.json");
-    m_radar.setPlace(m_place);
+    m_radar.forget();
     m_now.clear();
     m_days.clear();
     m_hours.clear();

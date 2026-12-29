@@ -22,7 +22,7 @@ QString idOf(const QString &name) { return "baldur." + name; }
 // Without the plugins: what each can be set to here, as they have it from the start.
 const QMap<QString, QVariantMap> &plain() {
     static const QMap<QString, QVariantMap> settings{
-        {"tarot", {}}, {"horoscope", {{"wheelColors", "plain"}, {"lines", true}}}, {"moon", {{"hemisphere", "north"}}}};
+        {"tarot", {{"deck", Decks::Default}, {"reversals", true}}}, {"horoscope", {{"wheelColors", "plain"}, {"lines", true}, {"reasons", true}}}, {"moon", {{"hemisphere", "north"}}}};
     return settings;
 }
 

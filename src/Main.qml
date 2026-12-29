@@ -34,6 +34,7 @@ ApplicationWindow {
     readonly property var pages: [
         { key: "almanac", label: qsTr("Today") },
         { key: "weather", label: qsTr("Weather") },
+        { key: "map", label: qsTr("Rain map") },
         { key: "garden", label: qsTr("Garden") },
         { key: "animals", label: qsTr("Animals") },
         { key: "fishing", label: qsTr("Fishing") },
@@ -48,7 +49,7 @@ ApplicationWindow {
         { key: "look", label: qsTr("Settings") }
     ]
     // Some people would rather do without these.
-    function wanted(key) { return key === "tarot" ? look.tarot : key === "charts" ? look.astrology : key === "horoscope" ? look.astrology && backend.omarchy : key === "fishing" ? look.fishing : key === "hunting" ? look.hunting : true }
+    function wanted(key) { return key === "tarot" ? look.tarot : key === "charts" ? look.astrology : key === "horoscope" ? look.astrology : key === "fishing" ? look.fishing : key === "hunting" ? look.hunting : true }
     readonly property var tabs: pages.map((p, i) => i).filter(i => wanted(pages[i].key))
     function open(nth) { if (nth < tabs.length) page = tabs[nth] }
     onTabsChanged: if (!wanted(pages[page].key)) page = 0
@@ -62,6 +63,7 @@ ApplicationWindow {
     readonly property bool typing: setup.active || [weatherPage, garden, dictionary, lookPage].some(p => p.visible && p.typing)
         || [chartsPage, skyPage, fishingPage, huntingPage, moonPage, journalPage].some(p => p.visible && !!p.item && p.item.typing)
     readonly property bool onSky: pages[page].key === "sky" && clear && !!skyPage.item
+    readonly property bool onMap: pages[page].key === "map" && clear && !!mapPage.item
     readonly property var chartsShown: chartsPage.item
 
     // The astronomy is only loaded once somebody looks at a chart or the sky.
@@ -72,6 +74,8 @@ ApplicationWindow {
         contentItem.forceActiveFocus()
         if (pages[page].key === "charts") chartsPage.active = true
         if (pages[page].key === "sky") skyPage.active = true
+        if (pages[page].key === "horoscope") horoscopePage.active = true
+        if (pages[page].key === "map") mapPage.active = true
         if (pages[page].key === "moon") moonPage.active = true
         if (pages[page].key === "fishing") fishingPage.active = true
         if (pages[page].key === "hunting") huntingPage.active = true
@@ -90,6 +94,12 @@ ApplicationWindow {
     function saw(thing) {
         go("journal")
         journalPage.item.begin(thing)
+    }
+
+    // To the charts, with the form for the user's own birth open.
+    function addYourself() {
+        go("charts")
+        chartsPage.item.edit(true, null)
     }
 
     function showCard(index) {
@@ -149,6 +159,15 @@ ApplicationWindow {
     Shortcut { sequence: "Shift+Down"; enabled: win.onSky && !win.typing; onActivated: skyPage.item.turn(0, -1) }
     Shortcut { sequences: ["+", "="]; enabled: win.onSky && !win.typing; onActivated: skyPage.item.zoom(0.8) }
     Shortcut { sequence: "-"; enabled: win.onSky && !win.typing; onActivated: skyPage.item.zoom(1.25) }
+    Shortcut { sequence: "Left"; enabled: win.onMap; onActivated: mapPage.item.go(-1, 0) }
+    Shortcut { sequence: "Right"; enabled: win.onMap; onActivated: mapPage.item.go(1, 0) }
+    Shortcut { sequence: "Up"; enabled: win.onMap; onActivated: mapPage.item.go(0, -1) }
+    Shortcut { sequence: "Down"; enabled: win.onMap; onActivated: mapPage.item.go(0, 1) }
+    Shortcut { sequences: ["+", "="]; enabled: win.onMap; onActivated: mapPage.item.closer(0.5) }
+    Shortcut { sequence: "-"; enabled: win.onMap; onActivated: mapPage.item.closer(-0.5) }
+    Shortcut { sequence: "H"; enabled: win.onMap; onActivated: mapPage.item.home() }
+    Shortcut { sequence: "Space"; enabled: win.onMap && !win.typing; onActivated: mapPage.item.play() }
+    Shortcut { sequence: "V"; enabled: win.onMap; onActivated: look.mapKind = look.mapKind === "metro" ? "terrain" : "metro" }
     Shortcut { sequence: "Left"; enabled: win.onToday; onActivated: almanac.step(-1) }
     Shortcut { sequence: "Right"; enabled: win.onToday; onActivated: almanac.step(1) }
     Shortcut { sequence: "Up"; enabled: win.onTarot; onActivated: tarot.pick(-1) }
@@ -292,6 +311,7 @@ ApplicationWindow {
                     currentIndex: win.page
                     AlmanacPage { id: almanac }
                     WeatherPage { id: weatherPage }
+                    Loader { id: mapPage; objectName: "mapPage"; active: false; source: "qrc:/MapPage.qml" }
                     GardenPage { id: garden; now: almanac.now }
                     AnimalsPage { id: animals; now: almanac.now }
                     Loader { id: fishingPage; active: false; Component.onCompleted: setSource("qrc:/OutdoorPage.qml", { fishing: true }) }
@@ -300,7 +320,7 @@ ApplicationWindow {
                     Loader { id: skyPage; active: false; source: "qrc:/SkyPage.qml" }
                     TarotPage { id: tarot }
                     Loader { id: chartsPage; active: false; source: "qrc:/ChartsPage.qml" }
-                    Loader { active: look.astrology; source: "qrc:/HoroscopePage.qml" }
+                    Loader { id: horoscopePage; active: false; source: "qrc:/HoroscopePage.qml" }
                     Loader { id: journalPage; active: false; source: "qrc:/JournalPage.qml" }
                     DictionaryPage { id: dictionary; objectName: "dictionaryPage" }
                     LookPage { id: lookPage }
@@ -457,10 +477,13 @@ ApplicationWindow {
                     { keys: "U", action: qsTr("Use the deck"), page: "tarot" },
                     { keys: "L", action: qsTr("See the cards one by one, or go back"), page: "tarot" },
                     { keys: "← →", action: qsTr("Go round the year, through the cards or the night") },
-                    { keys: "V", action: qsTr("The night sky as a dome or a circle") },
+                    { keys: "V", action: qsTr("The night sky as a dome or a circle, the map as terrain or metro") },
                     { keys: "N E S W", action: qsTr("Face that way") },
                     { keys: "Shift ← ↑ → ↓", action: qsTr("Look around the dome") },
-                    { keys: "+ −", action: qsTr("Zoom the dome") },
+                    { keys: "+ −", action: qsTr("Zoom the dome or the map") },
+                    { keys: "← ↑ → ↓", action: qsTr("Move the map") },
+                    { keys: "H", action: qsTr("The map back to your town") },
+                    { keys: "Space", action: qsTr("Play the past hour of rain") },
                     { keys: "M", action: qsTr("The dome on the whole screen") },
                     { keys: "F", action: qsTr("Night sky with or without details") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },

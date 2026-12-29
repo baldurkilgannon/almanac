@@ -41,6 +41,10 @@ class Look : public QObject {
     Q_PROPERTY(bool started READ started WRITE setStarted NOTIFY startedChanged)
     // The sidebar shows only its pictures.
     Q_PROPERTY(bool alwaysPictures READ alwaysPictures WRITE setAlwaysPictures NOTIFY alwaysPicturesChanged)
+    // The day, counted from 1970, whose card has been turned over.
+    Q_PROPERTY(int turnedDay READ turnedDay WRITE setTurnedDay NOTIFY turnedDayChanged)
+    // The rain map as terrain or metro.
+    Q_PROPERTY(QString mapKind READ mapKind WRITE setMapKind NOTIFY mapKindChanged)
     Q_PROPERTY(bool skyDome READ skyDome WRITE setSkyDome NOTIFY skyDomeChanged)
     Q_PROPERTY(bool narrow READ narrow WRITE setNarrow NOTIFY narrowChanged)
     Q_PROPERTY(QStringList titleFonts READ titleFonts CONSTANT)
@@ -70,6 +74,10 @@ public:
     void setAlwaysPictures(bool enabled);
     bool skyDome() const { return m_skyDome; }
     void setSkyDome(bool dome);
+    int turnedDay() const { return m_turnedDay; }
+    void setTurnedDay(int day);
+    QString mapKind() const { return m_mapKind; }
+    void setMapKind(const QString &kind);
     // "monospace" is the desktop's own font.
     static QStringList titleFonts() {
         return {"Manaspace", "Pixelify Sans", "VT323", "IM FELL English", "EB Garamond", "Literata", "Inter", "Nunito",
@@ -115,6 +123,8 @@ signals:
     void narrowChanged();
     void alwaysPicturesChanged();
     void skyDomeChanged();
+    void mapKindChanged();
+    void turnedDayChanged();
     void contentsChanged();
     void startedChanged();
     void changed();
@@ -133,6 +143,8 @@ private:
     bool m_narrow = false;
     bool m_alwaysPictures = false;
     bool m_skyDome = true;
+    int m_turnedDay = 0;
+    QString m_mapKind = "terrain";
     bool m_tarot = true, m_astrology = true, m_fishing = true, m_hunting = true;
     QString m_style = "pixel", m_pictures, m_year = "calendar";
     double m_zoom = 1;

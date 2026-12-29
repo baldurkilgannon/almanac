@@ -34,10 +34,10 @@ Item {
         Title { text: qsTr("Tarot") }
         Notice { plugin: "tarot"; pluginName: qsTr("Tarot"); needs: ["deck", "reversals"] }
 
+        DayCard { visible: !!deck && root.height >= 640; Layout.fillWidth: true; now: win.minute; size: Math.max(200, Math.min(280, root.height * 0.3)) }
         Setting {
             name: qsTr("Reversed cards")
             about: qsTr("Some cards come up upside down, with another meaning")
-            visible: backend.omarchy
             enabled: root.about.onBar
             PixelSwitch {
                 objectName: "reversals"
@@ -155,7 +155,6 @@ Item {
                     PixelButton {
                         id: useButton
                         objectName: "useDeck"
-                        visible: backend.omarchy
                         text: root.deck && root.canChoose && root.deck.slug === backend.deck ? qsTr("In use") : qsTr("Use this deck")
                         enabled: root.canChoose && !!root.deck && root.deck.missing === 0 && root.deck.slug !== backend.deck
                         highlighted: enabled

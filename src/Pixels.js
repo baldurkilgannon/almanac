@@ -4,7 +4,7 @@
 var SIZE = 64
 var NAMES = [
     "almanac", "animals", "bat", "bee", "beetle", "blueBird", "butterfly", "charts", "coyote", "cricket", "crow", "deer", "dictionary", "duck", "fishing",
-    "fox", "frog", "garden", "goose", "grayBird", "greenBird", "hawk", "hedgehog", "horoscope", "hunting", "journal", "lizard", "look", "moon", "otter",
+    "fox", "frog", "garden", "goose", "grayBird", "greenBird", "hawk", "hedgehog", "horoscope", "hunting", "journal", "lizard", "look", "map", "moon", "otter",
     "owl", "paw", "rabbit", "raccoon", "redBird", "sky", "snake", "sparrow", "squirrel", "swan", "tarot", "turtle", "weather_cloud", "weather_fog",
     "weather_night", "weather_nightpartly", "weather_partly", "weather_rain", "weather_snow", "weather_storm", "weather_sun", "whiteBird", "yellowBird"
 ]

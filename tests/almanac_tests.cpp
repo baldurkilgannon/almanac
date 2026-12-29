@@ -50,6 +50,7 @@
 #include "treescene.h"
 #include "translator.h"
 #include "weather.h"
+#include "worldmap.h"
 #include "wildlife.h"
 
 namespace {
@@ -134,6 +135,15 @@ struct Desktop {
 };
 
 // Open-Meteo, as far as Weather can tell: answers by path, and notes each request.
+// The horoscope's words: something for every house, and one key that isn't wanted.
+QByteArray allHouses() {
+    QJsonObject words{{"natal.Sun.aries", "You start things."}, {"tab.today", "no"}, {"houseLine", "Moon in your %1 house"}};
+    for (int house = 1; house <= 12; ++house)
+        for (int variant = 0; variant < 2; ++variant)
+            words[QString("house.%1.%2.head").arg(house).arg(variant)] = "A test day.";
+    return QJsonDocument(words).toJson();
+}
+
 struct FakeWeather {
     QTcpServer server;
     QStringList asked;
@@ -219,8 +229,8 @@ struct FakeWeather {
             return R"({"properties":{"periods":[{"startTime":"2026-01-01T11:00:00-05:00","isDaytime":true,"temperature":41,"temperatureUnit":"F","windSpeed":"5 to 10 mph","windDirection":"S","dewpoint":{"unitCode":"wmoUnit:degC","value":2.5},"shortForecast":"Light Rain"}]}})";
         if (line.startsWith("/public/weather-maps.json"))
             return QString(R"({"host":"https://tilecache.rainviewer.com","radar":{"past":[{"time":%1,"path":"/v2/radar/abc123"}]}})").arg(QDateTime::currentSecsSinceEpoch() - 600).toUtf8();
-        if (line.startsWith("/v2/radar/")) {
-            QImage tile(256, 256, QImage::Format_ARGB32);
+        if (line.startsWith("/v2/radar/") || line.startsWith("/v2/coverage/")) {
+            QImage tile(512, 512, QImage::Format_ARGB32);
             tile.fill(Qt::blue);
             QByteArray bytes;
             QBuffer buffer(&bytes);
@@ -277,7 +287,7 @@ struct FakeWeather {
         QDir().mkpath(dir + "/horoscope/data");
         QDir().mkpath(dir + "/horoscope/i18n");
         write(dir + "/horoscope/data/cities.tsv", "Europe/Copenhagen\tAmerica/New_York\ntestby\tTestby\t\tNorth\t\tDK\t55.5\t12.25\t0\nnewtown\tNewtown\t\tOhio\tOH\tUS\t40\t-75\t1\n");
-        write(dir + "/horoscope/i18n/en.json", R"({"natal.Sun.aries":"You start things.","tab.today":"no"})");
+        write(dir + "/horoscope/i18n/en.json", allHouses());
         return {dir + "/state/birth.json", dir + "/data/people.json", dir + "/horoscope", QString("http://127.0.0.1:%1/wiki").arg(server.serverPort())};
     }
     Tides::Paths tidePaths(const QString &dir) const {
@@ -652,6 +662,7 @@ private slots:
             backend.set("moon", "hemisphere", "south");
             backend.set("moon", "nonsense", 1);
             backend.set("horoscope", "lines", false);
+            backend.set("tarot", "reversals", false);
         }
         Backend again(paths);
         const auto setting = [&](const char *plugin, const char *key) { return again.plugins()[plugin].toMap()["settings"].toMap()[key]; };
@@ -659,8 +670,22 @@ private slots:
         QCOMPARE(setting("horoscope", "lines").toBool(), false);
         QCOMPARE(setting("horoscope", "wheelColors").toString(), QString("plain"));
         QVERIFY(!setting("moon", "nonsense").isValid());
+        QCOMPARE(setting("tarot", "reversals").toBool(), false);
+        QCOMPARE(setting("horoscope", "reasons").toBool(), true);
 
         Charts charts({dir.path() + "/birth.json", dir.path() + "/people.json", data + "/horoscope"});
+        // Everything the day's horoscope is put together from.
+        for (int house = 1; house <= 12; ++house) {
+            QVERIFY(!charts.words().value(QString("ordinal.%1").arg(house)).toString().isEmpty());
+            for (int variant = 0; variant < 2; ++variant)
+                for (const char *part : {"head", "text"})
+                    QVERIFY(!charts.words().value(QString("house.%1.%2.%3").arg(house).arg(variant).arg(part)).toString().isEmpty());
+        }
+        for (const char *body : {"Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"})
+            for (const char *tone : {"meet", "flow", "clash"})
+                QVERIFY(charts.words().value(QString("transit.%1.%2").arg(body, tone)).toString().contains("%1"));
+        for (const char *point : {"Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Ascendant", "Midheaven"})
+            QVERIFY(charts.words().contains(QString("domain.%1").arg(point)) && charts.words().contains(QString("point.%1").arg(point)));
         QVERIFY(charts.towns().contains("\tCopenhagen\t") || charts.towns().contains("Copenhagen"));
         Theme theme(dir.path());
         Look look(&theme, {dir.path() + "/look.json", {data + "/themes"}});
@@ -1124,27 +1149,36 @@ private slots:
         FakeWeather service;
         Radar radar;
         const auto paths = service.paths(dir.path());
-        radar.setup(paths.settings, paths.cache, paths.testRoot, {{"latitude", 55}, {"longitude", 11}});
+        radar.setup(paths.settings, paths.cache, paths.testRoot);
         radar.setEnabled(true);
-        radar.view(true);
-        QTRY_COMPARE(service.asked.filter("/256/7/").size(), 1);
-        radar.view(false);
-        radar.view(true);
-        QTRY_COMPARE_WITH_TIMEOUT(radar.frames().size(), 1, 12000);
+        const auto wanted = Radar::squares(55, 11, 7, 600, 400).size();
+        radar.look(55, 11, 7, 600, 400);
+        QTRY_VERIFY(service.asked.filter("/512/").size() >= 1);
+        radar.leave();
+        radar.look(55, 11, 7, 600, 400);
+        QTRY_VERIFY_WITH_TIMEOUT(radar.beyond().size() == wanted && radar.frames().size() == 1 && radar.frames().first().toMap().value("whole").toBool(), 12000);
         QCOMPARE(service.asked.filter("weather-maps").size(), 1);
+        // The map moved a little within the same squares asks for nothing.
+        auto before = service.asked.size();
+        radar.look(55.001, 11.001, 7, 600, 400);
+        QTest::qWait(500);
+        QCOMPARE(service.asked.size(), before);
+        // The town is forgotten, and the squares that tell where it was.
+        radar.forget();
+        QVERIFY(QDir(dir.path() + "/cache/radar").entryList({"*.png"}).isEmpty());
         // One that fails is left alone for a while.
         QVERIFY(QDir(dir.path() + "/cache/radar").removeRecursively());
         service.broken = true;
-        radar.setPlace({{"latitude", 40}, {"longitude", -75}});
+        radar.look(40, -75, 7, 600, 400);
         QTRY_COMPARE(service.asked.filter("weather-maps").size(), 2);
         QTest::qWait(100);
-        const auto before = service.asked.size();
+        before = service.asked.size();
         for (int i = 0; i < 5; ++i) {
             QFile::remove(dir.path() + "/cache/radar/index.json");
-            radar.view(false);
-            radar.view(true);
+            radar.leave();
+            radar.look(40 + i, -75, 7, 600, 400);
         }
-        QTest::qWait(100);
+        QTest::qWait(600);
         QCOMPARE(service.asked.size(), before);
     }
 
@@ -1156,21 +1190,96 @@ private slots:
         QTRY_VERIFY(!weather.busy());
         service.asked.clear();
         auto *radar = weather.radar();
-        radar->view(true);
-        radar->view(false);
+        radar->look(55, 11, 7, 600, 400);
+        radar->leave();
         radar->setEnabled(true);
-        QTest::qWait(50);
+        QTest::qWait(500);
         QVERIFY(service.asked.isEmpty());
-        radar->view(true);
-        QTRY_COMPARE_WITH_TIMEOUT(radar->frames().size(), 1, 12000);
+        // While the map moves nothing is asked for; then only for where it stopped.
+        for (int i = 0; i < 5; ++i)
+            radar->look(20 + 5 * i, 11, 7, 600, 400);
+        QVERIFY(service.asked.isEmpty());
+        radar->look(55, 11, 7, 600, 400);
+        QTRY_VERIFY_WITH_TIMEOUT(!radar->busy() && !radar->frames().isEmpty() && radar->frames().first().toMap().value("whole").toBool(), 12000);
+        const auto wanted = Radar::squares(55, 11, 7, 600, 400).size();
         QCOMPARE(service.asked.filter("weather-maps").size(), 1);
-        QCOMPARE(service.asked.filter("/256/7/").size(), 4);
+        QCOMPARE(service.asked.filter("/v2/radar/abc123/512/").size(), wanted);
+        QCOMPARE(service.asked.filter("/v2/coverage/0/512/").size(), wanted);
         // Coming back within ten minutes asks for nothing.
         const auto before = service.asked.size();
-        radar->view(false);
-        radar->view(true);
-        QTest::qWait(50);
+        radar->leave();
+        radar->look(55, 11, 7, 600, 400);
+        QTest::qWait(500);
         QCOMPARE(service.asked.size(), before);
+        radar->setEnabled(false);
+        QVERIFY(radar->beyond().isEmpty());
+    }
+
+    void radarSquaresCoverTheMap() {
+        for (const double zoom : {2.0, 3.4, 5.0, 6.5, 7.0, 8.2, 9.0}) {
+            for (const QSize size : {QSize(300, 260), QSize(1000, 700), QSize(3400, 1900)}) {
+                for (const QPointF at : {QPointF(36, -86.8), QPointF(-41, 179.9), QPointF(70, -179.9)}) {
+                    const auto found = Radar::squares(at.x(), at.y(), zoom, size.width(), size.height());
+                    QVERIFY(!found.isEmpty() && found.size() <= 12);
+                    const int many = 1 << found.first().z;
+                    const QPointF middle = WorldMap::flat(at.x(), at.y());
+                    const double all = 256 * std::exp2(zoom);
+                    for (const double x : {-0.499, 0.0, 0.499}) {
+                        for (const double y : {-0.499, 0.0, 0.499}) {
+                            const double u = middle.x() + x * size.width() / all, v = middle.y() + y * size.height() / all;
+                            if (v < 0 || v >= 1)
+                                continue;
+                            QVERIFY(found.contains(Radar::Square{found.first().z, int((u - std::floor(u)) * many), int(v * many)}));
+                        }
+                    }
+                    for (const auto &square : found)
+                        QVERIFY(square.z >= 1 && square.z <= 7 && square.x >= 0 && square.x < many && square.y >= 0 && square.y < many);
+                }
+            }
+        }
+    }
+
+    void worldMapShowsLandWaterAndRain() {
+        QVERIFY(WorldMap::ready());
+        const QPointF back = WorldMap::place(WorldMap::flat(55.7, 12.6).x(), WorldMap::flat(55.7, 12.6).y());
+        QVERIFY(qAbs(back.x() - 12.6) < 1e-6 && qAbs(back.y() - 55.7) < 1e-6);
+        for (const QString kind : {"terrain", "metro"}) {
+            WorldMap::View view;
+            view.kind = kind, view.size = {200, 160}, view.zoom = 6;
+            const auto middle = [&](double latitude, double longitude) {
+                view.latitude = latitude, view.longitude = longitude;
+                return WorldMap::ground(view).pixelColor(100, 80);
+            };
+            const QColor sea = middle(30, -40);
+            QCOMPARE(middle(43.5, -87), sea);       // Lake Michigan
+            QCOMPARE(middle(-30, 179.99), sea);     // where the map meets itself
+            QVERIFY(middle(38.5, -98) != sea);      // Kansas
+            QVERIFY(middle(47, 8.5) != sea);        // Switzerland
+            QVERIFY(middle(66.5, 179.9) != sea);    // Chukotka, across the same seam
+            // Roads and borders over it, on nothing.
+            view.latitude = 47, view.longitude = 8.5;
+            const QImage lines = WorldMap::lines(view);
+            int drawn = 0;
+            for (int y = 0; y < lines.height(); ++y)
+                for (int x = 0; x < lines.width(); ++x)
+                    drawn += qAlpha(lines.pixel(x, y)) > 0;
+            QVERIFY(drawn > 300 && drawn < 200 * 160 * 0.6);
+        }
+        // A square of rain lands where it belongs.
+        QTemporaryDir dir;
+        QImage tile(512, 512, QImage::Format_ARGB32);
+        tile.fill(Qt::red);
+        QVERIFY(tile.save(dir.filePath("rain.png")));
+        WorldMap::View view;
+        view.size = {400, 400}, view.zoom = 7, view.latitude = 55, view.longitude = 11;
+        const QPointF spot = WorldMap::flat(55, 11) * 64;
+        const QImage rain = WorldMap::squares(view, {QVariantMap{{"file", dir.filePath("rain.png")}, {"z", 6}, {"x", int(spot.x())}, {"y", int(spot.y())}}}, {});
+        const int left = qRound(200 - (spot.x() - int(spot.x())) * 512), top = qRound(200 - (spot.y() - int(spot.y())) * 512);
+        QVERIFY(qAlpha(rain.pixel(200, 200)) > 100);
+        if (left > 2)
+            QCOMPARE(qAlpha(rain.pixel(left - 3, 200)), 0);
+        if (top > 2)
+            QCOMPARE(qAlpha(rain.pixel(200, top - 3)), 0);
     }
 
     void wildlifePausesBetweenRequests() {
@@ -2882,6 +2991,15 @@ QtObject { function check() {
         const auto click = [&](const QString &name) {
             auto *target = item(window->contentItem(), name);
             QVERIFY2(target, qPrintable(name));
+            // Scrolled to, as a person would.
+            for (auto *page = target->parentItem(); page; page = page->parentItem()) {
+                if (!page->property("contentY").isValid() || page->property("contentHeight").toDouble() <= page->height())
+                    continue;
+                const double top = target->mapToItem(page, QPointF(0, 0)).y(), low = top + target->height();
+                if (top < 0 || low > page->height())
+                    page->setProperty("contentY", qBound(0.0, page->property("contentY").toDouble() + (top + low - page->height()) / 2,
+                                                         page->property("contentHeight").toDouble() - page->height()));
+            }
             // Once the page has settled, or the click lands where the thing just was.
             for (QPointF was(-1, -1); was != target->mapToScene({0, 0}); QTest::qWait(25))
                 was = target->mapToScene({0, 0});
@@ -2917,6 +3035,26 @@ QtObject { function check() {
         click("monthAfter");
         QCOMPARE(calendar->property("month").toInt(), 2027 * 12 + 11);
         QCOMPARE(calendar->height(), high);
+        // Whatever is picked, and however much there is to tell of it, the calendar keeps its size.
+        const double broad = calendar->width();
+        QVERIFY(broad > 200);
+        int told = 0;
+        for (int month = 2027 * 12; month < 2027 * 12 + 12; ++month) {
+            calendar->setProperty("month", month);
+            QTest::qWait(10);
+            for (int day = 1; day <= 31; ++day) {
+                auto *date = item(calendar, QString("date.%1").arg(day));
+                if (!date || date->property("events").toList().isEmpty())
+                    continue;
+                ++told;
+                QVERIFY(QMetaObject::invokeMethod(calendar, "picked", Q_ARG(QVariant, date->property("events").toList().first())));
+                QTest::qWait(5);
+                QCOMPARE(calendar->width(), broad);
+                QCOMPARE(calendar->height(), high);
+            }
+        }
+        QVERIFY(told > 30);
+        calendar->setProperty("month", 2027 * 12 + 11);
         QTRY_COMPARE(item(window->contentItem(), "month")->property("text").toString(), QString("December 2027"));
         look.setYear("both");
         QTRY_VERIFY(calendar->isVisible() && yearWheel->isVisible());
@@ -3030,7 +3168,7 @@ QtObject { function check() {
         QTRY_VERIFY(item(window->contentItem(), "frostDates")->property("text").toString().contains("10 April"));
         QVERIFY(item(window->contentItem(), "frost")->property("text").toString().contains("-3"));
         // A plant, added with its thirst from the suggestions, watered and edited.
-        QTest::keyClick(window, Qt::Key_3);
+        QTest::keyClick(window, Qt::Key_4);
         click("addPlant");
         for (const char c : {'t', 'o', 'm', 'a'})
             QTest::keyClick(window, c);
@@ -3072,7 +3210,7 @@ QtObject { function check() {
         QVERIFY(window->property("typing").toBool());
         QMetaObject::invokeMethod(window, "go", Q_ARG(QVariant, "moon"));
         QTRY_VERIFY(!window->property("typing").toBool());
-        QTest::keyClick(window, Qt::Key_3);
+        QTest::keyClick(window, Qt::Key_4);
         QTRY_VERIFY(item(window->contentItem(), "plantName")->isVisible());
         QTest::keyClick(window, Qt::Key_Escape);
 
@@ -3179,7 +3317,7 @@ QtObject { function check() {
         QVERIFY(item(window->contentItem(), "sunrise")->property("text").toString().size() > 3);
 
         // Tomorrow's garden work, with a reminder for a job.
-        QTest::keyClick(window, Qt::Key_3);
+        QTest::keyClick(window, Qt::Key_4);
         QTRY_VERIFY(item(window->contentItem(), "gardenChart"));
         QTest::qWait(100);
         click("gardenDay.1");
@@ -3189,7 +3327,7 @@ QtObject { function check() {
         QVERIFY(!chart->property("jobs").toList().isEmpty());
 
         // Fishing: tides only once asked for, then a season of one's own, typed.
-        QTest::keyClick(window, Qt::Key_5);
+        QTest::keyClick(window, Qt::Key_6);
         QTRY_VERIFY(item(window->contentItem(), "showTides"));
         QTest::qWait(150);
         QVERIFY(service.asked.filter("/marine").isEmpty());
@@ -3213,7 +3351,7 @@ QtObject { function check() {
         QTRY_COMPARE(outdoors.seasons().size(), 1);
         QCOMPARE(outdoors.seasons()[0].toMap()["name"].toString(), QString("Pike 5q"));
         QTRY_COMPARE(item(window->contentItem(), "season.0")->property("text").toString(), QString("Closed"));
-        QTest::keyClick(window, Qt::Key_6);
+        QTest::keyClick(window, Qt::Key_7);
         QTRY_VERIFY(item(window->contentItem(), "legalLight"));
         QVERIFY(!item(window->contentItem(), "seasonName") || outdoors.seasons().size() == 1);
         const QString light = item(window->contentItem(), "legalLight")->property("text").toString();
@@ -3222,7 +3360,7 @@ QtObject { function check() {
         look.setHunting(false);
         QTRY_VERIFY(!item(window->contentItem(), "page.hunting")->isVisible());
         look.setHunting(true);
-        QTest::keyClick(window, Qt::Key_9);
+        QTest::keyClick(window, Qt::Key_0);
 
         QVERIFY(!item(window->contentItem(), "nextHours"));
 
@@ -3259,7 +3397,7 @@ QtObject { function check() {
         QVERIFY(!large->isVisible());
 
         // Add the user and a friend by typing, then compare the two.
-        QTest::keyClick(window, Qt::Key_0);
+        click("page.charts");
         QTRY_VERIFY(item(window->contentItem(), "addYou"));
         const auto type = [&](const char *field, const char *text) {
             auto *target = item(window->contentItem(), field);
@@ -3310,10 +3448,13 @@ QtObject { function check() {
         click("reallyRemove");
         QTRY_COMPARE(charts.people().size(), 1);
 
-#ifdef Q_OS_WIN
-        QVERIFY(!item(window->contentItem(), "page.horoscope")->isVisible());
-#else
+        // The day's horoscope, with or without a bar.
         click("page.horoscope");
+        QTRY_VERIFY(item(window->contentItem(), "dayReading") && item(window->contentItem(), "dayReading")->isVisible());
+        QCOMPARE(item(window->contentItem(), "dayReading")->property("text").toString(), QString("A test day."));
+#ifdef Q_OS_WIN
+        QVERIFY(!item(window->contentItem(), "wheel")->isVisible());
+#else
         QTRY_VERIFY(item(window->contentItem(), "wheel")->isVisible());
         click("wheelColors.elements");
         QTRY_COMPARE(setting("horoscope", "wheelColors").toString(), QString("elements"));
@@ -3321,6 +3462,39 @@ QtObject { function check() {
         click("lines");
         QTRY_COMPARE(setting("horoscope", "lines").toBool(), false);
 #endif
+        // The card of the day is turned over once, and stays so.
+        click("page.tarot");
+        auto *dayName = item(window->contentItem(), "dayCardName");
+        QTRY_VERIFY(dayName && dayName->isVisible());
+        QCOMPARE(dayName->property("text").toString(), QString("Your card is waiting"));
+        QTest::qWait(50);
+        click("dayCard");
+        QTRY_VERIFY(dayName->property("text").toString() != "Your card is waiting");
+        QVERIFY(look.turnedDay() > 20000);
+
+        // The map comes without asking anybody, moves by key, and the rain only when wanted.
+        const auto quiet = service.asked.filter(QRegularExpression("weather-maps|/v2/")).size();
+        click("page.map");
+        QTRY_VERIFY(item(window->contentItem(), "rainMap") && item(window->contentItem(), "rainMap")->isVisible());
+        auto *rainMap = item(window->contentItem(), "rainMap");
+        const double close = rainMap->property("zoom").toDouble(), east = rainMap->property("longitude").toDouble();
+        QTest::keyClick(window, Qt::Key_Plus);
+        QCOMPARE(rainMap->property("zoom").toDouble(), close + 0.5);
+        QTest::keyClick(window, Qt::Key_Right);
+        QVERIFY(rainMap->property("longitude").toDouble() > east);
+        QTest::keyClick(window, Qt::Key_V);
+        QCOMPARE(look.mapKind(), QString("metro"));
+        QTest::keyClick(window, Qt::Key_V);
+        QTest::keyClick(window, Qt::Key_H);
+        QCOMPARE(rainMap->property("longitude").toDouble(), east);
+        if (!weather.radar()->enabled()) {
+            QTest::qWait(500);
+            QCOMPARE(service.asked.filter(QRegularExpression("weather-maps|/v2/")).size(), quiet);
+            click("turnOnRadar");
+            QTRY_VERIFY(weather.radar()->enabled());
+        }
+        QTRY_VERIFY_WITH_TIMEOUT(!weather.radar()->frames().isEmpty() && !weather.radar()->beyond().isEmpty(), 8000);
+
         click("page.moon");
         QTRY_VERIFY(item(window->contentItem(), "moon")->isVisible());
         QMetaObject::invokeMethod(item(window->contentItem(), "hemisphere.south"), "clicked");
@@ -3328,7 +3502,7 @@ QtObject { function check() {
         QCOMPARE(backend.problem(), QString());
 
         // The sky needs a town; then the night can be moved and the stars asked.
-        QTest::keyClick(window, Qt::Key_8);
+        QTest::keyClick(window, Qt::Key_9);
         QTRY_VERIFY(item(window->contentItem(), "sky"));
         auto *dome = item(window->contentItem(), "skyDome");
         auto *finder = item(window->contentItem(), "finder");
@@ -3429,7 +3603,7 @@ QtObject { function check() {
         QTRY_VERIFY(!info->property("visible").toBool());
 
         // The animals about, one of them, and one of the sayings.
-        QTest::keyClick(window, Qt::Key_4);
+        QTest::keyClick(window, Qt::Key_5);
         QTRY_VERIFY(item(window->contentItem(), "lookAround")->isVisible());
         QTest::qWait(150);
         click("lookAround");

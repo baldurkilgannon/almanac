@@ -134,10 +134,11 @@ void Charts::reload() {
     if (const QVariantMap you = readPerson(QJsonDocument::fromJson(readFile(m_paths.birth, 100000)).object(), true); !you.isEmpty())
         others.prepend(you);
 
+    static const QStringList parts{"natal", "about", "area", "house", "houseLine", "ordinal", "transit", "domain", "because", "body", "aspect", "point", "background", "moonIn", "mercury"};
     QVariantMap texts;
     const QJsonObject all = QJsonDocument::fromJson(readFile(m_paths.plugin + "/i18n/en.json", 2000000)).object();
     for (auto it = all.begin(); it != all.end(); ++it)
-        if (it.key().startsWith("natal.") || it.key().startsWith("about.") || it.key().startsWith("area."))
+        if (parts.contains(it.key().section('.', 0, 0)))
             texts.insert(it.key(), tidy(it.value(), 600));
     if (others != m_people || texts != m_words) {
         m_people = others;

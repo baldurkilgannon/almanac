@@ -57,6 +57,8 @@ void Look::load() {
     m_narrow = saved.value("narrow").toBool();
     m_alwaysPictures = saved.value("alwaysPictures").toBool();
     m_skyDome = saved.value("skyDome").toBool(true);
+    m_turnedDay = saved.value("turnedDay").toInt();
+    m_mapKind = saved.value("mapKind").toString() == "metro" ? "metro" : "terrain";
     m_tarot = saved.value("tarot").toBool(true);
     m_astrology = saved.value("astrology").toBool(true);
     m_fishing = saved.value("fishing").toBool(true);
@@ -106,6 +108,22 @@ void Look::setAlwaysPictures(bool enabled) {
     emit alwaysPicturesChanged();
 }
 
+void Look::setTurnedDay(int day) {
+    if (day == m_turnedDay)
+        return;
+    m_turnedDay = day;
+    save();
+    emit turnedDayChanged();
+}
+
+void Look::setMapKind(const QString &kind) {
+    if (kind == m_mapKind || (kind != "terrain" && kind != "metro"))
+        return;
+    m_mapKind = kind;
+    save();
+    emit mapKindChanged();
+}
+
 void Look::setSkyDome(bool dome) {
     if (dome == m_skyDome)
         return;
@@ -124,7 +142,7 @@ void Look::setNarrow(bool narrow) {
 
 void Look::save() {
     m_saving.stop();
-    QJsonObject settings{{"theme", m_theme}, {"narrow", m_narrow}, {"skyDome", m_skyDome}, {"titleFont", m_titleFont}, {"textFont", m_textFont}};
+    QJsonObject settings{{"theme", m_theme}, {"narrow", m_narrow}, {"skyDome", m_skyDome}, {"mapKind", m_mapKind}, {"turnedDay", m_turnedDay}, {"titleFont", m_titleFont}, {"textFont", m_textFont}};
     settings.insert("started", m_started);
     settings.insert("alwaysPictures", m_alwaysPictures);
     settings.insert("tarot", m_tarot);

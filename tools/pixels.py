@@ -566,6 +566,19 @@ def journal(p):
     p.put(P(17.4, 27.4, 19.8, 29.4, 16, 31), 'tan', 0, .4); p.ink(P(16, 31, 16.7, 29.4, 17.6, 30.2), 'coal', 0)
 
 
+# A folded map: land and sea, a river, a road and a pin where it rains.
+@picture
+def map(p):
+    p.coat(0, .2)
+    left, middle, right = P(2, 8, 11, 5, 11, 25, 2, 28), P(11, 5, 21, 8, 21, 28, 11, 25), P(21, 8, 30, 5, 30, 25, 21, 28)
+    p.put(left, 'green', .4, .1); p.put(middle, 'green', -.3, .1); p.put(right, 'green', .4, .1)
+    p.ink(P(21, 8, 30, 5, 30, 17, 27, 15.6, 24.6, 17.4, 21, 14.6), 'blue', 2.6); p.ink(P(2, 20, 5, 18.6, 8, 21, 11, 20.4, 11, 25, 2, 28), 'blue', 2.4)
+    p.ink(L(.7, 8, 21, 12, 17.4, 17, 18, 21, 14.6), 'blue', 3)
+    p.ink(L(.6, 2.4, 12, 8, 14, 11, 12.4, 17, 23, 21, 22, 29.6, 21.4), 'cream', 4)
+    p.ink(L(.4, 11, 5, 11, 25) | L(.4, 21, 8, 21, 28), 'dark', 1)
+    p.put(E(16, 9.4, 4.4, 4.4) | P(12.3, 11.4, 19.7, 11.4, 16, 18.6), 'red', 1.4, .2); p.ink(E(16, 9.2, 1.7, 1.7), 'cream', 5)
+
+
 NAMES = sorted(ALL)
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'pixels.png')

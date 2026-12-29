@@ -13,6 +13,7 @@ what you turn on: [what it asks for](#what-is-sent-where).
 |---|---|
 | ![Weather](docs/weather.png) **Weather** with a barometer and rain radar | ![Garden](docs/garden.png) **Garden** with your own plants and the day's work |
 | ![Animals](docs/animals.png) **Animals** seen around your town this month | ![Journal](docs/journal.png) **Journal** of what you saw, when and where |
+| ![Rain map](docs/map.png) **Rain map** as terrain | ![Rain map as a metro map](docs/map-metro.png) **Rain map** as a metro map |
 | ![Fishing](docs/fishing.png) **Fishing** with light, feeding times and tides | ![Night sky](docs/sky.png) **Night sky** all round you |
 
 **On this page:** [What it stands for](#what-it-stands-for) · [Install](#install) · [The first start](#the-first-start) ·
@@ -71,10 +72,13 @@ or run it again from Settings.
   dwarf birch to coconut palm. Solstices and equinoxes are worked out on your computer, to within a couple
   of minutes. South of the equator the wheel turns the other way round.
 - **Weather:** first today: this hour, the next twelve, sunrise and sunset, a barometer that
-  says what its rise or fall usually means, and rain radar if you turn it on. Then ten days
+  says what its rise or fall usually means, and the rain round your town if you turn it on. Then ten days
   (click one for more) over graphs of every hour: temperature, dew point and what it feels
   like, cloud, humidity, rain, wind and pressure. Point at an hour for its numbers. Choose
   the forecast source, keep links to weather sites, and share the forecast with other programs.
+- **Rain map:** live rain and snow over a map of the world. Drag to move, scroll to zoom, and play the past hour.
+  Draw it as terrain with hills and rivers, or as a metro map, where the motorways are the lines and the towns their
+  stations. Slanted lines show where no radar reaches. The map is part of Almanac and works offline; only the rain is fetched.
 - **Garden:**
   - *My plants* says when each of yours wants water, by how thirsty it is, where it stands,
     and the rain and heat since; one notification a day if you like.
@@ -104,12 +108,17 @@ or run it again from Settings.
 
 ### Tarot and astrology
 
+Today has a card and a horoscope for the day, and both have more on their own pages.
+
 | | |
 |---|---|
 | ![Tarot](docs/tarot.png) **Tarot** | ![Compatibility](docs/charts.png) **Charts** for two |
 
-- **Tarot:** look through decks. Click a card for its upright and reversed meanings, the
+- **Tarot:** the card of the day, dealt face down for you to turn over. Every card comes up before any repeats.
+  Look through decks. Click a card for its upright and reversed meanings, the
   story behind it, and the planet, sign or element that goes with it.
+- **Horoscope:** the day's reading from your own birth chart, with the reasons for each part if you like. It is worked
+  out on your computer.
 - **Charts:** birth charts for you, your friends and family, and famous people, each with
   its wheel, planets, houses and what they mean. Compare any two for compatibility: spark, warmth,
   talk and staying power against random couples, and the links behind it. Charts with
@@ -136,8 +145,8 @@ It is in English for now. Every text goes through a catalog, so another language
 file in `src/i18n`, named by its code and listed in `src/resources.qrc`.
 
 On [Omarchy](https://omarchy.org) it also follows the desktop's theme as it changes, uses
-its town if you say so, and sets the tarot, horoscope and moon plugins on the bar, with a
-page for the horoscope's look. Without Omarchy none of that shows.
+its town if you say so, and sets the tarot, horoscope and moon plugins on the bar. The bar and Almanac show the
+same card and horoscope. Everything but the bar's own settings works the same without Omarchy.
 
 ## Good to know
 
@@ -166,10 +175,13 @@ Almanac is for information and enjoyment, and comes without any warranty, as the
 | L | See the cards one by one, or go back |
 | ← → | Go through the holidays or round the wheel, through the cards or the night |
 | M | The dome on the whole screen; Escape leaves |
-| V | Switch between Dome and Circle |
+| V | Switch between Dome and Circle, or between terrain and metro on the map |
+| ← ↑ → ↓ | Move the map |
+| H | The map back to your town |
+| Space | Play the past hour of rain |
 | N E S W | Face north, east, south or west |
 | Shift + ← ↑ → ↓ | Look around the Dome |
-| + or − | Zoom in or out in the Dome |
+| + or − | Zoom in or out in the Dome or on the map |
 | F | Hide or show details in the Dome |
 | ? | Show or hide the shortcuts |
 | Q | Quit |
@@ -184,7 +196,7 @@ for Search or Enter and need at least two characters. Neither keeps a search his
 | [Open-Meteo town search](https://geocoding-api.open-meteo.com) | One request per submitted town name, up to 80 characters. | Matches in memory. Picking a town saves it in `~/.config/almanac/place.json`. |
 | [Open-Meteo forecast](https://api.open-meteo.com) | Picking a town sends its coordinates to two decimal places. Opening or returning to the window checks for a forecast at least an hour old, dated in the future or saved without hours. One request if needed. Try again can ask sooner. | The last good forecast, ten days of it by the hour, including the past week's rain, in `weather.json` in the app cache. Times follow the town's clock. |
 | Other forecast sources | Choosing one under Weather, Sources and sharing: Open-Meteo with a customer key, [OpenWeather](https://openweathermap.org), [Pirate Weather](https://pirateweather.net) or the [US National Weather Service](https://www.weather.gov). It then gets the forecast requests above instead, same rounding, plus your key if it needs one. At most 100 requests a day go to a source with a key. | The forecast, as above. The key goes in Windows Credential Manager or in your Linux keyring through `secret-tool`. If it cannot be saved, the key is forgotten when the app closes. Daily counts are in `~/.local/state/almanac/requests.json`. |
-| [RainViewer](https://www.rainviewer.com) radar | Off until you turn it on. While Weather is in view it asks for the list of pictures at most every ten minutes, and for up to four map squares round the town for each of six pictures. The squares are about 300 km wide or less. | The list and squares in `radar` in the app cache, for a day. Free for personal use. |
+| [RainViewer](https://www.rainviewer.com) radar | Off until you turn it on. While Weather or Rain map is in view it asks for the list of pictures at most every ten minutes, and then for up to twelve squares of the part of the map you look at: the newest rain, and where radars reach. Play asks for the hour before as well. A square is 150 to 300 km wide, or more from further out, so it tells roughly where you look, not your town. The map itself is never asked for. At most 90 requests a minute. | The list and rain squares in `radar` in the app cache, for a day, and where radars reach for a month. Forgetting your town deletes them. Free for personal use. |
 | [Open-Meteo archive](https://archive-api.open-meteo.com) | The same checks ask once for twenty complete years of daily lows, highs and rain if the town has no estimates of frost, zone and climate. Same rounding. | Just the estimates in the same cache, until the town changes or the cache is cleared. |
 | [NOAA tide predictions](https://tidesandcurrents.noaa.gov) | Show tides, under Moon or Fishing, turns this on. While tides are in view it sends the number of the nearest US tide station, or the one you picked, for eleven days of high and low water. One request about every eight days. The list of stations comes with Almanac, so your town isn't sent. | The times in `tides.json` in the app cache. Turn off deletes them. |
 | [Open-Meteo sea levels](https://marine-api.open-meteo.com) | The same switch, for a town outside the US with no NOAA station within 80 km. Sends its coordinates to two decimal places, at most once a day while tides are in view, or once a month for a town inland. | The same file. |
@@ -310,7 +322,8 @@ login, such as GNOME and KDE, start it again after a restart; on others, open Al
   (`src/SkyData-LICENSE.txt`).
 - Animal sightings: [iNaturalist](https://www.inaturalist.org) and the people who share them. Its
   descriptions are from Wikipedia, CC BY-SA.
-- Weather data by [Open-Meteo.com](https://open-meteo.com), CC BY 4.0.
+- Weather data by [Open-Meteo.com](https://open-meteo.com), CC BY 4.0. Rain radar by [RainViewer](https://www.rainviewer.com).
+- Map: made with [Natural Earth](https://www.naturalearthdata.com), public domain; `bin/map-data` makes `src/map` from it.
 - Astronomy after Jean Meeus, *Astronomical Algorithms*.
 
 The small pictures are drawn by `tools/pixels.py`.

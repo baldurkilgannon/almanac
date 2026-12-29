@@ -135,7 +135,7 @@ Flickable {
     ScrollBar.vertical: ScrollBar {}
 
     // The day turns while the window is open, or while the computer sleeps.
-    readonly property bool tracking: win.foreground && win.page <= 3
+    readonly property bool tracking: win.foreground && ["almanac", "weather", "garden", "animals"].includes(win.pages[win.page].key)
     onTrackingChanged: if (tracking) now = Date.now()
     Timer {
         interval: {
@@ -208,6 +208,25 @@ Flickable {
             Layout.fillWidth: true
             source: "qrc:/Forecast.qml"
         }
+        // A card and a horoscope for the day, for those who want them.
+        GridLayout {
+            objectName: "forToday"
+            visible: look.tarot || look.astrology
+            Layout.fillWidth: true
+            columns: column.width >= 640 && look.tarot && look.astrology ? 2 : 1
+            columnSpacing: 32
+            rowSpacing: 20
+            DayCard { visible: look.tarot && !!deck; brief: true; Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; now: root.now }
+            // The astronomy comes along only for those who use it.
+            Loader {
+                visible: active
+                active: root.visible && look.astrology
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                Layout.alignment: Qt.AlignTop
+                source: "qrc:/DayReadingBrief.qml"
+            }
+        }
         PixelButton {
             objectName: "askTown"
             visible: !weather.place.name
@@ -225,8 +244,9 @@ Flickable {
                 id: month
                 objectName: "calendar"
                 visible: root.show !== "wheel"
-                Layout.preferredWidth: 380
-                Layout.minimumWidth: Math.min(380, column.width)
+                // The same width whatever is told beside it.
+                Layout.fillWidth: false
+                Layout.preferredWidth: Math.min(380, column.width)
                 Layout.alignment: Qt.AlignTop
                 now: root.now
                 south: root.south
