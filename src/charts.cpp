@@ -71,14 +71,18 @@ QVariantMap readPerson(const QJsonObject &raw, bool you) {
 } // namespace
 
 Charts::Paths Charts::userPaths() {
-    const QString home = QDir::homePath();
     Paths paths;
-    const QString plugin = home + "/.config/omarchy/plugins/baldur.horoscope";
-    const bool omarchy = onOmarchy();
-    paths.people = qEnvironmentVariable("XDG_DATA_HOME", home + "/.local/share") + "/almanac/people.json";
-    paths.birth = omarchy ? qEnvironmentVariable("XDG_STATE_HOME", home + "/.local/state") + "/baldur.horoscope/birth.json"
-                          : QFileInfo(paths.people).path() + "/birth.json";
-    paths.plugin = omarchy && QFileInfo::exists(plugin) ? plugin : bundled() + "/horoscope";
+    paths.people = Places::data() + "/people.json";
+    paths.birth = QFileInfo(paths.people).path() + "/birth.json";
+    paths.plugin = bundled() + "/horoscope";
+#ifndef Q_OS_WIN
+    if (onOmarchy()) {
+        paths.birth = Places::state("baldur.horoscope") + "/birth.json";
+        const QString plugin = Places::omarchyConfig() + "/plugins/baldur.horoscope";
+        if (QFileInfo::exists(plugin))
+            paths.plugin = plugin;
+    }
+#endif
     return paths;
 }
 
@@ -153,7 +157,14 @@ QVariantMap Charts::moment(const QString &dateText, const QString &timeText, con
     const QTime clock = time.isValid() ? time : QTime(12, 0);
     QDateTime moment(date, clock, zone);
     // Before a country set its clocks to one time, each town kept its own.
-    if (moment.isValid() && moment.timeZoneAbbreviation() == "LMT")
+    bool localMean = moment.timeZoneAbbreviation() == "LMT";
+#ifdef Q_OS_WIN
+    // ICU can give the first offset without calling it LMT. Windows' own
+    // rules may not go back that far. Estimate early dates by longitude.
+    if (date.year() < 1900 && !zone.previousTransition(moment).atUtc.isValid())
+        localMean = localMean || date.year() < 1880 || moment.offsetFromUtc() % 60 != 0;
+#endif
+    if (moment.isValid() && localMean)
         return {{"ms", double(QDateTime(date, clock, QTimeZone::UTC).toMSecsSinceEpoch()) - place.value("longitude").toDouble() * 240000}};
     // An hour the clocks skipped that night comes out as another time.
     if (!moment.isValid() || moment.time() != clock || moment.date() != date)
@@ -173,7 +184,7 @@ bool Charts::write(const QString &path, const QByteArray &json) const {
     file.setDirectWriteFallback(false);
     if (!file.open(QIODevice::WriteOnly) || file.write(json) != json.size())
         return false;
-    file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
+    ownerOnly(file);
     return file.commit();
 }
 

@@ -1,6 +1,7 @@
 #include "tides.h"
 
 #include "jsonfile.h"
+#include "paths.h"
 #include "weather.h"
 
 #include <QDateTime>
@@ -32,9 +33,8 @@ QVariantMap shown(const QVariantMap &station, double away) {
 }
 
 Tides::Paths Tides::userPaths() {
-    const QString home = QDir::homePath();
-    return {qEnvironmentVariable("XDG_CONFIG_HOME", home + "/.config") + "/almanac/tides.json",
-            qEnvironmentVariable("XDG_CACHE_HOME", home + "/.cache") + "/almanac/tides.json"};
+    return {Places::config() + "/tides.json",
+            Places::cache() + "/tides.json"};
 }
 
 Tides::Tides(Weather *weather, const Paths &paths, QObject *parent) : QObject(parent), m_weather(weather), m_paths(paths) {

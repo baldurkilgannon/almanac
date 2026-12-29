@@ -1,6 +1,7 @@
 #include "weather.h"
 
 #include "jsonfile.h"
+#include "paths.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -19,6 +20,11 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#include <wincred.h>
+#endif
 
 namespace {
 
@@ -46,12 +52,13 @@ int at(const QList<int> &sorted, double share) {
 } // namespace
 
 Weather::Paths Weather::userPaths() {
-    const QString home = QDir::homePath();
     Paths paths;
-    paths.settings = qEnvironmentVariable("XDG_CONFIG_HOME", home + "/.config") + "/almanac/place.json";
-    paths.cache = qEnvironmentVariable("XDG_CACHE_HOME", home + "/.cache") + "/almanac/weather.json";
-    paths.state = qEnvironmentVariable("XDG_STATE_HOME", home + "/.local/state") + "/almanac";
-    paths.omarchyPlace = home + "/.local/state/omarchy/settings/weather.json";
+    paths.settings = Places::config() + "/place.json";
+    paths.cache = Places::cache() + "/weather.json";
+    paths.state = Places::state();
+#ifndef Q_OS_WIN
+    paths.omarchyPlace = Places::omarchyState() + "/settings/weather.json";
+#endif
     return paths;
 }
 
@@ -587,6 +594,10 @@ void Weather::requestSource(const QString &name, const QString &key, bool testin
         Forecast forecast;
         if (!Provider::find(name)->decode(root, forecast)) return false;
         accept(forecast);
+#ifdef Q_OS_WIN
+        if (testing && m_keyed && (name != m_source || key.isEmpty()))
+            removeKey();
+#endif
         moveTo(name);
         m_updated = QDateTime::currentMSecsSinceEpoch();
         if (testing) {
@@ -630,6 +641,10 @@ void Weather::national(const QJsonObject &point, bool testing) {
             if (!Provider::find("NWS")->decode({{"timeZone", point["timeZone"]}, {"forecast", daily}, {"forecastHourly", hours}}, forecast))
                 return false;
             accept(forecast);
+#ifdef Q_OS_WIN
+            if (m_keyed)
+                removeKey();
+#endif
             moveTo("NWS");
             m_key.clear();
             m_keyed = m_temporaryKey = false;
@@ -647,7 +662,36 @@ void Weather::national(const QJsonObject &point, bool testing) {
 }
 
 // Keep the key off the command line and discard diagnostics from the helper.
+#ifdef Q_OS_WIN
+void Weather::removeKey() {
+    const auto target = (m_paths.credentialPrefix + m_source).toStdWString();
+    CredDeleteW(target.c_str(), CRED_TYPE_GENERIC, 0);
+}
+#endif
+
 void Weather::secret(const QString &key) {
+#ifdef Q_OS_WIN
+    auto target = (m_paths.credentialPrefix + m_source).toStdWString();
+    if (!key.isEmpty()) {
+        auto bytes = key.toUtf8();
+        CREDENTIALW entry{};
+        entry.Type = CRED_TYPE_GENERIC;
+        entry.TargetName = target.data();
+        entry.CredentialBlob = reinterpret_cast<BYTE *>(bytes.data());
+        entry.CredentialBlobSize = bytes.size();
+        entry.Persist = CRED_PERSIST_LOCAL_MACHINE;
+        m_temporaryKey = !CredWriteW(&entry, 0);
+        if (m_temporaryKey)
+            removeKey();
+    } else {
+        PCREDENTIALW entry = nullptr;
+        if (CredReadW(target.c_str(), CRED_TYPE_GENERIC, 0, &entry)) {
+            m_key = QString::fromUtf8(reinterpret_cast<char *>(entry->CredentialBlob), entry->CredentialBlobSize);
+            CredFree(entry);
+        }
+        m_temporaryKey = m_key.isEmpty();
+    }
+#else
     const bool store = !key.isEmpty();
     const auto program = QStandardPaths::findExecutable(m_paths.secretTool);
     if (program.isEmpty()) {
@@ -679,6 +723,7 @@ void Weather::secret(const QString &key) {
     process->start(program, args);
     if (store) process->write(key.toUtf8());
     process->closeWriteChannel();
+#endif
 }
 
 void Weather::setSharing(bool on) {
@@ -702,7 +747,7 @@ void Weather::publish() {
     QDir().mkpath(m_paths.state);
     QSaveFile file(m_paths.state + "/weather.json");
     const auto body = QJsonDocument(state).toJson(QJsonDocument::Compact);
-    if (!file.open(QIODevice::WriteOnly) || !file.setPermissions(QFile::ReadOwner | QFile::WriteOwner)
+    if (!file.open(QIODevice::WriteOnly) || !ownerOnly(file)
         || file.write(body) != body.size() || !file.commit())
         notify(tr("Could not save the forecast."));
 }

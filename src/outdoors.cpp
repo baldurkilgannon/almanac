@@ -1,5 +1,6 @@
 #include "outdoors.h"
 
+#include "paths.h"
 #include "desktop.h"
 #include "jsonfile.h"
 #include "reminders.h"
@@ -35,7 +36,7 @@ void sort(QVariantList &list) {
 }
 
 Outdoors::Paths Outdoors::userPaths() {
-    return {qEnvironmentVariable("XDG_CONFIG_HOME", QDir::homePath() + "/.config") + "/almanac/seasons.json", "systemd-run",
+    return {Places::config() + "/seasons.json", "systemd-run",
             onOmarchy() ? qEnvironmentVariable("XDG_RUNTIME_DIR", QDir::tempPath()) + "/omarchy-reminders" : QString()};
 }
 

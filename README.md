@@ -1,6 +1,6 @@
 # Almanac
 
-The day, the garden, the weather and the sky in one window, for the Linux desktop.
+The day, the garden, the weather and the sky in one window, for Linux and Windows.
 
 ![The Today page: the forecast, the month with its holidays and a Douglas fir in the rain](docs/today.png)
 
@@ -16,6 +16,23 @@ what you turn on: [what it asks for](#what-is-sent-where).
 | ![Fishing](docs/fishing.png) **Fishing** with light, feeding times and tides | ![Night sky](docs/sky.png) **Night sky** all round you |
 
 ## Install
+
+### Windows 10 and 11 (64-bit)
+
+Run `Almanac-Setup.exe`. It puts Almanac in your Start menu and installs it just for you,
+in `%LOCALAPPDATA%\Programs\Almanac`. Or unpack `Almanac-Portable.zip` and open
+`almanac.exe` in the folder. Keep the files beside it.
+
+Both use the same settings, journal, decks and other files in `%APPDATA%\Almanac`.
+The cache is in `%LOCALAPPDATA%\Almanac`. These take the place of the Linux folders
+named below. Weather keys go in Windows Credential Manager.
+
+While there's a reminder, a second Almanac waits without a window and starts again
+when you sign in. If you move the portable copy, open it once in its new place.
+Close Almanac before updating or uninstalling. Uninstalling stops reminders and
+leaves your files alone.
+
+### Linux
 
 Almanac runs on any Linux desktop with [Flatpak](https://flathub.org/setup) and Flathub. Download
 `almanac.flatpak` from the [latest release](https://github.com/baldurkilgannon/almanac/releases/latest), and then:
@@ -144,7 +161,7 @@ for Search or Enter and need at least two characters. Neither keeps a search his
 | --- | --- | --- |
 | [Open-Meteo town search](https://geocoding-api.open-meteo.com) | One request per submitted town name, up to 80 characters. | Matches in memory. Picking a town saves it in `~/.config/almanac/place.json`. |
 | [Open-Meteo forecast](https://api.open-meteo.com) | Picking a town sends its coordinates to two decimal places. Opening or returning to the window checks for a forecast at least an hour old, dated in the future or saved without hours. One request if needed. Try again can ask sooner. | The last good forecast, ten days of it by the hour, including the past week's rain, in `weather.json` in the app cache. Times follow the town's clock. |
-| Other forecast sources | Choosing one under Weather, Sources and sharing: Open-Meteo with a customer key, [OpenWeather](https://openweathermap.org), [Pirate Weather](https://pirateweather.net) or the [US National Weather Service](https://www.weather.gov). It then gets the forecast requests above instead, same rounding, plus your key if it needs one. At most 100 requests a day go to a source with a key. | The forecast, as above. The key goes in your keyring through `secret-tool` and nowhere else; without it, the key is forgotten when the app closes. Daily counts are in `~/.local/state/almanac/requests.json`. |
+| Other forecast sources | Choosing one under Weather, Sources and sharing: Open-Meteo with a customer key, [OpenWeather](https://openweathermap.org), [Pirate Weather](https://pirateweather.net) or the [US National Weather Service](https://www.weather.gov). It then gets the forecast requests above instead, same rounding, plus your key if it needs one. At most 100 requests a day go to a source with a key. | The forecast, as above. The key goes in Windows Credential Manager or in your Linux keyring through `secret-tool`. If it cannot be saved, the key is forgotten when the app closes. Daily counts are in `~/.local/state/almanac/requests.json`. |
 | [RainViewer](https://www.rainviewer.com) radar | Off until you turn it on. While Weather is in view it asks for the list of pictures at most every ten minutes, and for up to four map squares round the town for each of six pictures. The squares are about 300 km wide or less. | The list and squares in `radar` in the app cache, for a day. Free for personal use. |
 | [Open-Meteo archive](https://archive-api.open-meteo.com) | The same checks ask once for twenty complete years of daily lows, highs and rain if the town has no estimates of frost, zone and climate. Same rounding. | Just the estimates in the same cache, until the town changes or the cache is cleared. |
 | [NOAA tide predictions](https://tidesandcurrents.noaa.gov) | Show tides, under Moon or Fishing, turns this on. While tides are in view it sends the number of the nearest US tide station, or the one you picked, for eleven days of high and low water. One request about every eight days. The list of stations comes with Almanac, so your town isn't sent. | The times in `tides.json` in the app cache. Turn off deletes them. |
@@ -173,7 +190,7 @@ The night sky and the birth town search run locally. Your own birth details stay
 `~/.local/state/baldur.horoscope/birth.json`, shared with the horoscope plugin.
 Other charts stay in `~/.local/share/almanac/people.json`, readable only by you.
 So do the journal and your plants, in `journal.json` beside it; nothing in it is sent
-anywhere. The daily watering notification is a systemd user timer, `almanac-watering`,
+anywhere. On Linux the daily watering notification is a systemd user timer, `almanac-watering`,
 which runs `almanac --water` and goes by the last saved forecast. Turning it off removes it.
 Wikipedia and source links open in your browser when clicked.
 
@@ -196,6 +213,28 @@ and it appears in the list. `data/tarot/decks/rider-waite-smith` shows how one i
 out: `deck.json`, a back, and 78 pictures in `cards`.
 
 ## Build
+
+### Windows
+
+Use the x64 developer PowerShell for Visual Studio 2022, CMake, Ninja and Qt 6.8
+or later for MSVC 64-bit. Put Qt's `bin` folder on your path.
+
+    cmake -S . -B build/win -G Ninja -DCMAKE_BUILD_TYPE=Release
+    cmake --build build/win --parallel 8
+    $env:QT_QUICK_BACKEND = "software"
+    ctest --test-dir build/win --output-on-failure
+    build/win/almanac.exe
+
+To make both downloads, install NSIS 3 and put `makensis` on your path. From the
+same prompt, starting with an empty `build/stage` folder, run
+
+    cmake --install build/win --prefix build/stage
+    windeployqt --release --no-compiler-runtime --qmldir src build/stage/almanac.exe
+    Copy-Item "$env:VCToolsRedistDir/x64/Microsoft.VC*.CRT/*.dll" build/stage
+    Compress-Archive -Path build/stage/* -DestinationPath build/Almanac-Portable.zip -Force
+    makensis windows/almanac.nsi
+
+### Linux
 
     bin/build
     bin/test

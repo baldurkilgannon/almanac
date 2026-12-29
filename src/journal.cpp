@@ -1,6 +1,7 @@
 #include "journal.h"
 
 #include "jsonfile.h"
+#include "paths.h"
 #include "reminders.h"
 
 #include <QCoreApplication>
@@ -68,8 +69,12 @@ double thirst(double high) { return high < 4 ? 0 : high < 12 ? 0.4 : high < 20 ?
 }
 
 Journal::Paths Journal::userPaths() {
-    return {qEnvironmentVariable("XDG_DATA_HOME", QDir::homePath() + "/.local/share") + "/almanac/journal.json",
-            qEnvironmentVariable("XDG_CONFIG_HOME", QDir::homePath() + "/.config") + "/systemd/user", "systemctl", QCoreApplication::applicationFilePath()};
+#ifdef Q_OS_WIN
+    return {Places::data() + "/journal.json", {}, {}, {}};
+#else
+    return {Places::data() + "/journal.json",
+            Places::config("systemd") + "/user", "systemctl", QCoreApplication::applicationFilePath()};
+#endif
 }
 
 Journal::Journal(const Paths &paths, QObject *parent) : QObject(parent), m_paths(paths) { load(); }
@@ -123,7 +128,7 @@ bool Journal::save() {
     m_rest["plants"] = QJsonArray::fromVariantList(m_plants);
     const auto data = QJsonDocument(m_rest).toJson();
     QSaveFile file(m_paths.file);
-    const bool ok = QDir().mkpath(QFileInfo(m_paths.file).path()) && file.open(QIODevice::WriteOnly) && file.setPermissions(QFile::ReadOwner | QFile::WriteOwner)
+    const bool ok = QDir().mkpath(QFileInfo(m_paths.file).path()) && file.open(QIODevice::WriteOnly) && ownerOnly(file)
         && file.write(data) == data.size() && file.commit();
     // What isn't on disk isn't shown as if it were.
     if (!ok)

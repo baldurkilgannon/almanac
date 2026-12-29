@@ -29,6 +29,12 @@
 
 #include <memory>
 
+#ifdef Q_OS_WIN
+#include <QLockFile>
+#include <qt_windows.h>
+#include <wincred.h>
+#endif
+
 #include "backend.h"
 #include "decks.h"
 #include "fonts.h"
@@ -52,10 +58,12 @@ bool write(const QString &path, const QByteArray &contents) {
     return file.open(QIODevice::WriteOnly) && file.write(contents) == contents.size();
 }
 
+#ifndef Q_OS_WIN
 int lines(const QString &path) {
     QFile file(path);
     return file.open(QIODevice::ReadOnly) ? file.readAll().count('\n') : 0;
 }
+#endif
 
 // The window's item with this objectName. What a Repeater, ListView or Loader
 // makes isn't a QObject child of the window, so findChild never finds it; walk
@@ -70,6 +78,7 @@ QQuickItem *item(QQuickItem *from, const QString &name) {
     return nullptr;
 }
 
+#ifndef Q_OS_WIN
 // A hyprctl that answers with response.json beside it and counts its calls.
 QString fakeHyprctl(const QString &directory) {
     const QString command = directory + "/hyprctl";
@@ -78,6 +87,7 @@ QString fakeHyprctl(const QString &directory) {
     QFile::setPermissions(command, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     return command;
 }
+#endif
 
 // A deck folder with 78 one-pixel cards.
 bool makeDeck(const QString &folder, const QByteArray &json) {
@@ -106,9 +116,12 @@ struct Desktop {
         QDir().mkpath(dir.path() + "/plugins/baldur.tarot/i18n");
         write(dir.path() + "/plugins/baldur.tarot/i18n/en.json", R"({"tab":"No card","major-00.name":"The Fool","major-00.up.key":"A leap","major-00.up.text":"Pack light.","major-00.up.ask":"Why not?","major-00.down.key":"Cold feet","major-00.down.text":"Wait.","major-77.nothing":3,"cups-14.name":"King of Cups"})");
         write(dir.path() + "/shell.json", R"({"bar":{"layout":{"center":[{"id":"baldur.moon"},{"id":"baldur.tarot"}],"right":[{"id":"baldur.horoscope"}]}}})");
+#ifndef Q_OS_WIN
         write(paths().omarchy, "#!/bin/bash\ncd '" + dir.path().toUtf8() + "'\necho \"$*\" >> calls\n"
             "jq --arg id \"$3\" --arg key \"$4\" --argjson value \"$5\" '(.bar.layout[][] | select(.id == $id))[$key] = $value' shell.json > new && mv new shell.json\n");
         QFile::setPermissions(paths().omarchy, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+#endif
+
     }
     Backend::Paths paths() const {
         return {dir.path() + "/shell.json", dir.path() + "/plugins", dir.path() + "/own", dir.path() + "/omarchy", "true"};
@@ -126,6 +139,13 @@ struct FakeWeather {
     bool broken = false;
     QByteArray status = "200 OK";
     QByteArray extra;
+#ifdef Q_OS_WIN
+    const QString prefix = "AlmanacTest/" + QUuid::createUuid().toString() + "/";
+    ~FakeWeather() {
+        for (const char *source : {"OpenWeather", "Pirate Weather", "Open-Meteo"})
+            CredDeleteW((prefix + source).toStdWString().c_str(), CRED_TYPE_GENERIC, 0);
+    }
+#endif
     FakeWeather() {
         server.listen(QHostAddress::LocalHost);
         QObject::connect(&server, &QTcpServer::newConnection, &server, [this] {
@@ -274,7 +294,11 @@ struct FakeWeather {
         paths.omarchyPlace = dir + "/omarchy.json";
         paths.testRoot = root;
         paths.state = dir + "/state";
+#ifdef Q_OS_WIN
+        paths.credentialPrefix = prefix;
+#else
         paths.secretTool = dir + "/secret-tool";
+#endif
         paths.locationTool = dir + "/location";
         paths.archiveUrl = root + "/archive";
         paths.searchUrl = root + "/search";
@@ -422,6 +446,29 @@ private slots:
         QVERIFY(QFontDatabase::families().contains("Departure Mono"));
     }
 
+#ifdef Q_OS_WIN
+    void windowsProfile() {
+        const QString roaming = QDir::fromNativeSeparators(qEnvironmentVariable("APPDATA")) + "/Almanac";
+        const QString local = QDir::fromNativeSeparators(qEnvironmentVariable("LOCALAPPDATA")) + "/Almanac";
+        QCOMPARE(Weather::userPaths().settings, roaming + "/place.json");
+        QCOMPARE(Weather::userPaths().state, roaming);
+        QCOMPARE(Weather::userPaths().cache, local + "/weather.json");
+        QCOMPARE(Journal::userPaths().file, roaming + "/journal.json");
+        QCOMPARE(Reminders::userPaths().file, roaming + "/reminders.json");
+        QVERIFY(Reminders::needed() && Reminders().lasting());
+        QVERIFY(!Backend().omarchy());
+
+        QTemporaryDir dir;
+        Reminders::Paths paths{dir.filePath("reminders.json"), {}, false};
+        QLockFile other(paths.file + ".waiting");
+        QVERIFY(other.tryLock());
+        Reminders keeper(paths);
+        keeper.add(1, "Expired", [](bool ok) { QVERIFY(ok); });
+        QCOMPARE(keeper.wait([] { return QString(); }), 0);
+        QVERIFY(keeper.pending());
+    }
+#endif
+
     void yearTurnsWhenTheSkySays() {
         // Times from astronomy-engine, to the minute, in UTC.
         QQmlEngine engine;
@@ -529,6 +576,7 @@ private slots:
         QCOMPARE(decks.first().toMap().value("name").toString(), QString("Mine"));
     }
 
+#ifndef Q_OS_WIN
     void backendReadsAndChangesSettings() {
         Desktop desktop;
         Backend backend(desktop.paths());
@@ -579,6 +627,7 @@ private slots:
         QTRY_VERIFY(!without.problem().isEmpty());
     }
 
+#endif
     void backendWithoutOmarchy() {
         QTemporaryDir dir;
         Backend backend({dir.path() + "/shell.json", dir.path() + "/plugins", dir.path() + "/decks", "false", "false"});
@@ -780,9 +829,11 @@ private slots:
         QTemporaryDir dir;
         FakeWeather service;
         const auto paths = service.paths(dir.path());
+#ifndef Q_OS_WIN
         // Stands in for the keyring: notes its arguments, and keeps what it is told.
         QVERIFY(write(paths.secretTool, "#!/bin/sh\ncd \"$(dirname \"$0\")\"\necho \"$@\" >> arguments\nif [ \"$1\" = store ]; then cat > kept; else cat kept; fi\n"));
         QFile::setPermissions(paths.secretTool, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+#endif
         {
             Weather weather(paths);
             weather.choose({{"name", "Testby"}, {"country", "US"}, {"latitude", 40}, {"longitude", -75}});
@@ -829,7 +880,9 @@ private slots:
 
             weather.setSharing(true);
             const QString shared = paths.state + "/weather.json";
+#ifndef Q_OS_WIN
             QCOMPARE(QFile::permissions(shared) & (QFile::ReadGroup | QFile::ReadOther), QFile::Permissions());
+#endif
             QCOMPARE(readCatalog(shared)["source"].toString(), QString("Pirate Weather"));
         }
         // The next start gets the key from the keyring; it is in no other file.
@@ -849,7 +902,11 @@ private slots:
             QVERIFY(file.open(QIODevice::ReadOnly));
             holding += file.readAll().contains("tell-nobody");
         }
+#ifdef Q_OS_WIN
+        QCOMPARE(holding, 0);
+#else
         QCOMPARE(holding, 1);
+#endif
 
         // A keyed source stops at a hundred a day, also after a restart.
         auto counts = readCatalog(paths.state + "/requests.json");
@@ -868,6 +925,11 @@ private slots:
         capped.useSource("NWS");
         QTRY_VERIFY(!capped.busy());
         QCOMPARE(capped.source(), QString("NWS"));
+#ifdef Q_OS_WIN
+        PCREDENTIALW credential = nullptr;
+        QVERIFY(!CredReadW((service.prefix + "Pirate Weather").toStdWString().c_str(), CRED_TYPE_GENERIC, 0, &credential));
+        QCOMPARE(GetLastError(), DWORD(ERROR_NOT_FOUND));
+#endif
         QCOMPARE(capped.days().first().toMap()["high"].toDouble(), 10.0);
         QCOMPARE(capped.days().first().toMap()["low"].toDouble(), 0.0);
         QCOMPARE(capped.now()["windFrom"].toDouble(), 180.0);
@@ -1453,6 +1515,7 @@ private slots:
         outdoors.remove(0);
         QCOMPARE(outdoors.seasons().size(), 1);
 
+#ifndef Q_OS_WIN
         // At a time by the clock, with the words kept out of the command.
         const auto when = QDateTime(QDate(2026, 12, 29), QTime(6, 5), QTimeZone::UTC).toMSecsSinceEpoch();
         const auto words = Outdoors::reminder("omarchy-reminder-5m-1", when, "Water; $(id)", "/run/x");
@@ -1471,6 +1534,7 @@ private slots:
         QVERIFY(lines(dir.path() + "/called") > 8);
         outdoors.remind(soon - 7200000, "Late");
         QVERIFY(!reminded.takeFirst()[1].toBool());
+#endif
     }
 
     void dayInTheGardenAndTheField() {
@@ -1924,8 +1988,10 @@ export function riseChecks() {
         QCOMPARE(charts.save({{"name", " "}, {"date", "1990-04-01"}, {"place", place}}).value("problem").toString(), QString("name"));
         const QString id = charts.save({{"name", "Zoe"}, {"date", "1991-01-02"}, {"time", ""}, {"place", place}}).value("id").toString();
         QVERIFY(!id.isEmpty());
+#ifndef Q_OS_WIN
         const auto mode = QFile::permissions(paths.people);
         QVERIFY(!(mode & (QFile::ReadGroup | QFile::ReadOther)));
+#endif
 
         // Nothing has gone anywhere so far; a search sends the name and only that.
         QVERIFY(service.asked.isEmpty());
@@ -2006,6 +2072,7 @@ export function riseChecks() {
         QVERIFY(theme.light());
     }
 
+#ifndef Q_OS_WIN
     void themeAsksHyprlandAgainOnlyWhenItReloads() {
         // The fake Hyprland lives outside the theme directory, whose changes
         // the Theme also follows.
@@ -2049,6 +2116,7 @@ export function riseChecks() {
         QTRY_COMPARE(theme.radius(), 8);
     }
 
+#endif
     void translatorFallsBackToEnglish() {
         QTemporaryDir dir;
         Translator translator(dir.path() + "/language", dir.path());
@@ -2246,7 +2314,9 @@ export function riseChecks() {
         QCOMPARE(fox["note"].toString(), QString("Two\nlines"));
         QCOMPARE(fox["temperature"].toDouble(), 12.5);
         QVERIFY(!fox.contains("code"));
+#ifndef Q_OS_WIN
         QCOMPARE(QFile::permissions(paths.file) & (QFile::ReadGroup | QFile::ReadOther), QFile::Permissions());
+#endif
         // What each writes is kept by the other.
         QCOMPARE(other.write({{"name", "Heron"}, {"date", "2026-07-01"}}), QString());
         fox["name"] = "Red fox";
@@ -2266,6 +2336,7 @@ export function riseChecks() {
         QFile file(paths.file);
         QVERIFY(file.open(QIODevice::ReadOnly));
         QCOMPARE(file.readAll(), damaged);
+        file.close(); // Windows cannot replace the file while this reader holds it.
         // What a newer version keeps there stays; what makes no sense is passed over.
         QVERIFY(write(paths.file, R"({"later":7,"entries":[{"id":"a","name":"Bat","date":"2026-05-05"},{"id":"b","name":"","date":"x"},3]})"));
         journal.reload();
@@ -2355,6 +2426,7 @@ export function riseChecks() {
         QCOMPARE(journal.due(journal.plants()[0].toMap(), {})["days"].toInt(), 2);
     }
 
+#ifndef Q_OS_WIN
     void dailyReminderIsSetAndTakenBack() {
         QTemporaryDir dir;
         const QString control = dir.path() + "/systemctl", units = dir.path() + "/units", asked = dir.path() + "/asked";
@@ -2396,11 +2468,14 @@ export function riseChecks() {
         QCOMPARE(without.problem(), QString("timer"));
     }
 
+#endif
     void remindersAreKeptWithoutSystemd() {
         QTemporaryDir dir;
         const QString started = dir.path() + "/started", program = dir.path() + "/almanac";
+#ifndef Q_OS_WIN
         QVERIFY(write(program, "#!/bin/sh\necho \"$@\" >> '" + started.toUtf8() + "'\n"));
         QFile::setPermissions(program, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+#endif
         const Reminders::Paths paths{dir.path() + "/data/reminders.json", program, false};
         Reminders keeper(paths);
         keeper.start();
@@ -2415,7 +2490,9 @@ export function riseChecks() {
         outdoors.remind(now.toMSecsSinceEpoch() + 900000.0, "Mow");
         QCOMPARE(reminded.size(), 2);
         QVERIFY(reminded[0][1].toBool());
+#ifndef Q_OS_WIN
         QTRY_VERIFY(QFile::exists(started));
+#endif
 
         QStringList said;
         bool works = true;
@@ -2637,7 +2714,11 @@ QtObject { function check() {
         Look look(&theme, {dir.path() + "/look.json", {dir.path() + "/themes"}});
         Desktop desktop;
         QVERIFY(makeDeck(desktop.paths().decks + "/second", R"({"schemaVersion":1,"name":"Second"})"));
+#ifdef Q_OS_WIN
+        Backend backend({{}, desktop.paths().plugins, desktop.paths().decks, {}, {}, dir.path() + "/options.json", {}});
+#else
         Backend backend(desktop.paths());
+#endif
         FakeWeather service;
         Weather weather(service.paths(dir.path()));
         Charts charts(service.chartPaths(dir.path()));
@@ -2646,11 +2727,17 @@ QtObject { function check() {
         PhotoNetwork network(service);
         Photos photos(dir.filePath("photos"), &network);
         Tides tides(&weather, service.tidePaths(dir.path()));
+#ifdef Q_OS_WIN
+        Reminders keeper({dir.filePath("reminders.json"), {}, false});
+        Outdoors outdoors({dir.filePath("seasons.json"), {}, {}, &keeper});
+        Journal journal({dir.filePath("journal.json"), {}, {}, {}, &keeper});
+#else
         const QString timer = dir.path() + "/timer";
         write(timer, "#!/bin/bash\n");
         QFile::setPermissions(timer, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         Outdoors outdoors({dir.path() + "/seasons.json", timer, dir.path() + "/reminders"});
         Journal journal({dir.path() + "/journal.json", dir.path() + "/units", "true", "/bin/true"});
+#endif
         QQmlApplicationEngine engine;
         engine.rootContext()->setContextProperty("photos", &photos);
         QStringList warnings;
@@ -3014,11 +3101,13 @@ QtObject { function check() {
         QTest::keyClick(window, Qt::Key_Down);
         QCOMPARE(name->property("text").toString(), QString("Second"));
         QCOMPARE(backend.deck(), QString("rider-waite-smith"));
+#ifndef Q_OS_WIN
         QTest::keyClick(window, Qt::Key_U);
         QTRY_COMPARE(backend.deck(), QString("second"));
         QCOMPARE(item(window->contentItem(), "useDeck")->property("enabled").toBool(), false);
         click("reversals");
         QTRY_COMPARE(setting("tarot", "reversals").toBool(), false);
+#endif
 
         // Large cards, round the end of the deck and back.
         auto *large = item(window->contentItem(), "largeCard");
@@ -3089,6 +3178,9 @@ QtObject { function check() {
         click("reallyRemove");
         QTRY_COMPARE(charts.people().size(), 1);
 
+#ifdef Q_OS_WIN
+        QVERIFY(!item(window->contentItem(), "page.horoscope")->isVisible());
+#else
         click("page.horoscope");
         QTRY_VERIFY(item(window->contentItem(), "wheel")->isVisible());
         click("wheelColors.elements");
@@ -3096,6 +3188,7 @@ QtObject { function check() {
         QTRY_VERIFY(item(window->contentItem(), "wheel")->property("elementColors").toBool());
         click("lines");
         QTRY_COMPARE(setting("horoscope", "lines").toBool(), false);
+#endif
         click("page.moon");
         QTRY_VERIFY(item(window->contentItem(), "moon")->isVisible());
         QMetaObject::invokeMethod(item(window->contentItem(), "hemisphere.south"), "clicked");
@@ -3248,11 +3341,16 @@ QtObject { function check() {
         QTRY_VERIFY(item(window->contentItem(), "theme.pale-moon"));
         QTest::qWait(100);
         // The themes are below what to show, so scroll there.
-        QQuickItem *settings = item(window->contentItem(), "theme.pale-moon");
+#ifdef Q_OS_WIN
+        click("ownWheelColors.elements");
+        QTRY_COMPARE(setting("horoscope", "wheelColors").toString(), QString("elements"));
+#endif
+        auto *sample = item(window->contentItem(), "theme.pale-moon");
+        QQuickItem *settings = sample;
         while (settings && !settings->property("contentY").isValid())
             settings = settings->parentItem();
         QVERIFY(settings);
-        settings->setProperty("contentY", 120);
+        settings->setProperty("contentY", sample->mapToItem(settings, QPointF()).y() - 100);
         click("theme.pale-moon");
         QTRY_COMPARE(theme.accent(), QColor("#aa0000"));
         auto *disk = item(window->contentItem(), "disk");
@@ -3268,6 +3366,7 @@ QtObject { function check() {
         QTest::keyClick(window, Qt::Key_Return);
         QTRY_COMPARE(theme.background(), QColor("#101020"));
         QTRY_VERIFY(item(window->contentItem(), "faint")->isVisible());
+        settings->setProperty("contentY", 0);
         click("resetLook");
         QTRY_COMPARE(theme.accent(), QColor("#FFD60A"));
         look.setTextFont("Literata");

@@ -1,6 +1,7 @@
 #include "wildlife.h"
 
 #include "jsonfile.h"
+#include "paths.h"
 #include "weather.h"
 
 #include <QDir>
@@ -16,10 +17,9 @@
 #include <utility>
 
 Wildlife::Paths Wildlife::userPaths() {
-    const QString home = QDir::homePath();
     Paths paths;
-    paths.settings = qEnvironmentVariable("XDG_CONFIG_HOME", home + "/.config") + "/almanac/wildlife.json";
-    paths.cache = qEnvironmentVariable("XDG_CACHE_HOME", home + "/.cache") + "/almanac/wildlife.json";
+    paths.settings = Places::config() + "/wildlife.json";
+    paths.cache = Places::cache() + "/wildlife.json";
     return paths;
 }
 

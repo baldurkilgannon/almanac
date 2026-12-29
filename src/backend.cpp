@@ -39,12 +39,12 @@ QJsonObject entryOnBar(const QJsonObject &shell, const QString &id) {
 } // namespace
 
 Backend::Paths Backend::userPaths() {
-    const QString home = QDir::homePath();
-    const QString data = qEnvironmentVariable("XDG_DATA_HOME", home + "/.local/share");
-    if (!onOmarchy())
-        return {{}, {}, data + "/almanac/decks", {}, {}, qEnvironmentVariable("XDG_CONFIG_HOME", home + "/.config") + "/almanac/options.json", bundled()};
-    return {home + "/.config/omarchy/shell.json", home + "/.config/omarchy/plugins", data + "/baldur.tarot/decks",
-            "omarchy", {}, {}, bundled()};
+#ifndef Q_OS_WIN
+    if (onOmarchy())
+        return {Places::omarchyConfig() + "/shell.json", Places::omarchyConfig() + "/plugins", Places::data("baldur.tarot") + "/decks",
+                "omarchy", {}, {}, bundled()};
+#endif
+    return {{}, {}, Places::data() + "/decks", {}, {}, Places::config() + "/options.json", bundled()};
 }
 
 Backend::Backend(const Paths &paths, QObject *parent) : QObject(parent), m_paths(paths) {

@@ -265,7 +265,8 @@ Flickable {
             }
             Text_ {
                 visible: weather.temporaryKey
-                text: qsTr("The desktop has no keyring Almanac can use (secret-tool), so the key is only kept until you close the app.")
+                text: Qt.platform.os === "windows" ? qsTr("The desktop could not save the key. It is only kept until you close the app.")
+                    : qsTr("The desktop has no keyring Almanac can use (secret-tool), so the key is only kept until you close the app.")
             }
             Text_ {
                 visible: text !== ""

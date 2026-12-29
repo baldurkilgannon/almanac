@@ -42,3 +42,14 @@ inline bool writeObject(const QString &path, const QJsonObject &object) {
     const auto data = QJsonDocument(object).toJson(QJsonDocument::Compact);
     return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit();
 }
+
+// Files in the Windows profile inherit its ACL. Qt's permission bits there
+// only change the read-only attribute.
+inline bool ownerOnly(QSaveFile &file) {
+#ifdef Q_OS_WIN
+    Q_UNUSED(file)
+    return true;
+#else
+    return file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
+#endif
+}

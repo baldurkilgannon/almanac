@@ -1,0 +1,53 @@
+name: Windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+
+      - name: Configure
+        run: cmake -S . -B build/win -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build/win --parallel 8
+      - name: Test
+        run: ctest --test-dir build/win --output-on-failure --no-tests=error
+        env:
+          QT_QUICK_BACKEND: software
+
+      - name: Stage
+        run: cmake --install build/win --prefix build/stage
+      - name: Deploy Qt
+        run: windeployqt --release --no-compiler-runtime --qmldir src build/stage/almanac.exe
+      - name: Include the runtime and make the portable copy
+        run: |
+          Copy-Item "$env:VCToolsRedistDir/x64/Microsoft.VC*.CRT/*.dll" build/stage
+          Compress-Archive -Path build/stage/* -DestinationPath build/Almanac-Portable.zip
+      - name: Install NSIS
+        run: choco install nsis -y --no-progress
+      - name: Make the installer
+        run: |
+          & "${env:ProgramFiles(x86)}/NSIS/makensis.exe" windows/almanac.nsi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Almanac-Windows-x64
+          path: |
+            build/Almanac-Setup.exe
+            build/Almanac-Portable.zip
+          if-no-files-found: error

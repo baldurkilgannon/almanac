@@ -61,7 +61,11 @@ public:
         QString omarchyPlace;
         QString state;
         QString testRoot;
+#ifdef Q_OS_WIN
+        QString credentialPrefix = "Almanac/Weather/";
+#else
         QString secretTool = "secret-tool";
+#endif
         QString locationTool = "omarchy-weather-location";
         QString archiveUrl = "https://archive-api.open-meteo.com/v1/archive";
         QString searchUrl = "https://geocoding-api.open-meteo.com/v1/search";
@@ -134,6 +138,9 @@ private:
     void accept(const Forecast &forecast);
     void requestSource(const QString &name, const QString &key, bool testing, bool asked);
     void national(const QJsonObject &point, bool testing);
+#ifdef Q_OS_WIN
+    void removeKey();
+#endif
     void secret(const QString &key);
     bool reserve(const Provider &provider, bool keyed, bool asked);
     void notify(const QString &message);

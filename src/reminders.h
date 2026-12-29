@@ -9,9 +9,9 @@
 
 class QJsonObject;
 
-// Reminders for where Almanac is walled off from systemd, as in a Flatpak. They are
+// Reminders for Windows and Flatpak. They are
 // kept in a file; a second Almanac without a window (`almanac --wait`) stays until
-// each has been shown as a notification by the desktop's portal, and leaves when
+// each has been shown as a desktop notification, and leaves when
 // none is left. Desktops that allow it start it again at login; elsewhere it
 // goes on when Almanac is next opened.
 class Reminders : public QObject {
@@ -22,8 +22,8 @@ public:
         QString file;
         // What is started with --wait.
         QString program;
-        // Asks and notifies through the desktop's portal; not in tests.
-        bool portal = true;
+        // Register with the desktop and show notifications, except in tests.
+        bool desktop = true;
     };
     using Done = std::function<void(bool)>;
     using Say = std::function<bool(const QString &)>;
@@ -52,8 +52,10 @@ public:
     int wait(const std::function<QString()> &watering);
     static bool notify(const QString &message);
 
+#ifndef Q_OS_WIN
 private slots:
     void answered(uint response, const QVariantMap &results);
+#endif
 
 private:
     bool change(const std::function<void(QJsonObject &)> &how);

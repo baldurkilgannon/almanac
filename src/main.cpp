@@ -1,6 +1,9 @@
 // almanac — the day, the year, the garden and the sky, with tarot and birth charts.
 
 #include <QGuiApplication>
+#ifdef Q_OS_WIN
+#include <QApplication>
+#endif
 #include <QIcon>
 #include <QKeySequence>
 #include <QProcess>
@@ -33,14 +36,26 @@ static QString whatToWater() {
 }
 
 static int withoutWindow(int argc, char *argv[], bool stay) {
+#ifdef Q_OS_WIN
+    QApplication app(argc, argv);
+    app.setQuitOnLastWindowClosed(false);
+#else
     QCoreApplication app(argc, argv);
+#endif
     app.setApplicationName("almanac");
     Translator translator;
     app.installTranslator(&translator);
     if (stay)
         return Reminders().wait(whatToWater);
     const QString message = whatToWater();
+#ifdef Q_OS_WIN
+    if (message.isEmpty()) return 0;
+    if (!Reminders::notify(message)) return 1;
+    QTimer::singleShot(15000, &app, &QCoreApplication::quit);
+    return app.exec();
+#else
     return message.isEmpty() ? 0 : QProcess::execute("notify-send", {"-a", "Almanac", "-i", "almanac", "--", "Almanac", message});
+#endif
 }
 
 int main(int argc, char *argv[]) {

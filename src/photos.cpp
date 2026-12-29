@@ -1,5 +1,7 @@
 #include "photos.h"
 
+#include "paths.h"
+
 #include <QBuffer>
 #include <QCryptographicHash>
 #include <QDir>
@@ -65,7 +67,7 @@ QPair<QString, QString> summaryLinks(const QByteArray &data) {
 }
 
 QString Photos::cachePath() {
-    return qEnvironmentVariable("XDG_CACHE_HOME", QDir::homePath() + "/.cache") + "/almanac/photos";
+    return Places::cache() + "/photos";
 }
 
 Photos::Photos(const QString &folder, QNetworkAccessManager *network)

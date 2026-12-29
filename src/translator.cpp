@@ -14,7 +14,7 @@
 
 Translator::Translator(const QString &languageFile, const QString &catalogDirectory, QObject *parent)
     : QTranslator(parent),
-      m_languageFile(!languageFile.isEmpty() ? languageFile : onOmarchy() ? QDir::homePath() + "/.config/omarchy/language" : QString()),
+      m_languageFile(!languageFile.isEmpty() ? languageFile : onOmarchy() ? Places::omarchyConfig() + "/language" : QString()),
       m_catalogDirectory(catalogDirectory) {
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
