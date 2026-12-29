@@ -2863,6 +2863,8 @@ QtObject { function check() {
             press("setupNext");
             QTRY_VERIFY(look.started());
             QTRY_VERIFY(!setup->property("active").toBool());
+            QTest::qWait(50);
+            QVERIFY2(service.asked.isEmpty() && network.sent.isEmpty(), "asked something before a town was picked");
         }
 
         const auto click = [&](const QString &name) {
