@@ -201,7 +201,8 @@ QString Radar::fileOf(const QString &path, const Square &s) const {
 void Radar::plan() {
     m_waiting.clear();
     const auto coming = m_asking.values();
-    if (!m_index.isEmpty() && m_viewing && m_enabled) {
+    // While the map still moves nothing more is asked for; this comes again when it rests.
+    if (!m_index.isEmpty() && m_viewing && m_enabled && !m_settle.isActive()) {
         const auto add = [this, &coming](const QString &path) {
             for (const Square &s : std::as_const(m_squares)) {
                 const auto file = fileOf(path, s);

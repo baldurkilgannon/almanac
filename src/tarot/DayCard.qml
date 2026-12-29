@@ -15,6 +15,10 @@ RowLayout {
     readonly property var drawn: Daily.draw(day)
     readonly property bool reversed: drawn.reversed && backend.plugins.tarot.settings.reversals !== false
     readonly property var deck: backend.decks.find(d => d.slug === backend.deck) || backend.decks[0] || null
+    // In the words of the deck in use, whichever deck is being looked through.
+    readonly property var words: Object.assign({}, backend.cardTexts, deck ? deck.readings : {})
+    readonly property string name: words[drawn.id + ".name"] || drawn.id
+    function reading(key) { return words[drawn.id + "." + side + "." + key] || "" }
     readonly property bool turned: look.turnedDay === day
     readonly property string side: reversed ? "down" : "up"
 
@@ -39,9 +43,9 @@ RowLayout {
         border.color: over.hovered || activeFocus ? theme.accent : root.deck ? root.deck.line : "transparent"
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
-        Accessible.name: root.turned ? cards.name(root.drawn.id) : qsTr("Turn the card over")
+        Accessible.name: root.turned ? root.name : qsTr("Turn the card over")
         function press() {
-            if (root.turned) win.showCard(root.drawn.index)
+            if (root.turned) win.showCard(root.drawn.index, root.deck.slug)
             else look.turnedDay = root.day
         }
         Keys.onReturnPressed: press()
@@ -69,12 +73,12 @@ RowLayout {
             Layout.fillWidth: true
             small: true
             textFormat: Text.PlainText
-            text: root.turned ? cards.name(root.drawn.id) + (root.reversed ? " · " + qsTr("Reversed") : "") : qsTr("Your card is waiting")
+            text: root.turned ? root.name + (root.reversed ? " · " + qsTr("Reversed") : "") : qsTr("Your card is waiting")
         }
-        Text_ { color: theme.accent; visible: text !== ""; text: root.turned ? cards.reading(root.drawn.id, root.side + ".key") : "" }
+        Text_ { color: theme.accent; visible: text !== ""; text: root.turned ? root.reading("key") : "" }
         Text_ { visible: !root.turned; opacity: 0.75; text: qsTr("Click the card to turn it over.") }
-        Text_ { visible: root.turned && !root.brief; text: cards.reading(root.drawn.id, root.side + ".text") }
-        Text_ { visible: root.turned && !root.brief; opacity: 0.75; font.italic: true; text: cards.reading(root.drawn.id, root.side + ".ask") }
-        PixelButton { visible: root.turned && !root.brief; text: qsTr("More about the card"); onClicked: win.showCard(root.drawn.index) }
+        Text_ { visible: root.turned && !root.brief; text: root.reading("text") }
+        Text_ { visible: root.turned && !root.brief; opacity: 0.75; font.italic: true; objectName: "dayCardAsk"; text: root.reading("ask") }
+        PixelButton { visible: root.turned && !root.brief; text: qsTr("More about the card"); onClicked: win.showCard(root.drawn.index, root.deck.slug) }
     }
 }

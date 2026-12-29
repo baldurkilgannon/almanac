@@ -17,7 +17,9 @@ RowLayout {
     onNewestChanged: last()
     function last() { map.index = Qt.binding(() => weather.radar.frames.length - 1) }
     onVisibleChanged: if (!visible) { play.checked = false; last() }
-    onPlayingChanged: if (playing) weather.radar.wantPast(true)
+    // The hour before is asked for while it plays, again after the map was out of view.
+    readonly property bool rolling: playing && map.viewing
+    onRollingChanged: if (rolling) weather.radar.wantPast(true)
     spacing: 12
 
     // The town's clock, or this computer's without a town.

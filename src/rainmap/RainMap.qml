@@ -29,6 +29,12 @@ Item {
     onZoomChanged: ask()
     onWidthChanged: ask()
     onHeightChanged: ask()
+    onLeastChanged: if (!still && zoom < least) zoom = least
+    // Picking a town, even the same one, clears the radar.
+    Connections {
+        target: weather
+        function onPlaceChanged() { root.ask() }
+    }
 
     function centre(x, y) {
         const half = Math.min(0.5, height / 2 / all), spot = map.place(x, Math.max(half, Math.min(1 - half, y)))

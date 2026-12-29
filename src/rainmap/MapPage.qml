@@ -10,7 +10,10 @@ ColumnLayout {
     function go(x, y) { map.pan(-x * map.width / 5, -y * map.height / 5) }
     function closer(by) { map.closer(by) }
     function play() { if (time.frames.length > 1) time.playing = !time.playing }
+    property string homed
+    function town() { return map.placed ? weather.place.latitude + "," + weather.place.longitude : "" }
     function home() {
+        homed = town()
         map.latitude = Qt.binding(() => map.placed ? weather.place.latitude : 25)
         map.longitude = Qt.binding(() => map.placed ? weather.place.longitude : 0)
         map.zoom = map.placed ? 7 : Math.max(map.least, 2.5)
@@ -18,7 +21,8 @@ ColumnLayout {
     Component.onCompleted: home()
     Connections {
         target: weather
-        function onPlaceChanged() { root.home() }
+        // Which also tells of a change from miles to kilometers.
+        function onPlaceChanged() { if (root.town() !== root.homed) root.home() }
     }
 
     RowLayout {

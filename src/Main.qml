@@ -102,8 +102,10 @@ ApplicationWindow {
         chartsPage.item.edit(true, null)
     }
 
-    function showCard(index) {
+    // A card in large, from the deck last looked at, or the one named.
+    function showCard(index, slug) {
         go("tarot")
+        if (slug) tarot.looking = slug
         tarot.large = index
     }
 
