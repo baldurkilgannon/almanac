@@ -3494,8 +3494,18 @@ QtObject { function check() {
             QTRY_VERIFY(weather.radar()->enabled());
         }
         QTRY_VERIFY_WITH_TIMEOUT(!weather.radar()->frames().isEmpty() && !weather.radar()->beyond().isEmpty(), 8000);
+        // From one map to the other and back, the radar stays on, and goes off with the last of them.
+        click("page.weather");
+        QTRY_VERIFY(!rainMap->isVisible());
+        QTest::qWait(50);
+        QVERIFY(weather.radar()->viewing());
+        click("page.map");
+        QTRY_VERIFY(rainMap->isVisible());
+        QTest::qWait(50);
+        QVERIFY(weather.radar()->viewing());
 
         click("page.moon");
+        QTRY_VERIFY(!weather.radar()->viewing());
         QTRY_VERIFY(item(window->contentItem(), "moon")->isVisible());
         QMetaObject::invokeMethod(item(window->contentItem(), "hemisphere.south"), "clicked");
         QTRY_COMPARE(setting("moon", "hemisphere").toString(), QString("south"));

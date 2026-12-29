@@ -95,7 +95,7 @@ Rectangle {
             Extra {
                 name: "enableRadar"
                 text: qsTr("Rain radar from RainViewer")
-                about: qsTr("Asks for the radar pictures around your town while you look at the weather.")
+                about: qsTr("Asks for the radar pictures of the part of the map you look at, at first round your town.")
                 checked: weather.radar.enabled
                 onToggled: on => weather.radar.enabled = on
             }

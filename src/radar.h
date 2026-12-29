@@ -26,6 +26,7 @@ class Radar : public QObject {
 public:
     Radar();
     void setup(const QString &settings, const QString &cache, const QString &testRoot);
+    bool viewing() const { return m_viewing; }
     bool enabled() const { return m_enabled; }
     bool failed() const { return m_failed; }
     bool busy() const { return !m_waiting.isEmpty() || !m_asking.isEmpty(); }

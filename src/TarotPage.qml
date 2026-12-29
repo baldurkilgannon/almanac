@@ -34,7 +34,12 @@ Item {
         Title { text: qsTr("Tarot") }
         Notice { plugin: "tarot"; pluginName: qsTr("Tarot"); needs: ["deck", "reversals"] }
 
-        DayCard { visible: !!deck && root.height >= 640; Layout.fillWidth: true; now: win.minute; size: Math.max(200, Math.min(280, root.height * 0.3)) }
+        DayCard {
+            Layout.fillWidth: true
+            now: win.minute
+            brief: root.height < 640
+            size: brief ? 116 : Math.min(280, root.height * 0.3)
+        }
         Setting {
             name: qsTr("Reversed cards")
             about: qsTr("Some cards come up upside down, with another meaning")

@@ -129,7 +129,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignLeft
                     wrapMode: Text.Wrap
-                    text: qsTr("The map comes with Almanac. The rain comes from RainViewer, which is told which part of the map you look at, and nothing else about you.")
+                    text: qsTr("The map comes with Almanac. The rain comes from RainViewer, which is told which part of the map you look at and, like any website, sees your internet address.")
                 }
                 PixelButton { objectName: "turnOnRadar"; highlighted: true; text: qsTr("Turn on the rain radar"); onClicked: weather.radar.enabled = true }
             }
