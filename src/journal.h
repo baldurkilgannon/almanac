@@ -10,6 +10,7 @@
 #include <utility>
 
 class QLockFile;
+class Reminders;
 
 // What the user saw and when, and the plants they look after. Both are in one file
 // that is theirs, never sent anywhere. Every change reads it again first, so two
@@ -38,6 +39,8 @@ public:
         QString units;
         QString systemctl = "systemctl";
         QString program;
+        // Used in place of systemd where that is out of reach.
+        Reminders *keeper = nullptr;
     };
     static Paths userPaths();
     explicit Journal(const Paths &paths = userPaths(), QObject *parent = nullptr);

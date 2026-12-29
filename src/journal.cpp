@@ -1,6 +1,7 @@
 #include "journal.h"
 
 #include "jsonfile.h"
+#include "reminders.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -323,9 +324,11 @@ QString Journal::readTime(const QString &text) {
     return {};
 }
 
-bool Journal::reminding() const { return QFile::exists(m_paths.units + "/" + UNIT + ".timer"); }
+bool Journal::reminding() const { return m_paths.keeper ? m_paths.keeper->daily() >= 0 : QFile::exists(m_paths.units + "/" + UNIT + ".timer"); }
 
 int Journal::hour() const {
+    if (m_paths.keeper)
+        return m_paths.keeper->daily() >= 0 ? m_paths.keeper->daily() : 8;
     QFile file(m_paths.units + "/" + UNIT + ".timer");
     if (!file.open(QIODevice::ReadOnly))
         return 8;
@@ -334,11 +337,20 @@ int Journal::hour() const {
 }
 
 bool Journal::canRemind() const {
+    if (m_paths.keeper)
+        return m_paths.keeper->possible();
     return !QStandardPaths::findExecutable(m_paths.systemctl).isEmpty() && !QStandardPaths::findExecutable("notify-send").isEmpty();
 }
 
 // systemd keeps this one over restarts, and runs a check it missed when the computer is on again.
 void Journal::remind(bool on, int hour) {
+    if (m_paths.keeper) {
+        m_paths.keeper->setDaily(on ? qBound(0, hour, 23) : -1, [this](bool ok) {
+            m_problem = ok ? "" : "timer";
+            emit changed();
+        });
+        return;
+    }
     // One change at a time, and of those that come meanwhile only the last.
     if (m_setting) {
         m_next = std::pair(on, hour);

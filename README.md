@@ -188,6 +188,20 @@ with memory checks, in `build/asan`. Installing also puts the cards, towns and t
 `secret-tool`. Without them the rest works. On Omarchy the bar is set with
 `omarchy bar set`; Almanac never edits its files itself.
 
+## Flatpak
+
+    bin/flatpak
+    flatpak install --user build/flatpak/almanac.flatpak
+
+One file that runs on any Linux desktop with Flatpak and brings its own Qt. Building it
+needs `flatpak`, `flatpak-builder` and [Flathub](https://flathub.org/setup) for the runtime.
+Its settings, journal and plants are in `~/.var/app/io.github.baldurkilgannon.Almanac`, apart from those of
+an Almanac installed another way.
+
+It can't reach systemd, so it keeps its own reminders in `reminders.json`: a second Almanac
+without a window waits until each has been shown and then leaves. Desktops that let apps start at
+login, such as GNOME and KDE, start it again after a restart; on others, open Almanac once.
+
 ## Credits
 
 - Titles: [Manaspace](https://zone38.net/font/) by codeman38, after the lettering in *Secret of Mana*.

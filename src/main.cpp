@@ -17,6 +17,7 @@
 #include "journal.h"
 #include "look.h"
 #include "photos.h"
+#include "reminders.h"
 #include "theme.h"
 #include "translator.h"
 #include "outdoors.h"
@@ -26,19 +27,28 @@
 
 // `almanac --water`, which the daily timer runs: says which plants want water, by
 // the forecast saved last. It asks nobody anything.
-static int sayWhatToWater(int argc, char *argv[]) {
+static QString whatToWater() {
+    const Weather weather;
+    return Journal().message(weather.past() + weather.days(), QDate::currentDate());
+}
+
+static int withoutWindow(int argc, char *argv[], bool stay) {
     QCoreApplication app(argc, argv);
     app.setApplicationName("almanac");
     Translator translator;
     app.installTranslator(&translator);
-    const Weather weather;
-    const QString message = Journal().message(weather.past() + weather.days(), QDate::currentDate());
+    if (stay)
+        return Reminders().wait(whatToWater);
+    const QString message = whatToWater();
     return message.isEmpty() ? 0 : QProcess::execute("notify-send", {"-a", "Almanac", "-i", "almanac", "--", "Almanac", message});
 }
 
 int main(int argc, char *argv[]) {
     if (argc == 2 && qstrcmp(argv[1], "--water") == 0)
-        return sayWhatToWater(argc, argv);
+        return withoutWindow(argc, argv, false);
+    // `almanac --wait`: see Reminders.
+    if (argc == 2 && qstrcmp(argv[1], "--wait") == 0)
+        return withoutWindow(argc, argv, true);
     QGuiApplication app(argc, argv);
     app.setApplicationName("almanac");
     app.setApplicationVersion("0.1.0");
@@ -46,8 +56,10 @@ int main(int argc, char *argv[]) {
     // Matches the window to almanac.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
     // a run from build/, and needs qt6-svg's icon engine.
-    app.setDesktopFileName("almanac");
-    app.setWindowIcon(QIcon::fromTheme("almanac", QIcon(":/almanac.svg")));
+    // In a Flatpak both go by its id.
+    const QString id = qEnvironmentVariable("FLATPAK_ID", "almanac");
+    app.setDesktopFileName(id);
+    app.setWindowIcon(QIcon::fromTheme(id, QIcon(":/almanac.svg")));
 
     QQuickStyle::setStyle("Material");
     loadFonts();
@@ -63,8 +75,15 @@ int main(int argc, char *argv[]) {
     Weather weather;
     Wildlife wildlife(&weather);
     Tides tides(&weather);
-    Outdoors outdoors;
-    Journal journal;
+    Reminders reminders;
+    auto outdoorPaths = Outdoors::userPaths();
+    auto journalPaths = Journal::userPaths();
+    if (Reminders::needed()) {
+        outdoorPaths.keeper = journalPaths.keeper = &reminders;
+        reminders.start();
+    }
+    Outdoors outdoors(outdoorPaths);
+    Journal journal(journalPaths);
     Charts charts;
 
     Photos photos;

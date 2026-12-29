@@ -219,12 +219,13 @@ ColumnLayout {
             onChosen: to => journal.remind(true, to)
         }
     }
-    Text_ { visible: journal.problem === "timer"; color: theme.colors.red || theme.foreground; text: qsTr("The daily reminder couldn't be set. It needs systemd.") }
+    Text_ { visible: journal.problem === "timer"; color: theme.colors.red || theme.foreground; text: outdoors.boxed ? qsTr("The daily reminder couldn't be set. Your desktop may not let Almanac run in the background.") : qsTr("The daily reminder couldn't be set. It needs systemd.") }
     Text_ {
         visible: root.list.length > 0
         opacity: 0.6
         font.pixelSize: 12
         text: (journal.reminding ? qsTr("The reminder comes as a desktop notification, also when Almanac is closed. It goes by the forecast Almanac fetched last.") + " " : "")
+            + (journal.reminding && outdoors.boxed && !outdoors.lasting ? qsTr("After a restart, open Almanac once.") + " " : "")
             + qsTr("This is a rule of thumb. If the soil is damp a finger deep, wait.")
     }
 }

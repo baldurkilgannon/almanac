@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.baldurkilgannon.Almanac</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Almanac</name>
+  <summary>The day, the garden, the weather and the sky</summary>
+  <developer id="io.github.baldurkilgannon">
+    <name>baldur</name>
+  </developer>
+  <description>
+    <p>Pick your town and Almanac tells you what the day is like, what to do in the garden, which birds are about, when the tide turns and what is in the sky tonight.</p>
+    <ul>
+      <li>The forecast with a barometer and rain radar</li>
+      <li>Your own plants and when each wants water, and what grows well where you live</li>
+      <li>The animals seen around your town, and a journal of what you saw</li>
+      <li>Moon, tides, light for fishing and hunting, and a night sky to look around in</li>
+      <li>Tarot and birth charts, which can be hidden</li>
+    </ul>
+    <p>No account and no tracking. What you write in it stays on your computer.</p>
+  </description>
+  <launchable type="desktop-id">io.github.baldurkilgannon.Almanac.desktop</launchable>
+  <url type="homepage">https://github.com/baldurkilgannon/almanac</url>
+  <url type="bugtracker">https://github.com/baldurkilgannon/almanac/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>The day at a glance</caption>
+      <image>https://raw.githubusercontent.com/baldurkilgannon/almanac/main/docs/today.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Your plants and the day's work</caption>
+      <image>https://raw.githubusercontent.com/baldurkilgannon/almanac/main/docs/garden.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-28"/>
+  </releases>
+</component>

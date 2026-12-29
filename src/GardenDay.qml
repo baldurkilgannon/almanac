@@ -136,6 +136,8 @@ ColumnLayout {
         visible: root.known && outdoors.canRemind
         opacity: 0.6
         font.pixelSize: 12
-        text: qsTr("A reminder comes as a desktop notification, also when Almanac is closed, but not after a restart.")
+        text: outdoors.lasting ? qsTr("A reminder comes as a desktop notification, also when Almanac is closed.")
+            : outdoors.boxed ? qsTr("A reminder comes as a desktop notification, also when Almanac is closed. After a restart, open Almanac once.")
+            : qsTr("A reminder comes as a desktop notification, also when Almanac is closed, but not after a restart.")
     }
 }

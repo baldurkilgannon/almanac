@@ -2,6 +2,7 @@
 
 #include "desktop.h"
 #include "jsonfile.h"
+#include "reminders.h"
 
 #include <QDate>
 #include <QDateTime>
@@ -105,7 +106,11 @@ void Outdoors::remove(int index) {
 
 int Outdoors::days(const QString &today, const QString &day) const { return int(date(today).daysTo(date(day))); }
 
+bool Outdoors::lasting() const { return m_paths.keeper && m_paths.keeper->lasting(); }
+
 bool Outdoors::canRemind() const {
+    if (m_paths.keeper)
+        return m_paths.keeper->possible();
     return !QStandardPaths::findExecutable(m_paths.timer).isEmpty() && !QStandardPaths::findExecutable("notify-send").isEmpty();
 }
 
@@ -120,6 +125,10 @@ void Outdoors::remind(double ms, const QString &message) {
     const double now = QDateTime::currentMSecsSinceEpoch();
     if (!(ms > now + 1000) || ms > now + 4 * 86400000.0) {
         emit reminded(message, false);
+        return;
+    }
+    if (m_paths.keeper) {
+        m_paths.keeper->add(ms, message.simplified().left(200), [this, message](bool ok) { emit reminded(message, ok); });
         return;
     }
     const QString unit = QString(m_paths.reminders.isEmpty() ? "almanac-reminder-%1m-%2" : "omarchy-reminder-%1m-%2").arg(qCeil((ms - now) / 60000)).arg(qint64(now)), text = message.simplified().left(200);

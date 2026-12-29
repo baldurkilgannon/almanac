@@ -1,0 +1,13 @@
+#!/bin/bash
+# Builds build/flatpak/almanac.flatpak, one file to install with `flatpak install --user`.
+# Needs flatpak, flatpak-builder and Flathub as a remote for the runtime.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+id=io.github.baldurkilgannon.Almanac
+out="$root/build/flatpak"
+mkdir -p "$out"
+cd "$out"
+flatpak-builder --user --force-clean --disable-rofiles-fuse --state-dir="$out/state" --repo="$out/repo" "$out/app" "$root/flatpak/$id.yml"
+flatpak build-bundle "$out/repo" "$out/almanac.flatpak" "$id" stable --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+ls -lh "$out/almanac.flatpak"

@@ -1,11 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=Almanac
-Comment=The day, the year and the garden, with tarot, horoscope and moon
-Comment[da]=Dagen, året og haven, med tarot, horoskop og måne
+Comment=The day, the garden, the weather and the sky
 Exec=almanac
 Icon=almanac
 Terminal=false
-Categories=Settings;Utility;
-Keywords=tarot;horoscope;astrology;moon;weather;garden;calendar;
+Categories=Utility;
+Keywords=weather;garden;plants;moon;stars;tides;birds;journal;calendar;tarot;astrology;
 StartupWMClass=almanac

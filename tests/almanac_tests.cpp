@@ -37,6 +37,7 @@
 #include "look.h"
 #include "outdoors.h"
 #include "photos.h"
+#include "reminders.h"
 #include "theme.h"
 #include "tides.h"
 #include "treescene.h"
@@ -2341,6 +2342,85 @@ export function riseChecks() {
         QVERIFY(failed.wait());
         QVERIFY(!without.reminding());
         QCOMPARE(without.problem(), QString("timer"));
+    }
+
+    void remindersAreKeptWithoutSystemd() {
+        QTemporaryDir dir;
+        const QString started = dir.path() + "/started", program = dir.path() + "/almanac";
+        QVERIFY(write(program, "#!/bin/sh\necho \"$@\" >> '" + started.toUtf8() + "'\n"));
+        QFile::setPermissions(program, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        const Reminders::Paths paths{dir.path() + "/data/reminders.json", program, false};
+        Reminders keeper(paths);
+        keeper.start();
+        QVERIFY(!keeper.pending());
+
+        // Set from the garden's day.
+        Outdoors outdoors({dir.path() + "/seasons.json", "false", {}, &keeper});
+        QVERIFY(outdoors.canRemind() && outdoors.boxed() && !outdoors.lasting());
+        QSignalSpy reminded(&outdoors, &Outdoors::reminded);
+        const auto now = QDateTime::currentDateTime();
+        outdoors.remind(now.toMSecsSinceEpoch() + 600000.0, " Water  the garden ");
+        outdoors.remind(now.toMSecsSinceEpoch() + 900000.0, "Mow");
+        QCOMPARE(reminded.size(), 2);
+        QVERIFY(reminded[0][1].toBool());
+        QTRY_VERIFY(QFile::exists(started));
+
+        QStringList said;
+        bool works = true;
+        const auto say = [&](const QString &text) { if (works) said << text; return works; };
+        const auto nothing = [] { return QString(); };
+        QCOMPARE(keeper.tick(now, say, nothing), 60000);
+        QVERIFY(said.isEmpty());
+        QVERIFY(keeper.tick(now.addSecs(595), say, nothing) <= 6000);
+        // One that can't be shown is tried again; one shown is over.
+        works = false;
+        QVERIFY(keeper.tick(now.addSecs(601), say, nothing) > 0);
+        works = true;
+        keeper.tick(now.addSecs(602), say, nothing);
+        keeper.tick(now.addSecs(603), say, nothing);
+        QCOMPARE(said, QStringList{"Water the garden"});
+        // Slept through for hours: no use any more.
+        QCOMPARE(keeper.tick(now.addSecs(900 + 3700), say, nothing), -1);
+        QCOMPARE(said.size(), 1);
+        QVERIFY(!keeper.pending());
+
+        // The daily one: once a day, from its hour on, and quiet when nothing wants water.
+        Journal journal({dir.path() + "/journal.json", dir.path() + "/units", "false", program, &keeper});
+        QVERIFY(!journal.reminding() && journal.canRemind());
+        journal.remind(true, 18);
+        QVERIFY(journal.reminding());
+        QCOMPARE(journal.hour(), 18);
+        QVERIFY(!QFile::exists(dir.path() + "/units"));
+        said.clear();
+        int asked = 0;
+        const auto mint = [&] { ++asked; return QString("Water today: Mint"); };
+        const auto at = [&](int day, int hour, int minute) { return QDateTime(now.date().addDays(day), QTime(hour, minute)); };
+        QVERIFY(keeper.tick(at(1, 17, 59), say, mint) > 0);
+        QCOMPARE(asked, 0);
+        keeper.tick(at(1, 18, 0), say, mint);
+        keeper.tick(at(1, 18, 1), say, mint);
+        keeper.tick(at(1, 23, 0), say, mint);
+        QCOMPARE(said, QStringList{"Water today: Mint"});
+        keeper.tick(at(2, 18, 0), say, nothing);
+        keeper.tick(at(2, 19, 0), say, mint);
+        QCOMPARE(said.size(), 1);
+        // The computer was off at the hour.
+        keeper.tick(at(3, 21, 30), say, mint);
+        QCOMPARE(said.size(), 2);
+        journal.remind(false, 18);
+        QVERIFY(!journal.reminding() && !keeper.pending());
+
+        // The one that waits says it, leaves when nothing is left, and is alone.
+        const double soon = QDateTime::currentMSecsSinceEpoch() + 1200;
+        keeper.add(soon, "Now", [](bool ok) { QVERIFY(ok); });
+        QCOMPARE(Reminders(paths).wait(nothing), 0);
+        QVERIFY(QDateTime::currentMSecsSinceEpoch() >= soon);
+        QVERIFY(!keeper.pending());
+        // A damaged file isn't written over.
+        QVERIFY(write(paths.file, "{"));
+        bool ok = true;
+        keeper.add(soon, "Now", [&](bool worked) { ok = worked; });
+        QVERIFY(!ok);
     }
 
     void gardenSuggestsWhatSuitsTheClimate() {

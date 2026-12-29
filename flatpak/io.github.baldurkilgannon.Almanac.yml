@@ -1,0 +1,36 @@
+# bin/flatpak builds this into build/flatpak/almanac.flatpak.
+id: io.github.baldurkilgannon.Almanac
+runtime: org.kde.Platform
+runtime-version: '6.12'
+branch: stable
+sdk: org.kde.Sdk
+command: almanac
+rename-desktop-file: almanac.desktop
+rename-icon: almanac
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+  # The forecast, sightings, tides and pictures, each only once it is asked for.
+  - --share=network
+  # Where a weather service's key is kept.
+  - --talk-name=org.freedesktop.secrets
+modules:
+  - name: almanac
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DALMANAC_TESTS=OFF
+    post-install:
+      # The runtime has libsecret but not this small program of it, which keeps the keys.
+      - install -Dm755 /usr/bin/secret-tool -t /app/bin
+      - desktop-file-edit --set-key=StartupWMClass --set-value=${FLATPAK_ID} /app/share/applications/almanac.desktop
+      - install -Dm644 flatpak/io.github.baldurkilgannon.Almanac.metainfo.xml -t /app/share/metainfo
+    sources:
+      - type: dir
+        path: ..
+        skip:
+          - build
+          - .git
+          - docs
