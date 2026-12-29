@@ -236,4 +236,5 @@ login, such as GNOME and KDE, start it again after a restart; on others, open Al
 
 The small pictures are drawn by `tools/pixels.py`.
 
-The fonts' licenses are beside them in `src/fonts`. The rest is MIT.
+The fonts' licenses are beside them in `src/fonts`. The rest is [MIT](LICENSE), with
+starter files from the Omarchy app templates ([NOTICE](NOTICE)).
