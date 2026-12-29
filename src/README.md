@@ -32,4 +32,6 @@ Some things to know:
   (`tools/sky-data.py`) and `rainmap/map` (`tools/map-data.py`).
 - **By others:** `astrology/astro/lib/astronomy.mjs` is [Astronomy Engine](https://github.com/cosinekitty/astronomy).
 - **Asking a service:** only through `app/requests.h`, and only services told of in the main README. A test checks it.
-- **Tests:** `tests/almanac_tests.cpp`, run with `bin/test`.
+- **Tests:** one file for each folder here, such as `tests/weather_tests.cpp`, and `tests/window_tests.cpp` for the
+  whole window. The pretend weather services and desktop are in `tests/support`. `bin/test` runs them all, and
+  `bin/test -R weather` one part.

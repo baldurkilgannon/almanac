@@ -27,11 +27,11 @@ jobs:
       - name: Build
         run: cmake --build build/win --parallel 8
       - name: Test
-        # The test program has no console on Windows, so it writes to a file that is printed here.
+        # The test program has no console on Windows, so it writes to files that are printed here.
         shell: bash
         run: |
           code=0; build/win/almanac_tests.exe -o results.txt,txt || code=$?
-          grep -avE '^(PASS|QDEBUG)' results.txt || true
+          cat results-*.txt | grep -avE '^(PASS|QDEBUG)' || true
           exit $code
         env:
           QT_QUICK_BACKEND: software

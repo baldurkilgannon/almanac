@@ -48,10 +48,17 @@ if(ALMANAC_TESTS)
   # The tests load the real Main.qml, so they carry the resources too.
   find_package(Qt6 REQUIRED COMPONENTS Test)
   enable_testing()
-  add_executable(almanac_tests tests/almanac_tests.cpp src/resources.qrc)
+  file(GLOB test_parts CONFIGURE_DEPENDS tests/*_tests.cpp)
+  add_executable(almanac_tests tests/main.cpp ${test_parts} src/resources.qrc)
+  target_include_directories(almanac_tests PRIVATE tests)
   target_link_libraries(almanac_tests PRIVATE almanac_core Qt6::Test)
-  add_test(NAME almanac_tests COMMAND almanac_tests)
-  set_tests_properties(almanac_tests PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+  # One for each file, so that ctest can run some at the same time.
+  foreach(file ${test_parts})
+    get_filename_component(part ${file} NAME_WE)
+    string(REPLACE "_tests" "" part ${part})
+    add_test(NAME ${part} COMMAND almanac_tests ${part})
+    set_tests_properties(${part} PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+  endforeach()
 endif()
 
 # `cmake --install build --prefix ~/.local` puts the app in the launcher

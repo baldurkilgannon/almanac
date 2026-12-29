@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 
-# Arguments go to ctest, so `bin/test -V` shows every Qt test function as it runs.
+# Runs four parts at a time. Arguments go to ctest: `bin/test -R weather` runs one part,
+# and `bin/test -V` shows every test as it runs.
 root="$(cd "$(dirname "$0")/.." && pwd)"
 "$root/bin/build"
-QT_QPA_PLATFORM=offscreen ctest --test-dir "$root/build" --output-on-failure --no-tests=error "$@"
+QT_QPA_PLATFORM=offscreen ctest --test-dir "$root/build" --output-on-failure --no-tests=error -j4 "$@"
