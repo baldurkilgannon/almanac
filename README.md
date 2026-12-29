@@ -14,12 +14,18 @@ The day, the garden, the weather and the sky in one window, for the Linux deskto
   growing zone, what to sow and plant now, and the old rules for planting by the Moon.
   The day's work puts the best watering times and the other jobs on a graph from
   sunrise to sunset, for today or tomorrow, with a desktop reminder for any of them.
+  My plants keeps the ones you look after and says when each wants water, by how thirsty it
+  is, where it stands, and the rain and heat since; one notification a day if you like.
+  Grows well here suggests vegetables, fruit and native plants for the town's climate.
 - **Fishing and Hunting:** the day's light, wind, air pressure and the Moon's feeding
   times (a tradition, not science), tides, and shooting light by the usual half-hour
   rule. No service lists every season, so you enter your own, with a link to the
   official agency of each US state. Either page can be hidden in Settings.
 - **Animals:** the birds and animals people see most around your town this month, which of
   them are best seen now, and what twenty familiar ones were said to foretell.
+- **Journal:** write down what you saw, when and roughly where: an animal, a plant, the sky or
+  anything else. The weather of the hour and the Moon go with it. **I saw one** on an animal
+  fills in the name.
 - **Tarot:** look through decks and pick one. Click a card for its upright and reversed
   meanings, the story behind it, and the planet, sign or element that goes with it.
 - **Charts:** birth charts for you, your friends and family, and famous people, each with
@@ -125,6 +131,9 @@ weather and sightings. Open-Meteo's free service is for non-commercial use.
 The night sky and the birth town search run locally. Your own birth details stay in
 `~/.local/state/baldur.horoscope/birth.json`, shared with the horoscope plugin.
 Other charts stay in `~/.local/share/almanac/people.json`, readable only by you.
+So do the journal and your plants, in `journal.json` beside it; nothing in it is sent
+anywhere. The daily watering notification is a systemd user timer, `almanac-watering`,
+which runs `almanac --water` and goes by the last saved forecast. Turning it off removes it.
 Wikipedia and source links open in your browser when clicked.
 
 Frost dates come from the lowest temperature of each day in the last twenty years. The

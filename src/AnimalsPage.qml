@@ -15,7 +15,7 @@ Flickable {
 
     function explain(animal) {
         asked = animal
-        const entry = { group: "animal", key: "", icon: Pixels.animal(animal.name, animal.group), name: animal.name, text: qsTr("Looking…"), wiki: animal.latin }
+        const entry = { group: "animal", kind: animal.group, key: "", icon: Pixels.animal(animal.name, animal.group), name: animal.name, text: qsTr("Looking…"), wiki: animal.latin }
         info.tell(entry, animal.latin + (animal.special ? "  ·  " + qsTr("best seen now") : ""))
         wildlife.describe(animal.id)
     }
@@ -33,6 +33,12 @@ Flickable {
             if (!root.asked || root.asked.id !== id || !info.visible || !info.entry || info.entry.name !== root.asked.name) return
             info.entry = Object.assign({}, info.entry, { photo: photo, text: text || qsTr("Nothing more is known here. Try Wikipedia."), wiki: article || root.asked.latin })
         }
+    }
+
+    // When the user last saw one, by the journal.
+    function met(name) {
+        const last = journal.entries.find(e => e.kind === "animal" && e.name.toLowerCase() === name.toLowerCase())
+        return last && translator.language ? qsTr("You saw one %1").arg(new Date(last.date + "T12:00:00").toLocaleString(Qt.locale(), "d MMM")) : ""
     }
 
     component Text_: Label {
@@ -83,7 +89,7 @@ Flickable {
                     objectName: seen.tag + "." + index
                     picture: Pixels.animal(modelData.name, modelData.group)
                     name: modelData.name
-                    note: modelData.special ? qsTr("Best seen now") : ""
+                    note: root.met(modelData.name) || (modelData.special ? qsTr("Best seen now") : "")
                     onPicked: root.explain(modelData)
                 }
             }
@@ -97,16 +103,21 @@ Flickable {
         width: root.width - 56
         spacing: 20
 
-        ColumnLayout {
+        RowLayout {
             Layout.fillWidth: true
-            spacing: 6
-            Title { Layout.fillWidth: true; text: qsTr("Birds and animals") }
-            Text_ {
-                visible: wildlife.on && root.placed
-                textFormat: Text.PlainText
-                opacity: 0.75
-                text: root.placed ? qsTr("Most seen around %1 in %2").arg(weather.place.name).arg(root.month) : ""
+            spacing: 16
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                Title { Layout.fillWidth: true; text: qsTr("Birds and animals") }
+                Text_ {
+                    visible: wildlife.on && root.placed
+                    textFormat: Text.PlainText
+                    opacity: 0.75
+                    text: root.placed ? qsTr("Most seen around %1 in %2").arg(weather.place.name).arg(root.month) : ""
+                }
             }
+            PixelButton { objectName: "sawAnimal"; text: qsTr("I saw an animal"); onClicked: win.saw({ kind: "animal" }) }
         }
 
         ColumnLayout {
@@ -149,6 +160,7 @@ Flickable {
                         objectName: "lore." + modelData.key
                         picture: modelData.icon
                         name: modelData.name
+                        note: root.met(modelData.name)
                         onPicked: info.show(modelData.key)
                     }
                 }

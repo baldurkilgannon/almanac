@@ -3,10 +3,10 @@
 // The pictures on the sheet pixels.png, eight to a row; tools/pixels.py draws it.
 var SIZE = 64
 var NAMES = [
-    "almanac", "animals", "bat", "bee", "beetle", "blueBird", "butterfly", "charts", "coyote", "cricket", "crow", "deer", "dictionary", "duck", "fishing", "fox",
-    "frog", "garden", "goose", "grayBird", "greenBird", "hawk", "hedgehog", "horoscope", "hunting", "lizard", "look", "moon", "otter", "owl", "paw", "rabbit",
-    "raccoon", "redBird", "sky", "snake", "sparrow", "squirrel", "swan", "tarot", "turtle", "weather_cloud", "weather_fog", "weather_night",
-    "weather_nightpartly", "weather_partly", "weather_rain", "weather_snow", "weather_storm", "weather_sun", "whiteBird", "yellowBird"
+    "almanac", "animals", "bat", "bee", "beetle", "blueBird", "butterfly", "charts", "coyote", "cricket", "crow", "deer", "dictionary", "duck", "fishing",
+    "fox", "frog", "garden", "goose", "grayBird", "greenBird", "hawk", "hedgehog", "horoscope", "hunting", "journal", "lizard", "look", "moon", "otter",
+    "owl", "paw", "rabbit", "raccoon", "redBird", "sky", "snake", "sparrow", "squirrel", "swan", "tarot", "turtle", "weather_cloud", "weather_fog",
+    "weather_night", "weather_nightpartly", "weather_partly", "weather_rain", "weather_snow", "weather_storm", "weather_sun", "whiteBird", "yellowBird"
 ]
 
 // Which picture suits an animal, by its English name, then by its class.
@@ -28,6 +28,12 @@ var KINDS = [
 // The first so many are birds.
 var BIRDS = 13
 var CLASSES = { Aves: "sparrow", Mammalia: "paw", Amphibia: "frog", Reptilia: "lizard", Insecta: "beetle" }
+// The same for a name somebody typed, whose class isn't known.
+function guess(name, group) {
+    if (group) return animal(name, group)
+    var bird = animal(name, "Aves")
+    return bird !== CLASSES.Aves || /\bbird|wren|sparrow|finch|thrush|quail|pheasant|turkey|woodpecker|lark/i.test(name) ? bird : animal(name, "")
+}
 function animal(name, group) {
     var plain = String(name).toLowerCase()
     for (var i = 0; i < KINDS.length; i++)

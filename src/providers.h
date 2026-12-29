@@ -7,7 +7,8 @@
 // Times are town wall-clock fields on a UTC scale, as expected by HourStrip.
 struct Forecast {
     QVariantMap now;
-    QVariantList days, hours;
+    // past: the days before today, { date, high, rain }, where the source tells.
+    QVariantList days, hours, past;
     QTimeZone zone;
     double rainBefore = qQNaN();
 };

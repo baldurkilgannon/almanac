@@ -89,6 +89,7 @@ void Weather::load() {
         m_hours = cache["hours"].toArray().toVariantList();
         m_now = cache["now"].toObject().toVariantMap();
         m_rainBefore = cache["before"].toDouble(qQNaN());
+        m_past = cache["past"].toArray().toVariantList();
     }
     if (!m_hours.isEmpty() && !m_days.isEmpty())
         m_updated = cache["updated"].toDouble();
@@ -105,7 +106,7 @@ void Weather::saveCache() const {
                                 {"climate", QJsonObject::fromVariantMap(m_climate)}, {"source", m_source},
                                 {"now", QJsonObject::fromVariantMap(m_now)}, {"days", QJsonArray::fromVariantList(m_days)},
                                 {"hours", QJsonArray::fromVariantList(m_hours)}, {"zone", QString::fromUtf8(m_zone.id())},
-                                {"before", m_rainBefore}, {"updated", m_updated}});
+                                {"before", m_rainBefore}, {"past", QJsonArray::fromVariantList(m_past)}, {"updated", m_updated}});
 }
 
 void Weather::setImperial(bool imperial) {
@@ -127,6 +128,7 @@ void Weather::clearData() {
     m_days.clear();
     m_hours.clear();
     m_rainBefore = qQNaN();
+    m_past.clear();
     m_updated = 0;
     m_climate.clear();
     m_forecastProblem.clear();
@@ -414,6 +416,7 @@ void Weather::accept(const Forecast &forecast) {
     m_hours = forecast.hours;
     m_zone = forecast.zone;
     m_rainBefore = forecast.rainBefore;
+    m_past = forecast.past;
 }
 
 void Weather::saveOptions() const {

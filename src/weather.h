@@ -44,6 +44,8 @@ class Weather : public QObject {
     // Millimetres in the seven days before today.
     Q_PROPERTY(double rainBefore READ rainBefore NOTIFY changed)
     Q_PROPERTY(double updated READ updated NOTIFY changed)
+    // The week before today, { date, high, rain }, if the source tells.
+    Q_PROPERTY(QVariantList past READ past NOTIFY changed)
     // See climateFrom().
     Q_PROPERTY(QVariantMap climate READ climate NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
@@ -84,6 +86,7 @@ public:
     QVariantList hours() const { return m_hours; }
     double rainBefore() const { return m_rainBefore; }
     double updated() const { return m_updated; }
+    QVariantList past() const { return m_past; }
     QVariantMap climate() const { return m_climate; }
     bool busy() const { return m_waiting > 0; }
     QString problem() const { return m_forecastProblem.isEmpty() ? m_archiveProblem : m_forecastProblem; }
@@ -158,6 +161,7 @@ private:
     double m_rainBefore = 0;
     double m_updated = 0;
     QVariantMap m_climate;
+    QVariantList m_past;
     int m_waiting = 0;
     // Raised with the town, so answers for the last one are dropped.
     int m_round = 0;

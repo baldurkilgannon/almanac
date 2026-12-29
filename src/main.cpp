@@ -3,6 +3,7 @@
 #include <QGuiApplication>
 #include <QIcon>
 #include <QKeySequence>
+#include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -13,6 +14,7 @@
 #include "backend.h"
 #include "charts.h"
 #include "fonts.h"
+#include "journal.h"
 #include "look.h"
 #include "photos.h"
 #include "theme.h"
@@ -22,7 +24,21 @@
 #include "weather.h"
 #include "wildlife.h"
 
+// `almanac --water`, which the daily timer runs: says which plants want water, by
+// the forecast saved last. It asks nobody anything.
+static int sayWhatToWater(int argc, char *argv[]) {
+    QCoreApplication app(argc, argv);
+    app.setApplicationName("almanac");
+    Translator translator;
+    app.installTranslator(&translator);
+    const Weather weather;
+    const QString message = Journal().message(weather.past() + weather.days(), QDate::currentDate());
+    return message.isEmpty() ? 0 : QProcess::execute("notify-send", {"-a", "Almanac", "-i", "almanac", "--", "Almanac", message});
+}
+
 int main(int argc, char *argv[]) {
+    if (argc == 2 && qstrcmp(argv[1], "--water") == 0)
+        return sayWhatToWater(argc, argv);
     QGuiApplication app(argc, argv);
     app.setApplicationName("almanac");
     app.setApplicationVersion("0.1.0");
@@ -48,6 +64,7 @@ int main(int argc, char *argv[]) {
     Wildlife wildlife(&weather);
     Tides tides(&weather);
     Outdoors outdoors;
+    Journal journal;
     Charts charts;
 
     Photos photos;
@@ -62,6 +79,7 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("photos", &photos);
     engine.rootContext()->setContextProperty("tides", &tides);
     engine.rootContext()->setContextProperty("outdoors", &outdoors);
+    engine.rootContext()->setContextProperty("journal", &journal);
     engine.rootContext()->setContextProperty("charts", &charts);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())

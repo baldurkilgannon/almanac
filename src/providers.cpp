@@ -60,7 +60,7 @@ static bool meteo(const QJsonObject &root, Forecast &out) {
             if (const double value = hourNumber(key, i); std::isfinite(value)) hour[name] = value;
         hours << hour;
     }
-    QVariantList days;
+    QVariantList days, gone;
     double before = 0;
     int past = 0;
     for (int i = 0; i < dates.size(); ++i) {
@@ -72,6 +72,9 @@ static bool meteo(const QJsonObject &root, Forecast &out) {
             if (std::isfinite(rain) && date.daysTo(today) <= 7) {
                 before += rain;
                 ++past;
+                QVariantMap day{{"date", double(date.startOfDay(QTimeZone::UTC).toMSecsSinceEpoch())}, {"rain", rain}};
+                if (std::isfinite(high)) day["high"] = high;
+                gone << day;
             }
             continue;
         }
@@ -99,6 +102,7 @@ static bool meteo(const QJsonObject &root, Forecast &out) {
     out.zone = zone;
     out.days = days;
     out.hours = hours;
+    out.past = gone;
     if (past == 7) out.rainBefore = before;
     copy(out.now, "temperature", current["temperature_2m"]);
     copy(out.now, "code", current["weather_code"]);

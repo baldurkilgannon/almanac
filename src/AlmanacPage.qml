@@ -101,6 +101,21 @@ Flickable {
             }
         }
 
+        Label {
+            objectName: "waterToday"
+            readonly property var list: win.minute > 0 ? journal.plants.filter(p => journal.due(p, weather.past.concat(weather.days)).days <= 0).map(p => p.name) : []
+            visible: list.length > 0
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignLeft
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            color: "#5f9fd0"
+            font.underline: waterHover.hovered
+            text: qsTr("Water today: %1").arg(list.slice(0, 8).join(", ") + (list.length > 8 ? " …" : ""))
+            HoverHandler { id: waterHover; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: win.go("garden") }
+        }
+
         Loader {
             active: root.visible && weather.days.length > 0
             visible: active

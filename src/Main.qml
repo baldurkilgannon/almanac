@@ -43,6 +43,7 @@ ApplicationWindow {
         { key: "tarot", label: qsTr("Tarot") },
         { key: "charts", label: qsTr("Charts") },
         { key: "horoscope", label: qsTr("Horoscope") },
+        { key: "journal", label: qsTr("Journal") },
         { key: "dictionary", label: qsTr("Dictionary") },
         { key: "look", label: qsTr("Settings") }
     ]
@@ -57,8 +58,8 @@ ApplicationWindow {
     readonly property bool onDictionary: pages[page].key === "dictionary" && clear
     readonly property bool onCharts: pages[page].key === "charts" && clear && !!chartsShown
     // Single keys are letters while something is being typed.
-    readonly property bool typing: weatherPage.typing || dictionary.typing || lookPage.typing || (!!chartsShown && chartsShown.typing) || (!!skyPage.item && skyPage.item.typing)
-        || [fishingPage, huntingPage, moonPage].some(p => !!p.item && p.item.typing)
+    readonly property bool typing: weatherPage.typing || garden.typing || dictionary.typing || lookPage.typing || (!!chartsShown && chartsShown.typing) || (!!skyPage.item && skyPage.item.typing)
+        || [fishingPage, huntingPage, moonPage, journalPage].some(p => !!p.item && p.item.typing)
     readonly property bool onSky: pages[page].key === "sky" && clear && !!skyPage.item
     readonly property var chartsShown: chartsPage.item
 
@@ -69,6 +70,7 @@ ApplicationWindow {
         if (pages[page].key === "moon") moonPage.active = true
         if (pages[page].key === "fishing") fishingPage.active = true
         if (pages[page].key === "hunting") huntingPage.active = true
+        if (pages[page].key === "journal") journalPage.active = true
     }
     // The night sky on the whole screen, with nothing round it.
     readonly property bool immersive: pages[page].key === "sky" && !!skyPage.item && skyPage.item.immersive
@@ -79,12 +81,19 @@ ApplicationWindow {
     property int before: Window.Windowed
     function go(key) { if (wanted(key)) page = pages.findIndex(p => p.key === key) }
 
+    // To the journal, with an animal or a plant filled in.
+    function saw(thing) {
+        go("journal")
+        journalPage.item.begin(thing)
+    }
+
     function showCard(index) {
         go("tarot")
         tarot.large = index
     }
 
     Glossary { id: glossary }
+    Greenery { id: greenery }
     Cards {
         id: cards
         dictionary: glossary
@@ -108,6 +117,7 @@ ApplicationWindow {
         onActivated: win.go("look")
     }
     Shortcut { sequence: "0"; enabled: !win.typing; onActivated: win.open(9) }
+    Shortcut { sequence: "J"; enabled: !win.typing; onActivated: win.go("journal") }
     Shortcut { sequence: "B"; enabled: !win.typing; onActivated: look.narrow = !look.narrow }
     Shortcut { sequence: "C"; enabled: win.onCharts && !win.typing; onActivated: chartsShown.compare() }
     Shortcut { sequence: "Up"; enabled: win.onCharts && !win.typing; onActivated: chartsShown.step(-1) }
@@ -275,6 +285,7 @@ ApplicationWindow {
                     TarotPage { id: tarot }
                     Loader { id: chartsPage; active: false; source: "qrc:/ChartsPage.qml" }
                     Loader { active: look.astrology; source: "qrc:/HoroscopePage.qml" }
+                    Loader { id: journalPage; active: false; source: "qrc:/JournalPage.qml" }
                     DictionaryPage { id: dictionary; objectName: "dictionaryPage" }
                     LookPage { id: lookPage }
                 }
@@ -357,6 +368,21 @@ ApplicationWindow {
                 }
             }
             RowLayout {
+                visible: !!info.entry && (info.entry.group === "animal" || !!info.entry.grow)
+                PixelButton {
+                    objectName: "sawOne"
+                    visible: !!info.entry && info.entry.group === "animal"
+                    text: qsTr("I saw one")
+                    onClicked: { const animal = info.entry; info.close(); win.saw({ kind: "animal", name: animal.name, group: animal.kind || "" }) }
+                }
+                PixelButton {
+                    objectName: "growOne"
+                    visible: !!info.entry && !!info.entry.grow
+                    text: qsTr("Add to my plants")
+                    onClicked: { const key = info.entry.grow; info.close(); win.go("garden"); garden.grow(key) }
+                }
+            }
+            RowLayout {
                 Layout.fillWidth: true
                 PixelButton {
                     objectName: "toDictionary"
@@ -408,6 +434,7 @@ ApplicationWindow {
                     { keys: "1 – 9, 0", action: qsTr("Go to a page, in the order of the list") },
                     { keys: "B", action: qsTr("Sidebar with or without names") },
                     { keys: "/", action: qsTr("Look something up") },
+                    { keys: "J", action: qsTr("The journal") },
                     { keys: "I", action: qsTr("More about the holiday") },
                     { keys: "↑ ↓", action: qsTr("Another deck, chart, word or night") },
                     { keys: "C", action: qsTr("One chart, or two compared"), page: "charts" },

@@ -10,6 +10,13 @@ Flickable {
     id: root
 
     required property real now
+    readonly property bool typing: mine.typing
+    function grow(key) { mine.add(key) }
+    // The form is above the list, maybe out of sight.
+    Connections {
+        target: mine
+        function onEditingChanged() { if (mine.editing && root.contentY > column.y + mine.y) root.contentY = column.y + mine.y }
+    }
     readonly property bool placed: !!weather.place.name
     readonly property var climate: weather.climate
     readonly property bool frosty: climate.lastFrost !== undefined
@@ -68,6 +75,7 @@ Flickable {
             text: frost ? qsTr("Frost on %1: down to %2. Cover anything tender.")
                 .arg(weather.dayName(frost.date, "dddd")).arg(Garden.degrees(frost.low, weather.imperial).toLocaleString(Qt.locale(), "f", 0) + "°") : ""
         }
+        MyPlants { id: mine; objectName: "myPlants"; Layout.fillWidth: true }
         Loader {
             active: root.visible && root.placed
             visible: active
@@ -161,6 +169,13 @@ Flickable {
                 font.pixelSize: 12
                 text: qsTr("Counted from the frost dates alone. Where summers are very hot, go early in spring and late in autumn.")
             }
+        }
+
+        Loader {
+            active: root.visible && root.placed
+            visible: !!item && item.known
+            Layout.fillWidth: true
+            source: "qrc:/GrowsHere.qml"
         }
 
         ColumnLayout {
