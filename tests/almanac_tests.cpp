@@ -1959,6 +1959,14 @@ export function riseChecks() {
         const QVariantMap newYork{{"zone", "America/New_York"}, {"latitude", 40.7}, {"longitude", -74.0}};
         QCOMPARE(utc("1885-06-01", "12:00", newYork), QString("1885-06-01 17:00"));
         QCOMPARE(utc("1880-06-01", "12:00", newYork), QString("1880-06-01 16:56"));
+        // Summer time began in February in 1975, lasted all year in the war, and
+        // Britain kept it through the winter of 1969.
+        QCOMPARE(utc("1975-03-01", "12:00", newYork), QString("1975-03-01 16:00"));
+        QCOMPARE(utc("1943-01-15", "12:00", newYork), QString("1943-01-15 16:00"));
+        QCOMPARE(utc("1969-01-15", "12:00", {{"zone", "Europe/London"}, {"latitude", 51.5}, {"longitude", -0.1}}), QString("1969-01-15 11:00"));
+        // Rome's own time held for the whole country until 1893.
+        QCOMPARE(utc("1880-06-01", "12:00", {{"zone", "Europe/Rome"}, {"latitude", 41.9}, {"longitude", 12.5}}), QString("1880-06-01 11:10"));
+        QCOMPARE(utc("1990-01-01", "12:00", {{"zone", "UTC"}, {"latitude", 0.0}, {"longitude", 30.0}}), QString("1990-01-01 12:00"));
         // Clocks went from 2 to 3 that night.
         QCOMPARE(utc("2024-03-31", "02:30", copenhagen), QString("zone"));
         QCOMPARE(utc("1990-02-30", "", copenhagen), QString("date"));

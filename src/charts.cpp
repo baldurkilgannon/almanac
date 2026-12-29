@@ -10,7 +10,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -22,6 +21,9 @@
 #include <QUuid>
 
 #include <algorithm>
+#include <chrono>
+#include <exception>
+#include <string_view>
 
 namespace {
 
@@ -144,30 +146,27 @@ void Charts::reload() {
     }
 }
 
-#ifdef Q_OS_WIN
-// The day the towns of a zone stopped keeping their own time, as the time zone
-// database has it. The rest of the world did around 1890.
-static QDate townTimeUntil(const QByteArray &zone) {
-    if (zone == "UTC" || zone.startsWith("Etc/"))
-        return {1, 1, 1};
-    static const QHash<QByteArray, int> days{
-        {"America/New_York", 18831119}, {"America/Chicago", 18831119}, {"America/Denver", 18831119}, {"America/Los_Angeles", 18831119},
-        {"America/Phoenix", 18831118}, {"America/Detroit", 19050101}, {"America/Toronto", 18950101}, {"America/Halifax", 19020615},
-        {"America/Winnipeg", 18870716}, {"America/Vancouver", 18840101}, {"America/Mexico_City", 19220101}, {"America/Sao_Paulo", 19140101},
-        {"America/Argentina/Buenos_Aires", 18941031}, {"America/Bogota", 18840313}, {"America/Lima", 19080728}, {"America/Santiago", 18900101},
-        {"Europe/London", 18471201}, {"Europe/Dublin", 18800802}, {"Europe/Lisbon", 19120101}, {"Europe/Madrid", 19010101},
-        {"Europe/Paris", 18910316}, {"Europe/Brussels", 18800101}, {"Europe/Amsterdam", 18800101}, {"Europe/Berlin", 18930401},
-        {"Europe/Zurich", 18530716}, {"Europe/Vienna", 18930401}, {"Europe/Prague", 18500101}, {"Europe/Budapest", 18901101},
-        {"Europe/Rome", 18661212}, {"Europe/Copenhagen", 18930401}, {"Europe/Oslo", 18930401}, {"Europe/Stockholm", 18930401},
-        {"Europe/Helsinki", 18780531}, {"Europe/Warsaw", 18800101}, {"Europe/Athens", 18950914}, {"Europe/Istanbul", 18800101},
-        {"Europe/Moscow", 18800101}, {"Europe/Kyiv", 18800101}, {"Europe/Bucharest", 18911001}, {"Africa/Cairo", 19001001},
-        {"Africa/Johannesburg", 18920208}, {"Africa/Lagos", 19140101}, {"Asia/Tokyo", 18880101}, {"Asia/Seoul", 19080401},
-        {"Asia/Shanghai", 19010101}, {"Asia/Hong_Kong", 19041030}, {"Asia/Singapore", 19010101}, {"Asia/Manila", 18990907},
-        {"Asia/Kolkata", 18540628}, {"Asia/Jakarta", 18670810}, {"Asia/Tehran", 19160101}, {"Asia/Jerusalem", 18800101},
-        {"Australia/Sydney", 18950201}, {"Australia/Melbourne", 18950201}, {"Australia/Brisbane", 18950101}, {"Australia/Adelaide", 18950201},
-        {"Australia/Perth", 18951201}, {"Pacific/Auckland", 18681102}, {"Pacific/Honolulu", 18960114}};
-    const int day = days.value(zone, 18900101);
-    return {day / 10000, day / 100 % 100, day % 100};
+#ifdef _MSC_VER
+// Qt reads time zones from the Windows registry, which knows only recent rules: no
+// wartime clocks, and today's summer time for every year. Windows also carries the whole
+// history, which the standard library reads.
+struct ZoneAnswer {
+    bool known = false, skipped = false, localMean = false;
+    qint64 ms = 0;
+};
+
+static ZoneAnswer askHistory(const QByteArray &zone, QDate date, QTime clock) {
+    using namespace std::chrono;
+    try {
+        const local_seconds local{seconds(QDateTime(date, clock, QTimeZone::UTC).toSecsSinceEpoch())};
+        const local_info info = locate_zone(std::string_view(zone.constData(), size_t(zone.size())))->get_info(local);
+        // The first stretch of a zone's history, before any change, is its towns' own time.
+        const bool first = info.first.begin < sys_days(year(1700) / 1 / 1) && info.first.end < sys_days(year(2100) / 1 / 1);
+        return {true, info.result == local_info::nonexistent, first && info.result != local_info::nonexistent,
+                qint64((local.time_since_epoch() - info.first.offset).count()) * 1000};
+    } catch (const std::exception &) {
+        return {}; // Windows 10 before 1903 has no such history
+    }
 }
 #endif
 
@@ -186,10 +185,13 @@ QVariantMap Charts::moment(const QString &dateText, const QString &timeText, con
     QDateTime moment(date, clock, zone);
     // Before a country set its clocks to one time, each town kept its own.
     bool localMean = moment.timeZoneAbbreviation() == "LMT";
-#ifdef Q_OS_WIN
-    // Windows has no record of when a country left its towns' own time, and
-    // answers with today's offset.
-    localMean = localMean || date < townTimeUntil(zone.id());
+#ifdef _MSC_VER
+    const ZoneAnswer history = askHistory(zone.id(), date, clock);
+    if (history.known && history.skipped)
+        return bad("zone");
+    if (history.known && !history.localMean)
+        return {{"ms", double(history.ms)}};
+    localMean = history.known || date.year() < 1890;
 #endif
     if (moment.isValid() && localMean)
         return {{"ms", double(QDateTime(date, clock, QTimeZone::UTC).toMSecsSinceEpoch()) - place.value("longitude").toDouble() * 240000}};
