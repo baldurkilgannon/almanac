@@ -276,6 +276,7 @@ QVariantMap Journal::due(const QVariantMap &plant, const QVariantList &weather, 
         return on(last.addDays(usual), "");
 
     double dry = 0, rained = 0;
+    bool frozen = false;
     QDate since;
     for (QDate date = last.addDays(1); date <= today.addDays(120); date = date.addDays(1)) {
         dry += dries(date) / usual;
@@ -289,10 +290,14 @@ QVariantMap Journal::due(const QVariantMap &plant, const QVariantList &weather, 
         }
         if (!since.isValid())
             since = date;
-        if (date >= today) {
+        // In the frost it waits, and rain that comes meanwhile still counts.
+        if (date >= today && dries(date) > 0) {
+            if (frozen)
+                return on(date, rained > 0 ? "rain" : "cool");
             const int off = int(last.daysTo(since)) - usual;
             return on(since, off > 0 ? (rained > 0 ? "rain" : "cool") : off < 0 ? "heat" : "");
         }
+        frozen = date >= today;
     }
     return {{"days", 999}, {"why", "cool"}};
 }

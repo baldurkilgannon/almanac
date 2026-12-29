@@ -866,6 +866,25 @@ private slots:
         QCOMPARE(service.asked.size(), last);
     }
 
+    void waitOfATestOutlastsASwitch() {
+        QTemporaryDir dir;
+        FakeWeather service;
+        Weather weather(service.paths(dir.path()));
+        weather.choose({{"name", "Testby"}, {"latitude", 55}, {"longitude", 11}});
+        QTRY_VERIFY(!weather.busy());
+        service.status = "429 Too Many Requests\r\nRetry-After: 900";
+        weather.useSource("Open-Meteo");
+        QTRY_VERIFY(!weather.busy());
+        service.status = "200 OK";
+        weather.useSource("Pirate Weather", "three");
+        QTRY_COMPARE(weather.source(), QString("Pirate Weather"));
+        QTRY_VERIFY(!weather.busy());
+        const auto sent = service.asked.size();
+        weather.useSource("Open-Meteo");
+        QVERIFY(!weather.busy());
+        QCOMPARE(service.asked.size(), sent);
+    }
+
     void midnightMovesTheDaysOn() {
         QTemporaryDir dir;
         FakeWeather service;
@@ -893,6 +912,20 @@ private slots:
         QCOMPARE(weather.days().first().toMap()["date"].toDouble(), double(today.startOfDay(QTimeZone::UTC).toMSecsSinceEpoch()));
         QCOMPARE(weather.past().size(), 7);
         QCOMPARE(weather.rainBefore(), 11.0);
+        // A source that tells of no past: yesterday is remembered, over a refresh too.
+        auto bare = QJsonDocument::fromJson(cache(-1, 5)).object();
+        bare["past"] = QJsonArray();
+        QVERIFY(write(paths.cache, QJsonDocument(bare).toJson()));
+        Weather short_(paths);
+        short_.setForeground(true);
+        QCOMPARE(short_.past().size(), 1);
+        QCOMPARE(short_.past()[0].toMap()["rain"].toDouble(), 5.0);
+        QVERIFY(std::isnan(short_.rainBefore()));
+        short_.useSource("Pirate Weather", "key");
+        QTRY_COMPARE(short_.source(), QString("Pirate Weather"));
+        QCOMPARE(short_.past().size(), 1);
+        QCOMPARE(short_.past()[0].toMap()["rain"].toDouble(), 5.0);
+        QFile::remove(paths.settings + ".options");
         // One that has run out stays, with its age.
         QVERIFY(write(paths.cache, cache(-9, -3)));
         Weather old(paths);
@@ -2235,6 +2268,9 @@ export function riseChecks() {
             QVERIFY(!due(late, days(-7, 6, 1, 0)).contains("date"));
         }
         QCOMPARE(due(plant("indoors", 3, 7), frost)["days"].toInt(), -2);
+        // Rain on the first mild day does the watering.
+        const auto thaw = due(plant("pot", 3, 7), days(-7, -1, 23, 0) + days(0, 0, 1, 0) + days(1, 1, 15, 30) + days(2, 6, 15, 0));
+        QVERIFY2(thaw["days"].toInt() > 2 && thaw["why"].toString() == "rain", qPrintable(thaw["date"].toString()));
         // A drizzle changes nothing, nor does any weather indoors or for a fixed number of days.
         QCOMPARE(due(plant("bed", 3, 0), days(-7, 6, 23, 1))["days"].toInt(), 4);
         QCOMPARE(due(plant("indoors", 2, 0), days(-7, 6, 34, 20))["days"].toInt(), 9);

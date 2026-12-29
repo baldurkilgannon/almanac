@@ -247,27 +247,36 @@ bool Weather::zoned() const { return m_zone.isValid() || m_now.contains("offset"
 void Weather::advance() {
     if (!zoned())
         return;
-    const double today = std::floor(wall(QDateTime::currentMSecsSinceEpoch()) / 86400000) * 86400000;
-    const auto old = [&](const QVariant &day) { return day.toMap()["date"].toDouble() < today; };
     // One that has run out altogether stays as it is, for its age to be seen.
-    if (m_days.isEmpty() || !old(m_days.first()) || old(m_days.last()))
+    const double today = std::floor(wall(QDateTime::currentMSecsSinceEpoch()) / 86400000) * 86400000;
+    if (m_days.isEmpty() || m_days.first().toMap()["date"].toDouble() >= today || m_days.last().toMap()["date"].toDouble() < today)
         return;
-    while (old(m_days.first())) {
-        const QVariantMap day = m_days.takeFirst().toMap();
-        if (m_past.size() < 7)
+    remember(m_days, today);
+    while (m_days.first().toMap()["date"].toDouble() < today)
+        m_days.removeFirst();
+    emit changed();
+}
+
+// Those of `days` that are over join the week before today, which is all that is kept.
+void Weather::remember(const QVariantList &days, double today) {
+    for (const QVariant &value : days) {
+        const QVariantMap day = value.toMap();
+        if (day["date"].toDouble() >= today)
             continue;
-        QVariantMap gone{{"date", day["date"]}, {"rain", day["rain"].toDouble()}};
-        if (day.contains("high"))
-            gone["high"] = day["high"];
-        m_past.removeFirst();
+        QVariantMap gone;
+        for (const char *key : {"date", "high", "rain"})
+            if (day.contains(key))
+                gone[key] = day[key];
         m_past << gone;
     }
-    if (m_past.size() == 7) {
-        m_rainBefore = 0;
-        for (const QVariant &day : std::as_const(m_past))
-            m_rainBefore += day.toMap()["rain"].toDouble();
-    }
-    emit changed();
+    m_past.removeIf([&](const QVariant &day) { return day.toMap()["date"].toDouble() < today - 7 * 86400000.0; });
+    // The week's rain is only said when every day of it is known.
+    double rain = 0;
+    int known = 0;
+    for (const QVariant &day : std::as_const(m_past))
+        if (const QVariantMap one = day.toMap(); one.contains("rain"))
+            rain += one["rain"].toDouble(), ++known;
+    m_rainBefore = known == 7 ? rain : qQNaN();
 }
 
 void Weather::refresh(bool evenIfFresh) {
@@ -452,13 +461,19 @@ QString Weather::zoneOf(double celsius) {
 }
 
 void Weather::accept(const Forecast &forecast) {
+    const QVariantList before = m_days;
     m_now = forecast.now;
     m_days = forecast.days;
     m_hours = forecast.hours;
     if (forecast.zone.isValid())
         m_zone = forecast.zone;
     m_rainBefore = forecast.rainBefore;
-    m_past = forecast.past;
+    if (!forecast.past.isEmpty()) {
+        m_past = forecast.past;
+    } else if (!m_days.isEmpty()) {
+        // This source doesn't tell of days gone by, so those seen here are kept.
+        remember(before, m_days.first().toMap()["date"].toDouble());
+    }
 }
 
 void Weather::saveOptions() const {
@@ -591,7 +606,7 @@ void Weather::requestSource(const QString &name, const QString &key, bool testin
 void Weather::moveTo(const QString &name) {
     if (name == m_source)
         return;
-    m_tests[m_source].retry = m_forecastRetry;
+    m_tests[m_source].retry.join(m_forecastRetry);
     m_forecastRetry = {};
     m_source = name;
 }

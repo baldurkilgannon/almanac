@@ -140,6 +140,7 @@ private:
     void askForecast(bool asked);
     void askClimate();
     void advance();
+    void remember(const QVariantList &days, double today);
     void moveTo(const QString &name);
     void ask(Retry &retry, QString &problem, const QUrl &url, qint64 limit, const std::function<bool(const QByteArray &)> &read, bool last = true);
     void clearData();

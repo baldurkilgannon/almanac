@@ -37,6 +37,13 @@ public:
         failures = qMin(3, failures + 1);
     }
 
+    // The longer of two waits for the same service.
+    void join(const Retry &other) {
+        failures = qMax(failures, other.failures);
+        if (other.deadline.remainingTime() > deadline.remainingTime())
+            deadline = other.deadline, limited = other.limited;
+    }
+
 private:
     int failures = 0;
     bool limited = false;
