@@ -1,5 +1,7 @@
 #include "journal.h"
 
+#include "jsonfile.h"
+
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -97,6 +99,17 @@ bool Journal::load() {
     return true;
 }
 
+// What is on disk now, before changing it.
+bool Journal::begin(const QLockFile *lock) {
+    const bool ok = load() && lock;
+    if (!ok) {
+        if (m_problem.isEmpty())
+            m_problem = "save";
+        emit changed();
+    }
+    return ok;
+}
+
 bool Journal::save() {
     std::stable_sort(m_entries.begin(), m_entries.end(), [](const QVariant &a, const QVariant &b) {
         const auto when = [](const QVariant &e) { return e.toMap()["date"].toString() + e.toMap()["time"].toString(); };
@@ -132,10 +145,9 @@ QString Journal::write(const QVariantMap &raw) {
     const QString now = QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm");
     if (entry["date"].toString() > now.left(10) || (entry["date"].toString() == now.left(10) && entry["time"].toString() > now.mid(11)))
         return "future";
-    if (!load()) {
-        emit changed();
+    const auto lock = hold(m_paths.file);
+    if (!begin(lock.get()))
         return m_problem;
-    }
     const auto old = std::find_if(m_entries.begin(), m_entries.end(), [&](const QVariant &e) { return e.toMap()["id"] == entry["id"]; });
     if (!entry["id"].toString().isEmpty() && old != m_entries.end()) {
         *old = entry;
@@ -153,10 +165,9 @@ QString Journal::keep(const QVariantMap &raw) {
     QVariantMap plant = plantFrom(raw, &wrong);
     if (!wrong.isEmpty())
         return wrong;
-    if (!load()) {
-        emit changed();
+    const auto lock = hold(m_paths.file);
+    if (!begin(lock.get()))
         return m_problem;
-    }
     for (QVariant &old : m_plants)
         if (const auto was = old.toMap(); !plant["id"].toString().isEmpty() && was["id"] == plant["id"]) {
             // Its waterings are only changed by watering.
@@ -172,10 +183,9 @@ QString Journal::keep(const QVariantMap &raw) {
 }
 
 void Journal::remove(const QString &id) {
-    if (!load()) {
-        emit changed();
+    const auto lock = hold(m_paths.file);
+    if (!begin(lock.get()))
         return;
-    }
     const auto is = [&](const QVariant &one) { return one.toMap()["id"] == id; };
     m_entries.removeIf(is);
     m_plants.removeIf(is);
@@ -183,10 +193,9 @@ void Journal::remove(const QString &id) {
 }
 
 template <typename Change> void Journal::change(const QString &id, Change change) {
-    if (!load()) {
-        emit changed();
+    const auto lock = hold(m_paths.file);
+    if (!begin(lock.get()))
         return;
-    }
     for (QVariant &one : m_plants)
         if (QVariantMap plant = one.toMap(); plant["id"] == id) {
             change(plant);

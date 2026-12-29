@@ -6,6 +6,8 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+class QLockFile;
+
 // What the user saw and when, and the plants they look after. Both are in one file
 // that is theirs, never sent anywhere. Every change reads it again first, so two
 // windows don't undo each other, and one that can't be read is left alone.
@@ -68,13 +70,14 @@ public:
     // The words of today's notification, empty if nothing wants water.
     QString message(const QVariantList &weather, const QDate &today) const;
     // "6:30 pm" and the like as HH:mm; null if it is no time.
-    static QString readTime(const QString &text);
+    Q_INVOKABLE static QString readTime(const QString &text);
 
 signals:
     void changed();
 
 private:
     bool load();
+    bool begin(const QLockFile *lock);
     bool save();
     void run(const QString &commands, bool on);
     template <typename Change> void change(const QString &id, Change change);

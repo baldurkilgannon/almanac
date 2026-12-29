@@ -22,7 +22,8 @@ ColumnLayout {
         time: qsTr("Enter the time as hours and minutes, like 14:30, or leave it empty."),
         place: qsTr("Pick a town from the list. A larger town nearby works too."),
         zone: qsTr("That time didn't exist there, probably because the clocks changed. Try an hour later."),
-        disk: qsTr("It couldn't be saved. Is the disk full?")
+        disk: qsTr("It couldn't be saved. Is the disk full?"),
+        broken: qsTr("Your saved charts can't be read, so nothing is changed in them.")
     })
     signal saved(string id)
     signal cancelled()

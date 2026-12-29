@@ -62,11 +62,11 @@ Flickable {
     }
     function submit() {
         const entry = { id: editing.id || "", kind: kind.value, name: name.text, group: kind.value === "animal" ? groupOf(name.text) || editing.group || "" : "", date: date.text, time: time.text, place: place.text, note: note.text }
-        // The weather of the hour goes along, if it was today and is known.
-        const when = /^\d{4}-\d\d-\d\d$/.test(entry.date) && entry.date === Qt.formatDate(new Date(), "yyyy-MM-dd") ? Date.now() : 0
-        const hour = when && weather.place.name && !editing.id ? weather.hours.find(h => h.time === weather.townHour(when)) : null
-        if (hour) { entry.temperature = hour.temperature; if (hour.code !== undefined) entry.code = hour.code }
-        if (editing.id && editing.date === entry.date) for (const key of ["temperature", "code"]) if (editing[key] !== undefined) entry[key] = editing[key]
+        // The weather of that hour goes along if it is known; what is there stays while the moment does.
+        const at = journal.readTime(entry.time), known = /^\d{4}-\d\d-\d\d$/.test(entry.date) && at ? weather.townHour(moment({ date: entry.date, time: at })) : 0
+        const was = editing.id && editing.date === entry.date && editing.time === at
+        const hour = was ? editing : weather.place.name && known ? weather.hours.find(h => h.time === known) : null
+        if (hour) for (const key of ["temperature", "code"]) if (hour[key] !== undefined) entry[key] = hour[key]
         wrong = journal.write(entry)
         if (wrong === "") finish()
     }

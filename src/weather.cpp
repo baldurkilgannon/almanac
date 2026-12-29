@@ -22,14 +22,20 @@
 
 namespace {
 
+// Qt takes an empty name for the computer's own zone.
+QTimeZone zoneNamed(const QString &name) { return name.isEmpty() ? QTimeZone() : QTimeZone(name.toUtf8()); }
+
 QVariantMap validPlace(const QJsonObject &raw) {
     const double latitude = raw.value("latitude").toDouble(999), longitude = raw.value("longitude").toDouble(999);
     const QString name = raw.value("name").toString().simplified().left(100);
     if (name.isEmpty() || qAbs(latitude) > 90 || qAbs(longitude) > 180)
         return {};
-    return {{"name", name}, {"region", raw.value("region").toString().simplified().left(100)},
-            {"country", raw.value("country").toString().left(2).toUpper()},
-            {"latitude", latitude}, {"longitude", longitude}};
+    QVariantMap place{{"name", name}, {"region", raw.value("region").toString().simplified().left(100)},
+                      {"country", raw.value("country").toString().left(2).toUpper()},
+                      {"latitude", latitude}, {"longitude", longitude}};
+    if (const QString zone = raw.value("zone").toString(); zoneNamed(zone).isValid())
+        place["zone"] = zone;
+    return place;
 }
 
 // The value that `share` of the sorted list is at or below.
@@ -61,6 +67,7 @@ Weather::Weather(const Paths &paths, QObject *parent) : QObject(parent), m_paths
 void Weather::load() {
     const QJsonObject saved = readObject(m_paths.settings);
     m_place = validPlace(saved);
+    m_zone = zoneNamed(m_place.value("zone").toString());
     m_imperial = saved.value("imperial").toBool();
     const auto options = readObject(m_paths.settings + ".options");
     const auto name = options["source"].toString();
@@ -84,7 +91,8 @@ void Weather::load() {
             return;
         accept(old);
     } else {
-        m_zone = QTimeZone(cache["zone"].toString().toUtf8());
+        if (const QTimeZone zone = zoneNamed(cache["zone"].toString()); zone.isValid())
+            m_zone = zone;
         m_days = cache["days"].toArray().toVariantList();
         m_hours = cache["hours"].toArray().toVariantList();
         m_now = cache["now"].toObject().toVariantMap();
@@ -121,7 +129,8 @@ QVariantMap Weather::omarchyPlace() const { return validPlace(readObject(m_paths
 
 void Weather::clearData() {
     ++m_round;
-    m_zone = {};
+    // The town's own, so its sun and moon are right before any forecast is.
+    m_zone = zoneNamed(m_place.value("zone").toString());
     if (m_sharing) QFile::remove(m_paths.state + "/weather.json");
     m_radar.setPlace(m_place);
     m_now.clear();
@@ -217,6 +226,7 @@ void Weather::search(const QString &text) {
                     region << part;
             raw["region"] = region.join(", ");
             raw["country"] = raw.value("country_code");
+            raw["zone"] = raw.value("timezone");
             if (const QVariantMap place = validPlace(raw); !place.isEmpty() && m_found.size() < 6)
                 m_found << place;
         }
@@ -231,11 +241,42 @@ void Weather::setForeground(bool active) {
         refresh();
 }
 
+bool Weather::zoned() const { return m_zone.isValid() || m_now.contains("offset"); }
+
+// At the town's midnight today becomes the week before, though the forecast is still fresh.
+void Weather::advance() {
+    if (!zoned())
+        return;
+    const double today = std::floor(wall(QDateTime::currentMSecsSinceEpoch()) / 86400000) * 86400000;
+    const auto old = [&](const QVariant &day) { return day.toMap()["date"].toDouble() < today; };
+    // One that has run out altogether stays as it is, for its age to be seen.
+    if (m_days.isEmpty() || !old(m_days.first()) || old(m_days.last()))
+        return;
+    while (old(m_days.first())) {
+        const QVariantMap day = m_days.takeFirst().toMap();
+        if (m_past.size() < 7)
+            continue;
+        QVariantMap gone{{"date", day["date"]}, {"rain", day["rain"].toDouble()}};
+        if (day.contains("high"))
+            gone["high"] = day["high"];
+        m_past.removeFirst();
+        m_past << gone;
+    }
+    if (m_past.size() == 7) {
+        m_rainBefore = 0;
+        for (const QVariant &day : std::as_const(m_past))
+            m_rainBefore += day.toMap()["rain"].toDouble();
+    }
+    emit changed();
+}
+
 void Weather::refresh(bool evenIfFresh) {
+    advance();
     if (!m_foreground || m_place.isEmpty() || busy())
         return;
     const double age = QDateTime::currentMSecsSinceEpoch() - m_updated;
-    if (m_forecastRetry.ready() && ((evenIfFresh && m_archiveProblem.isEmpty()) || age >= 3600000 || age < 0))
+    const auto told = [](const Retry &retry) { return !retry.ready() && retry.told(); };
+    if (m_forecastRetry.ready() && !told(m_tests[m_source].retry) && ((evenIfFresh && m_archiveProblem.isEmpty()) || age >= 3600000 || age < 0))
         askForecast(evenIfFresh || m_updated == 0);
     // Estimates from before the months were kept are asked for once more.
     if (!m_climate.contains("warmth") && m_archiveRetry.ready())
@@ -414,7 +455,8 @@ void Weather::accept(const Forecast &forecast) {
     m_now = forecast.now;
     m_days = forecast.days;
     m_hours = forecast.hours;
-    m_zone = forecast.zone;
+    if (forecast.zone.isValid())
+        m_zone = forecast.zone;
     m_rainBefore = forecast.rainBefore;
     m_past = forecast.past;
 }
@@ -464,7 +506,8 @@ void Weather::useSource(const QString &name, const QString &key) {
     if (name == "NWS" && !key.isEmpty()) return;
     // A mistyped key can be put right at once, unless the service said to wait.
     auto &test = m_tests[name];
-    if (!test.retry.ready() && (test.retry.told() || test.key == key)) {
+    const bool limited = name == m_source && !m_forecastRetry.ready() && m_forecastRetry.told();
+    if (limited || (!test.retry.ready() && (test.retry.told() || test.key == key))) {
         notify(tr("That source didn't answer. Wait a while before testing it again."));
         return;
     }
@@ -527,7 +570,7 @@ void Weather::requestSource(const QString &name, const QString &key, bool testin
         Forecast forecast;
         if (!Provider::find(name)->decode(root, forecast)) return false;
         accept(forecast);
-        m_source = name;
+        moveTo(name);
         m_updated = QDateTime::currentMSecsSinceEpoch();
         if (testing) {
             m_key = key;
@@ -542,6 +585,15 @@ void Weather::requestSource(const QString &name, const QString &key, bool testin
         publish();
         return true;
     }, name != "NWS");
+}
+
+// The wait of the source left behind stays with it.
+void Weather::moveTo(const QString &name) {
+    if (name == m_source)
+        return;
+    m_tests[m_source].retry = m_forecastRetry;
+    m_forecastRetry = {};
+    m_source = name;
 }
 
 void Weather::national(const QJsonObject &point, bool testing) {
@@ -561,7 +613,7 @@ void Weather::national(const QJsonObject &point, bool testing) {
             if (!Provider::find("NWS")->decode({{"timeZone", point["timeZone"]}, {"forecast", daily}, {"forecastHourly", hours}}, forecast))
                 return false;
             accept(forecast);
-            m_source = "NWS";
+            moveTo("NWS");
             m_key.clear();
             m_keyed = m_temporaryKey = false;
             m_updated = QDateTime::currentMSecsSinceEpoch();

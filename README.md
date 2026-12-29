@@ -182,7 +182,7 @@ out: `deck.json`, a back, and 78 pictures in `cards`.
     bin/test-asan
     cmake --install build --prefix ~/.local
 
-Needs CMake and Qt 6. The tests also need `jq`. `bin/test-asan` runs the same tests
+Needs CMake and Qt 6.6 or later. The tests also need `jq`. `bin/test-asan` runs the same tests
 with memory checks, in `build/asan`. Installing also puts the cards, towns and themes in
 `share/almanac`. Reminders need systemd and `notify-send`; saving a weather key needs
 `secret-tool`. Without them the rest works. On Omarchy the bar is set with

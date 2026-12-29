@@ -68,12 +68,12 @@ ColumnLayout {
             objectName: "addSeason"
             text: qsTr("Add")
             onClicked: {
-                wrong.visible = !outdoors.add(name.text, from.text, to.text, root.fishing)
-                if (wrong.visible) return
+                wrong.what = outdoors.add(name.text, from.text, to.text, root.fishing)
+                if (wrong.what !== "") return
                 for (const field of [name, from, to]) { field.clear(); field.focus = false }
             }
         }
     }
     Text_ { opacity: 0.6; font.pixelSize: 12; text: qsTr("Dates like %1.").arg("2027-04-01") }
-    Text_ { id: wrong; objectName: "seasonWrong"; visible: false; color: theme.colors.red || theme.foreground; text: qsTr("Enter a name and two dates, at most a year apart.") }
+    Text_ { id: wrong; property string what; objectName: "seasonWrong"; visible: what !== ""; color: theme.colors.red || theme.foreground; text: what === "wrong" ? qsTr("Enter a name and two dates, at most a year apart.") : what === "full" ? qsTr("There is room for 60 seasons. Remove an old one first.") : qsTr("It couldn't be saved.") }
 }

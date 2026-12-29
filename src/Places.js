@@ -26,7 +26,7 @@ function find(table, name, areas, whole, limit) {
     var c = table.text.slice(at + 1, end === -1 ? undefined : end).split("\t")
     if (c.length < 9 || (!whole && c[0] === name)) continue
     var fits = areas.every(function(area) {
-      return c[4] === area || c[5].toLowerCase() === area || ((area === "usa" || area === "united states") && c[5] === "US")
+      return c[4].toLowerCase() === area || c[5].toLowerCase() === area || ((area === "usa" || area === "united states") && c[5] === "US")
         || (area.length > 2 && (plain(c[3]).indexOf(area) === 0 || plain(c[2]).indexOf(area) === 0))
     })
     if (!fits) continue

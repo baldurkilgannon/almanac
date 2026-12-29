@@ -38,8 +38,13 @@ Outdoors::Paths Outdoors::userPaths() {
             onOmarchy() ? qEnvironmentVariable("XDG_RUNTIME_DIR", QDir::tempPath()) + "/omarchy-reminders" : QString()};
 }
 
-Outdoors::Outdoors(const Paths &paths, QObject *parent) : QObject(parent), m_paths(paths) {
-    const auto saved = readObject(m_paths.file);
+Outdoors::Outdoors(const Paths &paths, QObject *parent) : QObject(parent), m_paths(paths) { load(); }
+
+bool Outdoors::load() {
+    QJsonObject saved;
+    if (!readSafely(m_paths.file, saved))
+        return false;
+    m_seasons.clear();
     m_late = saved["late"].toBool(true);
     for (const auto &value : saved["seasons"].toArray()) {
         const auto row = value.toObject();
@@ -47,37 +52,55 @@ Outdoors::Outdoors(const Paths &paths, QObject *parent) : QObject(parent), m_pat
             m_seasons << valid;
     }
     sort(m_seasons);
+    return true;
 }
 
-void Outdoors::save() const {
-    writeObject(m_paths.file, {{"late", m_late}, {"seasons", QJsonArray::fromVariantList(m_seasons)}});
+// Changes what is on disk now, as another window may have saved since. False, with
+// nothing changed, if that can't be read or written.
+bool Outdoors::change(const std::function<void()> &how) {
+    const auto lock = hold(m_paths.file);
+    const auto seasons = m_seasons;
+    const bool late = m_late;
+    bool ok = lock && load();
+    if (ok) {
+        how();
+        sort(m_seasons);
+        ok = save();
+    }
+    if (!ok)
+        m_seasons = seasons, m_late = late;
+    emit changed();
+    return ok;
+}
+
+bool Outdoors::save() const {
+    return writeObject(m_paths.file, {{"late", m_late}, {"seasons", QJsonArray::fromVariantList(m_seasons)}});
 }
 
 void Outdoors::setLate(bool late) {
     if (late == m_late)
         return;
-    m_late = late;
-    save();
-    emit changed();
+    change([&] { m_late = late; });
 }
 
-bool Outdoors::add(const QString &name, const QString &from, const QString &to, bool fishing) {
+QString Outdoors::add(const QString &name, const QString &from, const QString &to, bool fishing) {
     const auto valid = season(name, from, to, fishing);
-    if (valid.isEmpty() || m_seasons.size() >= 60)
-        return false;
-    m_seasons << valid;
-    sort(m_seasons);
-    save();
-    emit changed();
-    return true;
+    if (valid.isEmpty())
+        return "wrong";
+    bool full = false;
+    const bool ok = change([&] {
+        full = m_seasons.size() >= 60;
+        if (!full)
+            m_seasons << valid;
+    });
+    return full ? "full" : ok ? "" : "save";
 }
 
 void Outdoors::remove(int index) {
     if (index < 0 || index >= m_seasons.size())
         return;
-    m_seasons.removeAt(index);
-    save();
-    emit changed();
+    const QVariant gone = m_seasons[index];
+    change([&] { m_seasons.removeOne(gone); });
 }
 
 int Outdoors::days(const QString &today, const QString &day) const { return int(date(today).daysTo(date(day))); }

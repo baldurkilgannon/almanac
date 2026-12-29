@@ -44,6 +44,8 @@ class Weather : public QObject {
     // Millimetres in the seven days before today.
     Q_PROPERTY(double rainBefore READ rainBefore NOTIFY changed)
     Q_PROPERTY(double updated READ updated NOTIFY changed)
+    // Whether the town's own clock is known.
+    Q_PROPERTY(bool zoned READ zoned NOTIFY changed)
     // The week before today, { date, high, rain }, if the source tells.
     Q_PROPERTY(QVariantList past READ past NOTIFY changed)
     // See climateFrom().
@@ -86,6 +88,7 @@ public:
     QVariantList hours() const { return m_hours; }
     double rainBefore() const { return m_rainBefore; }
     double updated() const { return m_updated; }
+    bool zoned() const;
     QVariantList past() const { return m_past; }
     QVariantMap climate() const { return m_climate; }
     bool busy() const { return m_waiting > 0; }
@@ -136,6 +139,8 @@ private:
     bool readArchive(const QByteArray &json);
     void askForecast(bool asked);
     void askClimate();
+    void advance();
+    void moveTo(const QString &name);
     void ask(Retry &retry, QString &problem, const QUrl &url, qint64 limit, const std::function<bool(const QByteArray &)> &read, bool last = true);
     void clearData();
 

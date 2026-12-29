@@ -8,7 +8,7 @@ QtObject {
 
     property real now: 0
     property int ahead: 0
-    readonly property bool placed: !!weather.place.name
+    readonly property bool placed: !!weather.place.name && weather.zoned
     readonly property real wall: weather.days, placed ? weather.wall(now) : 0
     readonly property real midnight: Math.floor(wall / 86400000) * 86400000 + ahead * 86400000
     readonly property var sun: weather.days, placed && now > 0 ? at(midnight) : ({ start: 0, rise: 0, set: 0, feeding: [], rating: 1 })
@@ -16,7 +16,7 @@ QtObject {
     readonly property bool usual: sun.rise > 0 && sun.set > sun.rise
 
     function at(midnight) {
-        const day = Day.day(weather.real(midnight), weather.place), local = { start: midnight }
+        const day = Day.day(weather.real(midnight), weather.place, weather.real(midnight + 86400000)), local = { start: midnight }
         for (const key of Object.keys(day)) if (key !== "start") local[key] = day[key] > 0 ? weather.wall(day[key]) : 0
         local.feeding = Day.feeding(day).map(f => Object.assign({}, f, { at: weather.wall(f.at), from: weather.wall(f.from), to: weather.wall(f.to) }))
         local.phase = Moon.phase(day.start + 43200000)

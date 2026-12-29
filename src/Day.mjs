@@ -5,17 +5,17 @@ import { Body, Equator, Horizon, Observer, SearchAltitude, SearchHourAngle, Sear
 
 const HOUR = 3600000, DAY = 86400000
 
-// The day that starts at `start`, the place's own midnight.
-export function day(start, place) {
-    const seer = new Observer(place.latitude, place.longitude, 0), from = new Date(start)
-    const time = found => found && found.date.getTime() < start + DAY ? found.date.getTime() : 0
+// The day from `start` to `end`, the place's own midnights: 23 or 25 hours when the clocks change.
+export function day(start, place, end = start + DAY) {
+    const seer = new Observer(place.latitude, place.longitude, 0), from = new Date(start), long = (end - start) / DAY
+    const time = found => found && found.date.getTime() < end ? found.date.getTime() : 0
     const over = (body, angle) => time(SearchHourAngle(body, seer, angle, from).time)
     return {
         start,
-        dawn: time(SearchAltitude(Body.Sun, seer, 1, from, 1, -6)), rise: time(SearchRiseSet(Body.Sun, seer, 1, from, 1)),
+        dawn: time(SearchAltitude(Body.Sun, seer, 1, from, long, -6)), rise: time(SearchRiseSet(Body.Sun, seer, 1, from, long)),
         noon: over(Body.Sun, 0),
-        set: time(SearchRiseSet(Body.Sun, seer, -1, from, 1)), dusk: time(SearchAltitude(Body.Sun, seer, -1, from, 1, -6)),
-        moonrise: time(SearchRiseSet(Body.Moon, seer, 1, from, 1)), moonset: time(SearchRiseSet(Body.Moon, seer, -1, from, 1)),
+        set: time(SearchRiseSet(Body.Sun, seer, -1, from, long)), dusk: time(SearchAltitude(Body.Sun, seer, -1, from, long, -6)),
+        moonrise: time(SearchRiseSet(Body.Moon, seer, 1, from, long)), moonset: time(SearchRiseSet(Body.Moon, seer, -1, from, long)),
         over: over(Body.Moon, 0), under: over(Body.Moon, 12)
     }
 }

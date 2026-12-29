@@ -1,5 +1,7 @@
 #include "charts.h"
 
+#include "jsonfile.h"
+
 #include "desktop.h"
 
 #include <QCalendar>
@@ -111,7 +113,9 @@ void Charts::reload() {
             m_watcher.addPath(path);
 
     QVariantList others;
-    const QJsonArray saved = QJsonDocument::fromJson(readFile(m_paths.people, 5000000)).object().value("people").toArray();
+    QJsonObject file;
+    m_broken = !readSafely(m_paths.people, file);
+    const QJsonArray saved = file.value("people").toArray();
     for (const QJsonValue &value : saved)
         if (const QVariantMap person = readPerson(value.toObject(), false); !person.isEmpty() && !person.value("id").toString().isEmpty())
             others << person;
@@ -211,6 +215,13 @@ QVariantMap Charts::save(const QVariantMap &person) {
         entry["sunSign"] = person.value("sunSign").toString();
         written = write(m_paths.birth, QJsonDocument(QJsonObject::fromVariantMap(entry)).toJson());
     } else {
+        // Somebody added in another window since is kept.
+        const auto lock = hold(m_paths.people);
+        reload();
+        if (m_broken)
+            return {{"problem", "broken"}};
+        if (!lock)
+            return {{"problem", "disk"}};
         entry["id"] = id.isEmpty() ? QUuid::createUuid().toString(QUuid::WithoutBraces) : id;
         entry["name"] = name;
         QVariantList others;
@@ -230,6 +241,10 @@ QVariantMap Charts::save(const QVariantMap &person) {
 }
 
 bool Charts::remove(const QString &id) {
+    const auto lock = hold(m_paths.people);
+    reload();
+    if (!lock || m_broken)
+        return false;
     QVariantList others;
     for (const QVariant &value : std::as_const(m_people))
         if (const QVariantMap person = value.toMap(); !person.value("you").toBool() && person.value("id") != id)
@@ -370,6 +385,10 @@ void Charts::add(const QString &id) {
         // Children of the famous are in there too, and are left alone.
         if (date.addYears(18) > QDate::currentDate())
             return settle("young");
+        const auto lock = hold(m_paths.people);
+        reload();
+        if (!lock || m_broken)
+            return settle("disk");
         QVariantList others;
         for (const QVariant &value : std::as_const(m_people))
             if (!value.toMap().value("you").toBool() && value.toMap().value("id") != id)

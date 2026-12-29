@@ -83,6 +83,8 @@ private:
 
     Paths m_paths;
     QVariantList m_people;
+    // The file of the others is there but can't be read.
+    bool m_broken = false;
     QVariantMap m_words;
     QVariantList m_found;
     QString m_trouble;

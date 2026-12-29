@@ -836,6 +836,132 @@ private slots:
         QCOMPARE(capped.days().size(), 7);
     }
 
+    void limitsHoldForTestsToo() {
+        QTemporaryDir dir;
+        FakeWeather service;
+        Weather weather(service.paths(dir.path()));
+        weather.choose({{"name", "Testby"}, {"latitude", 55}, {"longitude", 11}});
+        QTRY_VERIFY(!weather.busy());
+        // The forecast in use is told to wait: testing the same source waits as well.
+        service.status = "429 Too Many Requests\r\nRetry-After: 900";
+        weather.refresh(true);
+        QTRY_VERIFY(!weather.busy());
+        const auto sent = service.asked.size();
+        weather.useSource("Open-Meteo");
+        QVERIFY(!weather.busy());
+        QCOMPARE(service.asked.size(), sent);
+        // Another source isn't held up by it, and going on with it isn't either.
+        service.status = "200 OK";
+        weather.useSource("Pirate Weather", "three");
+        QTRY_COMPARE(weather.source(), QString("Pirate Weather"));
+        QTRY_VERIFY(!weather.busy());
+        const auto then = service.asked.size();
+        weather.refresh(true);
+        QTRY_VERIFY(service.asked.size() > then);
+        QTRY_VERIFY(!weather.busy());
+        // Back to the first, which still has to wait.
+        const auto last = service.asked.size();
+        weather.useSource("Open-Meteo");
+        QVERIFY(!weather.busy());
+        QCOMPARE(service.asked.size(), last);
+    }
+
+    void midnightMovesTheDaysOn() {
+        QTemporaryDir dir;
+        FakeWeather service;
+        const auto paths = service.paths(dir.path());
+        QDir().mkpath(QFileInfo(paths.settings).path());
+        QDir().mkpath(QFileInfo(paths.cache).path());
+        QVERIFY(write(paths.settings, R"({"name":"Testby","latitude":1,"longitude":2,"zone":"Asia/Tokyo"})"));
+        const auto now = QDateTime::currentDateTimeUtc();
+        const QDate today = now.toTimeZone(QTimeZone("Asia/Tokyo")).date();
+        const auto days = [&](int from, int to, double rain) {
+            QJsonArray list;
+            for (int i = from; i <= to; ++i)
+                list << QJsonObject{{"date", double(today.addDays(i).startOfDay(QTimeZone::UTC).toMSecsSinceEpoch())}, {"high", 20}, {"rain", rain}};
+            return list;
+        };
+        const auto cache = [&](int from, int to) {
+            return QJsonDocument(QJsonObject{{"latitude", 1}, {"longitude", 2}, {"zone", "Asia/Tokyo"}, {"source", "Open-Meteo"}, {"updated", double(now.toMSecsSinceEpoch())}, {"before", 7},
+                {"days", days(from, to, 5)}, {"past", days(from - 7, from - 1, 1)}, {"hours", QJsonArray{QJsonObject{{"time", 1}}}}, {"climate", QJsonObject{{"years", 20}, {"zone", "8a"}, {"warmth", QJsonArray()}}}}).toJson();
+        };
+        QVERIFY(write(paths.cache, cache(-1, 5)));
+        Weather weather(paths);
+        QCOMPARE(weather.days().size(), 7);
+        weather.setForeground(true);
+        QCOMPARE(weather.days().size(), 6);
+        QCOMPARE(weather.days().first().toMap()["date"].toDouble(), double(today.startOfDay(QTimeZone::UTC).toMSecsSinceEpoch()));
+        QCOMPARE(weather.past().size(), 7);
+        QCOMPARE(weather.rainBefore(), 11.0);
+        // One that has run out stays, with its age.
+        QVERIFY(write(paths.cache, cache(-9, -3)));
+        Weather old(paths);
+        old.setForeground(true);
+        QCOMPARE(old.days().size(), 7);
+        // The town's clock is known before any forecast is.
+        QFile::remove(paths.cache);
+        Weather fresh(paths);
+        QVERIFY(fresh.zoned());
+        QCOMPARE(fresh.wall(0), 9 * 3600000.0);
+        QCOMPARE(fresh.townHour(0), 9 * 3600000.0);
+        QVERIFY(write(paths.settings, R"({"name":"Testby","latitude":1,"longitude":2,"zone":"Moon/Base"})"));
+        QVERIFY(!Weather(paths).zoned());
+    }
+
+    void windowsKeepEachOthersChanges() {
+        QTemporaryDir dir;
+        const Outdoors::Paths paths{dir.path() + "/seasons.json", "true", dir.path() + "/reminders"};
+        Outdoors one(paths), two(paths);
+        QCOMPARE(one.add("Deer", "2026-10-01", "2026-11-01", false), QString());
+        QCOMPARE(two.add("Trout", "2026-04-01", "2026-09-30", true), QString());
+        one.setLate(false);
+        QCOMPARE(one.seasons().size(), 2);
+        one.remove(0);
+        Outdoors again(paths);
+        QCOMPARE(again.seasons().size(), 1);
+        QCOMPARE(again.seasons()[0].toMap()["name"].toString(), QString("Deer"));
+        QVERIFY(!again.late());
+        // A damaged file, or nowhere to write: it says so and shows nothing that isn't kept.
+        QVERIFY(write(paths.file, "{\"seasons\": ["));
+        QCOMPARE(one.add("Elk", "2026-10-01", "2026-11-01", false), QString("save"));
+        QCOMPARE(one.seasons().size(), 1);
+        QFile file(paths.file);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), QByteArray("{\"seasons\": ["));
+        QVERIFY(write(dir.path() + "/flat", "x"));
+        Outdoors nowhere({dir.path() + "/flat/seasons.json", "true", {}});
+        QCOMPARE(nowhere.add("Elk", "2026-10-01", "2026-11-01", false), QString("save"));
+        QVERIFY(nowhere.seasons().isEmpty());
+
+        const Charts::Paths people{dir.path() + "/birth.json", dir.path() + "/people.json", dir.path()};
+        const QVariantMap place{{"name", "Testby"}, {"latitude", 55.0}, {"longitude", 11.0}, {"zone", "Europe/Copenhagen"}};
+        const auto person = [&](const char *name) { return QVariantMap{{"id", ""}, {"name", name}, {"date", "1990-05-01"}, {"time", ""}, {"place", place}}; };
+        Charts here(people), there(people);
+        QVERIFY(!here.save(person("Anna")).contains("problem"));
+        QVERIFY(!there.save(person("Bo")).contains("problem"));
+        QCOMPARE(there.people().size(), 2);
+        const QByteArray damaged = "{\"people\": [{";
+        QVERIFY(write(people.people, damaged));
+        QCOMPARE(here.save(person("Cleo"))["problem"].toString(), QString("broken"));
+        QVERIFY(!here.remove("x"));
+        QFile kept(people.people);
+        QVERIFY(kept.open(QIODevice::ReadOnly));
+        QCOMPARE(kept.readAll(), damaged);
+    }
+
+    void townsAreFoundByStateCode() {
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData("import QtQml\nimport 'qrc:/Places.js' as Places\nQtObject { function count(area) { return Places.find({ text: '\\nnewtown\\tNewtown\\t\\tOhio\\tOH\\tUS\\t39.1\\t-84.4\\t0\\n', zones: ['America/New_York'] }, 'newtown', [area], true, 5).length } }", {});
+        QScopedPointer<QObject> object(component.create());
+        QVERIFY2(object, qPrintable(component.errorString()));
+        for (const auto &[area, count] : {std::pair("oh", 1), std::pair("ohio", 1), std::pair("us", 1), std::pair("tx", 0)}) {
+            QVariant said;
+            QMetaObject::invokeMethod(object.data(), "count", Q_RETURN_ARG(QVariant, said), Q_ARG(QVariant, area));
+            QCOMPARE(said.toInt(), count);
+        }
+    }
+
     void limitedSourceWaits() {
         QTemporaryDir dir;
         FakeWeather service;
@@ -1235,9 +1361,9 @@ private slots:
         {
             Outdoors outdoors(paths);
             QVERIFY(outdoors.late());
-            QVERIFY(!outdoors.add("", "2027-01-01", "2027-02-01", false) && !outdoors.add("Deer", "2027-02-01", "2027-01-01", false));
-            QVERIFY(!outdoors.add("Deer", "2027-02-30", "2027-03-01", false) && !outdoors.add("Deer", "2027-01-01", "2029-01-01", false));
-            QVERIFY(outdoors.add("Deer, bow", "2026-10-01", "2027-01-15", false) && outdoors.add("Trout", "2026-04-01", "2026-09-30", true));
+            QVERIFY(outdoors.add("", "2027-01-01", "2027-02-01", false) == "wrong" && outdoors.add("Deer", "2027-02-01", "2027-01-01", false) == "wrong");
+            QVERIFY(outdoors.add("Deer", "2027-02-30", "2027-03-01", false) == "wrong" && outdoors.add("Deer", "2027-01-01", "2029-01-01", false) == "wrong");
+            QVERIFY(outdoors.add("Deer, bow", "2026-10-01", "2027-01-15", false).isEmpty() && outdoors.add("Trout", "2026-04-01", "2026-09-30", true).isEmpty());
             outdoors.setLate(false);
             QCOMPARE(outdoors.days("2026-12-28", "2027-01-15"), 18);
             QCOMPARE(outdoors.days("2026-12-28", "2026-12-28"), 0);
@@ -1278,6 +1404,22 @@ private slots:
         script.write(R"(
 import * as Day from 'qrc:/Day.mjs'
 const HOUR = 3600000, near = (ms, hour, minute) => Math.abs(ms - Date.UTC(2026, 5, 21, hour, minute)) < 2.5 * 60000
+export function changes() {
+    // New York, autumn 2026: the day the clocks go back has an hour more, in spring one less.
+    const place = { latitude: 40.7, longitude: -74 }
+    for (const [start, hours] of [[Date.UTC(2026, 10, 1, 4), 25], [Date.UTC(2026, 2, 8, 5), 23]]) {
+        const end = start + hours * HOUR
+        // Move the place round the world until the moon rises in the hour that differs.
+        let found = false
+        for (let longitude = -180; longitude < 180; longitude += 2) {
+            const there = { latitude: 40.7, longitude }, d = Day.day(start, there, end), plain = Day.day(start, there)
+            if (d.moonrise >= end || (d.moonrise > 0 && d.moonrise < start)) return "outside"
+            if (hours === 25 ? d.moonrise >= start + 24 * HOUR && !plain.moonrise : !d.moonrise && plain.moonrise >= end) found = true
+        }
+        if (!found) return "hour " + hours
+    }
+    return ""
+}
 export function sun() {
     // Greenwich at midsummer: up at 3:43 and down at 20:21, by the almanacs.
     const d = Day.day(Date.UTC(2026, 5, 21), { latitude: 51.48, longitude: 0 })
@@ -1297,6 +1439,7 @@ export function sun() {
         const auto days = engine.importModule(dir.path() + "/Check.mjs");
         QVERIFY2(!days.isError(), qPrintable(days.toString()));
         QCOMPARE(days.property("sun").call().toString(), QString());
+        QCOMPARE(days.property("changes").call().toString(), QString());
 
         QQmlComponent component(&engine);
         component.setData(R"(import QtQml
@@ -2492,7 +2635,17 @@ QtObject { function check() {
         click("saveEntry");
         QTRY_COMPARE(journal.entries().size(), 1);
         QCOMPARE(journal.entries()[0].toMap()["place"].toString(), QString("Testby"));
-        QVERIFY(journal.entries()[0].toMap().contains("temperature"));
+        QCOMPARE(journal.entries()[0].toMap()["temperature"].toInt(), journal.entries()[0].toMap()["time"].toString().left(2).toInt());
+        // The weather goes with the time that is given, not the time of writing.
+        for (const auto &[time, there] : {std::pair("0:10", true), std::pair("", false), std::pair("0:20", true)}) {
+            QTRY_VERIFY(item(window->contentItem(), "editEntry.0"));
+            click("editEntry.0");
+            item(window->contentItem(), "entryTime")->setProperty("text", time);
+            click("saveEntry");
+            const auto entry = journal.entries()[0].toMap();
+            QCOMPARE(entry.contains("temperature"), there);
+            QCOMPARE(entry["temperature"].toInt(), 0);
+        }
         QTRY_COMPARE(item(window->contentItem(), "entryTitle.0")->property("text").toString(), QString("Red Fox"));
         QVERIFY(item(window->contentItem(), "entryFacts.0")->property("text").toString().contains("Testby"));
         // Letters typed into the form are letters.
