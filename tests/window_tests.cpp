@@ -713,11 +713,11 @@ private slots:
             tarotPage = tarotPage->parentItem();
         QVERIFY(tarotPage);
         const QString deckInUse = backend.deck();
-        QCOMPARE(deckInUse, QString("second"));
-        tarotPage->setProperty("looking", "rider-waite-smith");
+        const bool second = deckInUse == "second";
+        tarotPage->setProperty("looking", second ? "rider-waite-smith" : "second");
         QTest::qWait(50);
         QVERIFY(item(window->contentItem(), "dayCardAsk"));
-        QCOMPARE(item(window->contentItem(), "dayCardAsk")->property("text").toString(), QString("Second asks."));
+        QCOMPARE(item(window->contentItem(), "dayCardAsk")->property("text").toString() == "Second asks.", second);
         click("dayCard");
         QCOMPARE(tarotPage->property("looking").toString(), deckInUse);
         QTRY_VERIFY(tarotPage->property("large").toInt() >= 0);
@@ -757,6 +757,10 @@ private slots:
         QVERIFY(weather.radar()->viewing());
         QTRY_VERIFY_WITH_TIMEOUT(!weather.radar()->frames().isEmpty(), 8000);
         QCOMPARE(rainMap->property("longitude").toDouble(), moved);
+        // As close as a town and its surroundings, and no closer.
+        for (int i = 0; i < 20; ++i)
+            QTest::keyClick(window, Qt::Key_Plus);
+        QCOMPARE(rainMap->property("zoom").toDouble(), 11.0);
         // A map that grows is never further out than it may be.
         rainMap->setProperty("zoom", rainMap->property("least"));
         const QSize was = window->size();

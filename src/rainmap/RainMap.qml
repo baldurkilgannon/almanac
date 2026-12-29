@@ -16,7 +16,8 @@ Item {
     readonly property bool placed: weather.place.latitude !== undefined
     readonly property real all: 256 * Math.pow(2, zoom)
     readonly property real least: Math.max(2, Math.log2(Math.max(1, height) / 256), Math.log2(Math.max(1, width) / 512))
-    readonly property real most: 9
+    // Closer than this the rain, the finest there is, is only big squares.
+    readonly property real most: 11
     readonly property bool viewing: visible && win.foreground
     // Kilometres in a pixel, in the middle of the map.
     readonly property real km: 40075.017 * Math.cos(latitude * Math.PI / 180) / all
