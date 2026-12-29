@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "Garden.js" as Garden
 
 // The days ahead side by side, and under them every hour as graphs on the same
 // scale of time. Pointing at an hour puts its numbers beside the names.
@@ -14,9 +13,9 @@ ColumnLayout {
     readonly property bool imperial: weather.imperial
     readonly property real from: days.length ? days[0].date : 0
     readonly property real to: days.length ? days[days.length - 1].date + 86400000 : 0
-    readonly property int gutter: 46
-    readonly property real wide: Math.max(1, width - gutter)
-    readonly property real column: days.length ? wide / days.length : 0
+    readonly property real column: days.length ? width / days.length : 0
+    // Millimetres in the coming week, if all of it is known.
+    readonly property real week: days.length < 7 ? NaN : days.slice(0, 7).reduce((sum, d) => sum + (d.rain === undefined ? NaN : d.rain), 0)
     readonly property real wall: weather.days, weather.wall(win.minute)
     readonly property real last: hours.length ? hours[hours.length - 1].time : 0
 
@@ -44,14 +43,12 @@ ColumnLayout {
         return list
     }
 
-    readonly property bool light: theme.light
-    readonly property color red: light ? "#e34948" : "#e66767"
-    readonly property color violet: light ? "#4a3aa7" : "#9085e9"
-    readonly property color green: light ? "#1baf7a" : "#199e70"
-    readonly property color blue: light ? "#257de0" : "#338ced"
-    readonly property color amber: light ? "#b87900" : "#d28e05"
+    // The strips' colors: the accent for what matters most in a graph, blue for
+    // water, and the text's own, fainter, for the rest.
+    readonly property color blue: "#5f9fd0"
+    readonly property color faint: Qt.alpha(theme.foreground, 0.4)
 
-    function x_(ms) { return to > from ? (ms - from) / (to - from) * wide : 0 }
+    function x_(ms) { return to > from ? (ms - from) / (to - from) * width : 0 }
     function number(value, digits) { return value.toLocaleString(Qt.locale(), "f", digits || 0) }
     function warm(celsius) { return imperial ? celsius * 9 / 5 + 32 : celsius }
     function water(mm) { return imperial ? mm / 25.4 : mm }
@@ -59,86 +56,53 @@ ColumnLayout {
     function weight(hpa) { return imperial ? hpa / 33.8639 : hpa }
     function same(value) { return value }
     function rain(mm) { return imperial ? qsTr("%1 in").arg(number(water(mm), 2)) : qsTr("%1 mm").arg(number(mm, 1)) }
+    function sum(mm) { return isFinite(mm) ? rain(mm) : "–" }
     function day(ms, format) { return translator.language ? weather.dayName(ms, format) : "" }
 
     spacing: 14
 
     RowLayout {
         Layout.fillWidth: true
-        Layout.leftMargin: root.gutter
-        spacing: 0
-        Repeater {
-            model: root.days
-            Panel {
-                id: cell
-                required property var modelData
-                required property int index
-                objectName: "day." + index
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                Layout.fillHeight: true
-                implicitHeight: facts.implicitHeight + 16
-                color: over.hovered ? theme.colors.selection : theme.background
-                edge: over.hovered ? theme.accent : Qt.alpha(theme.foreground, 0.2)
-                Accessible.role: Accessible.Button
-                Accessible.name: root.day(modelData.date, "dddd")
-                Accessible.onPressAction: dayWeather.show(index)
-                HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: dayWeather.show(cell.index) }
-                ColumnLayout {
-                    id: facts
-                    y: 8
-                    width: parent.width
-                    spacing: 4
-                    component Line: Label {
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        font.pixelSize: 12
-                    }
-                    Line { text: root.day(cell.modelData.date, "ddd"); opacity: 0.7 }
-                    Line { text: root.day(cell.modelData.date, "d"); opacity: 0.7 }
-                    PixelIcon { opacity: cell.modelData.code === undefined ? 0 : 1; Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 36; Layout.preferredHeight: 36; picture: "weather_" + Garden.picture(cell.modelData.code) }
-                    // Only where the longest of them fits.
-                    Line { visible: root.column >= 108; wrapMode: Text.Wrap; Layout.preferredHeight: 32; text: dayWeather.words(cell.modelData.code) }
-                    Line { font.pixelSize: 14; text: cell.modelData.high === undefined ? "–" : root.number(Garden.degrees(cell.modelData.high, root.imperial)) + "°" }
-                    Line {
-                        readonly property bool frost: cell.modelData.low <= 0
-                        font.pixelSize: 14
-                        text: cell.modelData.low === undefined ? "–" : root.number(Garden.degrees(cell.modelData.low, root.imperial)) + "°"
-                        color: frost ? "#5f9fd0" : theme.foreground
-                        opacity: frost ? 1 : 0.6
-                    }
-                    // Kept in place on dry days, so the columns line up.
-                    Line { text: !(cell.modelData.rain > 0) ? "" : root.column < 64 ? root.number(root.water(cell.modelData.rain), root.imperial ? 2 : 1) : root.rain(cell.modelData.rain); font.pixelSize: 11; color: "#5f9fd0"; Layout.preferredHeight: 14 }
-                }
-            }
+        spacing: 24
+        Title { text: qsTr("The days ahead, hour by hour"); small: true }
+        Label {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignRight
+            wrapMode: Text.Wrap
+            font.pixelSize: 12
+            opacity: 0.7
+            visible: isFinite(weather.rainBefore) || root.week === root.week
+            text: qsTr("Rain: last week %1, coming week %2").arg(root.sum(weather.rainBefore)).arg(root.sum(root.week))
         }
     }
+    DayStrip { Layout.fillWidth: true; days: root.days }
 
     // Which hour the numbers are of.
     Label {
         objectName: "graphHour"
         visible: root.hours.length > 1
         Layout.fillWidth: true
-        Layout.leftMargin: root.gutter
         horizontalAlignment: Text.AlignLeft
         color: theme.accent
         text: root.hour.time ? [root.day(root.hour.time, "dddd d MMMM"), root.pointed || root.hour.time !== root.thisHour ? weather.clock(root.hour.time) : qsTr("Now"), dayWeather.words(root.hour.code)].filter(s => !!s).join("  ·  ") : ""
     }
 
     // Some measures of one kind on one scale. Each of `series` is
-    // { key, name, color, kind: "line", "area" or "bar" }.
+    // { key, name, color, kind: "line", "dots", "area" or "bar" }, and those with
+    // `mark` have a value written at each day's "most", "least" or "noon".
     component Graph: ColumnLayout {
         id: graph
 
         property var series: []
-        property int tall: 96
+        property int tall: 84
         property int digits: 0
         property string unit: ""
+        // What follows a value written on the graph, where a unit is too long.
+        property string sign: ""
         property var turn: root.same
-        // The scale at least covers these, and never goes under `floor`.
+        // The scale at least covers `least`, and never goes under `floor`.
         property real floor: -Infinity
-        property real least: 0
+        property real least: 1
         property var scale: null
         property bool arrows: false
         property string extra: ""
@@ -158,25 +122,34 @@ ColumnLayout {
                 if (floor === -Infinity) low = middle - least / 2
                 high = low + least
             }
-            // Round steps, as many as the height has room for.
-            const rough = (high - low) / (graph.tall / 24), power = Math.pow(10, Math.floor(Math.log10(rough)))
-            const step = [1, 2, 5, 10].map(n => n * power).find(n => n >= rough * 0.999)
-            return { low: Math.floor(low / step + 1e-6) * step, high: Math.ceil(high / step - 1e-6) * step, step: step }
+            return { low: low, high: high }
         }
-        readonly property var ticks: {
+        // Room for a value over the highest point, and under the lowest.
+        readonly property int head: 18
+        readonly property int base: tall - (series.some(s => s.mark === "least") ? 18 : 4)
+        function y_(value) { return base - (base - head) * (value - span.low) / (span.high - span.low) }
+
+        readonly property var marks: {
             const list = []
-            for (let i = 0; known.length && i <= Math.round((span.high - span.low) / span.step) && i < 12; ++i) list.push(span.low + i * span.step)
+            for (const s of known) if (s.mark) for (const day of root.days) {
+                const own = root.hours.filter(h => h.time >= day.date && h.time < day.date + 86400000 && h[s.key] !== undefined)
+                const noon = own.find(h => h.time === day.date + 43200000)
+                if (!own.length || s.mark === "noon" && !noon) continue
+                const at = s.mark === "noon" ? noon : own.reduce((best, h) => (s.mark === "most" ? h[s.key] > best[s.key] : h[s.key] < best[s.key]) ? h : best)
+                const text = root.number(turn(at[s.key]), digits)
+                // A dry or calm day needs no nought.
+                if (s.mark === "most" && !(at[s.key] > 0) && floor === 0) continue
+                list.push({ x: root.x_(at.time), y: y_(turn(at[s.key])), text: text + sign, under: s.mark === "least", main: s.kind !== "line" || s.color === theme.accent, from: root.x_(day.date) })
+            }
             return list
         }
-        function y_(value) { return 4 + (tall - 8) * (1 - (value - span.low) / (span.high - span.low)) }
 
         visible: known.length > 0
         Layout.fillWidth: true
-        spacing: 6
+        spacing: 2
 
         Flow {
             Layout.fillWidth: true
-            Layout.leftMargin: root.gutter
             spacing: 18
             Repeater {
                 model: graph.known
@@ -185,44 +158,32 @@ ColumnLayout {
                     required property var modelData
                     readonly property var value: root.hour[modelData.key]
                     spacing: 7
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 12; height: name.modelData.kind === "line" ? 3 : 10; color: name.modelData.color }
-                    Label { font.pixelSize: 12; opacity: 0.75; text: name.modelData.name }
-                    Label { font.pixelSize: 12; text: name.value === undefined ? "–" : graph.unit.arg(root.number(graph.turn(name.value), graph.digits)) }
+                    Row {
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
+                        Repeater {
+                            model: name.modelData.kind === "dots" ? 3 : 1
+                            Rectangle { width: name.modelData.kind === "dots" ? 3 : 13; height: name.modelData.kind === "line" ? 2 : name.modelData.kind === "dots" ? 3 : 9; color: name.modelData.color }
+                        }
+                    }
+                    Label { font.pixelSize: 11; opacity: 0.7; text: name.modelData.name }
+                    Label { font.pixelSize: 11; text: name.value === undefined ? "–" : graph.unit.arg(root.number(graph.turn(name.value), graph.digits)) }
                 }
             }
-            Label { visible: text !== ""; font.pixelSize: 12; opacity: 0.75; text: graph.extra }
+            Label { visible: text !== ""; font.pixelSize: 11; opacity: 0.7; text: graph.extra }
         }
         Item {
-            id: field
             Layout.fillWidth: true
             implicitHeight: graph.tall
-            Repeater {
-                model: graph.ticks
-                Label {
-                    required property real modelData
-                    width: root.gutter - 8
-                    y: Math.max(-2, Math.min(graph.tall - height + 2, graph.y_(modelData) - height / 2))
-                    horizontalAlignment: Text.AlignRight
-                    font.pixelSize: 11
-                    opacity: 0.7
-                    text: root.number(modelData, Math.max(0, -Math.floor(Math.log10(graph.span.step) + 1e-6)))
-                }
-            }
             Canvas {
-                id: plot
-                x: root.gutter
-                width: root.wide
-                height: graph.tall
-                readonly property var ready: visible && win.foreground && [root.hours, root.nights, root.imperial, graph.known, graph.span, width, theme.foreground, theme.light, look.style]
+                anchors.fill: parent
+                readonly property var ready: visible && win.foreground && [root.hours, root.nights, root.imperial, graph.known, graph.span, width, theme.accent, theme.foreground, theme.light, look.style]
                 onReadyChanged: if (ready) requestPaint()
                 onPaint: {
-                    const ctx = getContext("2d"), pixel = look.style === "pixel", foot = graph.y_(graph.span.low), perHour = root.x_(root.from + 3600000)
+                    const ctx = getContext("2d"), pixel = look.style === "pixel", foot = graph.base, perHour = root.x_(root.from + 3600000)
                     ctx.reset()
-                    ctx.fillStyle = Qt.alpha("black", theme.light ? 0.06 : 0.2)
+                    ctx.fillStyle = Qt.alpha("black", theme.light ? 0.035 : 0.13)
                     for (const night of root.nights) ctx.fillRect(root.x_(night.from), 0, root.x_(night.to) - root.x_(night.from), height)
-                    ctx.fillStyle = Qt.alpha(theme.foreground, 0.12)
-                    for (const tick of graph.ticks) ctx.fillRect(0, Math.round(graph.y_(tick)), width, 1)
-                    for (const day of root.days) ctx.fillRect(Math.round(root.x_(day.date)), 0, 1, height)
                     for (const s of graph.known) {
                         // Unbroken runs of hours, so a gap in what is known stays one.
                         const runs = []
@@ -249,31 +210,34 @@ ColumnLayout {
                                 for (const p of run) ctx.lineTo(p.x, p.y)
                                 ctx.lineTo(run[run.length - 1].x, foot)
                                 ctx.fill()
-                                ctx.fillStyle = s.color
+                                continue
                             }
-                            if (!pixel) {
-                                ctx.lineWidth = s.kind === "area" ? 1 : 2
+                            const last = run[run.length - 1].x
+                            if (!pixel && s.kind === "line") {
+                                ctx.lineWidth = 2
                                 ctx.lineJoin = "round"
                                 ctx.beginPath()
                                 run.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))
                                 ctx.stroke()
                                 continue
                             }
-                            // Squares of two, joined where the line is steep.
-                            const size = 2
+                            // Squares of three, joined where a line is steep; every other one for dots.
+                            const size = pixel ? 3 : 2, step = s.kind === "dots" ? size * 2 : size
                             let was = NaN
-                            for (let i = 0, x = Math.ceil(run[0].x / size) * size; x <= run[run.length - 1].x; x += size) {
+                            for (let i = 0, x = Math.ceil(run[0].x / step) * step; x <= last; x += step) {
                                 while (i + 2 < run.length && run[i + 1].x < x) ++i
-                                const a = run[i], b = run[i + 1] || a, y = Math.round((a.y + (b.x > a.x ? (b.y - a.y) * (x - a.x) / (b.x - a.x) : 0)) / size) * size
-                                const top = isNaN(was) ? y : was < y ? was + size : Math.min(y, was), low = isNaN(was) || was <= y ? y : was - size
-                                ctx.fillRect(x, Math.min(top, y), size, Math.max(size, low - Math.min(top, y) + size))
+                                const a = run[i], b = run[i + 1] || a, raw = a.y + (b.x > a.x ? (b.y - a.y) * (x - a.x) / (b.x - a.x) : 0)
+                                const y = pixel ? Math.round(raw / size) * size : raw
+                                const over = s.kind === "dots" || isNaN(was) || Math.abs(y - was) <= size ? y : y > was ? was + size : y
+                                const end = s.kind === "dots" || isNaN(was) || was <= y ? y : was - size
+                                ctx.fillRect(x, over, size, Math.max(size, end - over + size))
                                 was = y
                             }
                         }
                     }
                     if (!graph.arrows) return
                     // The way the wind blows, as often as there is room.
-                    const every = [2, 3, 4, 6, 12].find(n => n * perHour >= 15) || 24
+                    const every = [2, 3, 4, 6, 12].find(n => n * perHour >= 20) || 24
                     ctx.fillStyle = theme.foreground
                     for (const h of root.hours) {
                         if (h.wind === undefined || h.windFrom === undefined || h.time / 3600000 % every) continue
@@ -291,17 +255,31 @@ ColumnLayout {
                     }
                 }
             }
+            Repeater {
+                model: graph.marks
+                Label {
+                    required property var modelData
+                    // Within its own day, so that neighbors never meet.
+                    x: Math.max(modelData.from + 3, Math.min(modelData.from + root.column - width - 3, modelData.x - width / 2))
+                    y: Math.max(0, Math.min(graph.tall - height, modelData.under ? modelData.y + 2 : modelData.y - height - 1))
+                    font.pixelSize: 11
+                    opacity: modelData.main ? 1 : 0.65
+                    style: Text.Outline
+                    styleColor: theme.background
+                    text: modelData.text
+                }
+            }
             Rectangle {
                 visible: root.wall > root.from && root.wall < root.to
-                x: root.gutter + root.x_(root.wall)
+                x: root.x_(root.wall)
                 width: 1
                 height: parent.height
                 color: theme.foreground
-                opacity: 0.6
+                opacity: 0.5
             }
             Rectangle {
                 visible: root.pointed > 0
-                x: root.gutter + root.x_(root.pointed)
+                x: root.x_(root.pointed)
                 width: 1
                 height: parent.height
                 color: theme.accent
@@ -321,66 +299,67 @@ ColumnLayout {
             spacing: 14
             Graph {
                 objectName: "graph.warmth"
-                tall: 120
+                tall: 104
                 turn: root.warm
                 least: root.imperial ? 15 : 8
                 unit: "%1°"
-                series: [{ key: "dew", name: qsTr("Dew point"), color: root.green, kind: "line" },
-                         { key: "feels", name: qsTr("Feels like"), color: root.violet, kind: "line" },
-                         { key: "temperature", name: qsTr("Temperature"), color: root.red, kind: "line" }]
+                sign: "°"
+                series: [{ key: "dew", name: qsTr("Dew point"), color: root.blue, kind: "dots" },
+                         { key: "feels", name: qsTr("Feels like"), color: root.faint, kind: "line", mark: "least" },
+                         { key: "temperature", name: qsTr("Temperature"), color: theme.accent, kind: "line", mark: "most" }]
             }
             Graph {
                 objectName: "graph.sky"
-                tall: 110
-                scale: ({ low: 0, high: 100, step: 25 })
+                scale: ({ low: 0, high: 100 })
+                floor: 0
                 unit: qsTr("%1%")
-                series: [{ key: "cloud", name: qsTr("Cloud cover"), color: root.light ? "#8a8a8a" : "#a0a0a0", kind: "area", strength: 0.22 },
-                         { key: "chance", name: qsTr("Chance of rain"), color: root.blue, kind: "area", strength: 0.38 },
-                         { key: "humidity", name: qsTr("Humidity"), color: root.amber, kind: "line" }]
+                sign: "%"
+                series: [{ key: "cloud", name: qsTr("Cloud cover"), color: root.faint, kind: "area", strength: 0.13 },
+                         { key: "chance", name: qsTr("Chance of rain"), color: root.blue, kind: "area", strength: 0.5, mark: "most" },
+                         { key: "humidity", name: qsTr("Humidity"), color: theme.accent, kind: "line" }]
             }
             Graph {
                 objectName: "graph.rain"
-                tall: 80
+                tall: 64
                 turn: root.water
                 floor: 0
                 least: root.imperial ? 0.1 : 2
                 digits: root.imperial ? 2 : 1
                 unit: root.imperial ? qsTr("%1 in") : qsTr("%1 mm")
                 extra: isNaN(root.soFar) ? "" : qsTr("Since midnight: %1").arg(root.rain(root.soFar))
-                series: [{ key: "rain", name: qsTr("Rain or melted snow each hour"), color: root.blue, kind: "bar" }]
+                series: [{ key: "rain", name: qsTr("Rain or melted snow each hour"), color: root.blue, kind: "bar", mark: "most" }]
             }
             Graph {
                 objectName: "graph.wind"
-                tall: 96
                 turn: root.speed
                 floor: 0
                 least: 10
                 arrows: true
                 unit: root.imperial ? qsTr("%1 mph") : qsTr("%1 km/h")
                 extra: root.hour.windFrom === undefined ? "" : qsTr("From the %1").arg(dayWeather.ways[Math.round(root.hour.windFrom / 45) % 8])
-                series: [{ key: "gusts", name: qsTr("Gusts"), color: root.light ? "#8a8a8a" : "#a0a0a0", kind: "line" },
-                         { key: "wind", name: qsTr("Wind"), color: root.blue, kind: "line" }]
+                series: [{ key: "gusts", name: qsTr("Gusts"), color: root.faint, kind: "line", mark: "most" },
+                         { key: "wind", name: qsTr("Wind"), color: theme.accent, kind: "line" }]
             }
             Graph {
                 objectName: "graph.pressure"
-                tall: 80
+                tall: 60
                 turn: root.weight
                 least: root.imperial ? 0.3 : 10
                 digits: root.imperial ? 2 : 0
                 unit: root.imperial ? qsTr("%1 inHg") : qsTr("%1 hPa")
-                series: [{ key: "pressure", name: qsTr("Air pressure"), color: root.violet, kind: "line" }]
+                series: [{ key: "pressure", name: qsTr("Air pressure"), color: theme.accent, kind: "line", mark: "noon" }]
             }
         }
         HoverHandler {
             id: pointer
             // The nearest hour, unless it lies beyond what the source tells.
-            readonly property real time: root.from + Math.round((point.position.x - root.gutter) / root.wide * (root.to - root.from) / 3600000) * 3600000
-            readonly property real at: hovered && point.position.x >= root.gutter && root.hours.some(h => h.time === time) ? time : 0
+            readonly property real time: root.from + Math.round(point.position.x / root.width * (root.to - root.from) / 3600000) * 3600000
+            readonly property real at: hovered && root.hours.some(h => h.time === time) ? time : 0
             onAtChanged: root.pointed = at
         }
         TapHandler {
             onTapped: event => {
-                const which = Math.floor((event.position.x - root.gutter) / root.column)
+                const which = Math.floor(event.position.x / root.column)
                 if (which >= 0 && which < root.days.length) dayWeather.show(which)
             }
         }
@@ -388,7 +367,6 @@ ColumnLayout {
     Label {
         visible: root.hours.length > 1 && root.to - root.last > 86400000
         Layout.fillWidth: true
-        Layout.leftMargin: root.gutter
         horizontalAlignment: Text.AlignLeft
         wrapMode: Text.Wrap
         font.pixelSize: 12

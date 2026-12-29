@@ -24,10 +24,10 @@ what you turn on: [what it asks for](#what-is-sent-where).
   tree that grows round your town, in the season, weather and light there now: 28 kinds, from
   dwarf birch to coconut palm. Solstices and equinoxes are worked out on your computer, to within a couple
   of minutes. South of the equator the wheel turns the other way round.
-- **Weather:** twelve hours, then ten days (click one for more) over graphs of every hour:
-  temperature, dew point and what it feels like, cloud, humidity, rain, wind and pressure.
-  Point at an hour for its numbers. Sunrise and sunset, a barometer
-  that says what its rise or fall usually means, and rain radar if you turn it on. Choose
+- **Weather:** first today: this hour, the next twelve, sunrise and sunset, a barometer that
+  says what its rise or fall usually means, and rain radar if you turn it on. Then ten days
+  (click one for more) over graphs of every hour: temperature, dew point and what it feels
+  like, cloud, humidity, rain, wind and pressure. Point at an hour for its numbers. Choose
   the forecast source, keep links to weather sites, and share the forecast with other programs.
 - **Garden:**
   - *My plants* says when each of yours wants water, by how thirsty it is, where it stands,

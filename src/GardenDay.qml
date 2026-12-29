@@ -57,7 +57,7 @@ ColumnLayout {
         wrapMode: Text.Wrap
     }
 
-    SunToday { Layout.fillWidth: true }
+    SunToday { Layout.fillWidth: true; Layout.maximumWidth: 820 }
     RowLayout {
         Layout.fillWidth: true
         Title { Layout.fillWidth: true; text: qsTr("The day's work"); small: true }

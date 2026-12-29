@@ -2823,9 +2823,16 @@ QtObject { function check() {
         QVERIFY(!item(window->contentItem(), "graph.wind")->isVisible());
         auto *graphs = item(window->contentItem(), "graphs");
         QCOMPARE(graphs->property("days").toList().size(), 7);
+        // They are below today's part, so scroll there.
+        QQuickItem *page = graphs;
+        while (page && !page->property("contentY").isValid())
+            page = page->parentItem();
+        QVERIFY(page);
+        page->setProperty("contentY", graphs->mapToItem(page->property("contentItem").value<QQuickItem *>(), {0, 0}).y());
+        QCOMPARE(graphs->mapToItem(page, {0, 0}).y(), 0.0);
         // Pointing at 03:00 on the second day tells of that hour, and of the day's rain so far.
         const auto point = [&](double hours) {
-            const double x = graphs->property("gutter").toDouble() + graphs->property("wide").toDouble() * hours / (7 * 24);
+            const double x = graphs->width() * hours / (7 * 24);
             auto *plot = item(graphs, "plot");
             QTest::mouseMove(window, plot->mapToScene(QPointF(x, 20)).toPoint());
         };

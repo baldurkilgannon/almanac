@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
-import "Garden.js" as Garden
 
 Flickable {
     id: root
@@ -135,32 +134,83 @@ Flickable {
         }
         Label { visible: root.placed && weather.busy && weather.days.length === 0; text: qsTr("Asking for the weather…"); opacity: 0.7 }
 
-        Loader {
+        // Today on the first screen: this hour, the next twelve, and the sun, the air and the rain.
+        component Part: Loader {
             active: root.visible && weather.days.length > 0
             visible: active
             Layout.fillWidth: true
-            sourceComponent: Forecast { full: true }
         }
-
-        Loader {
-            active: root.visible && root.placed
-            visible: active
+        Part { source: "qrc:/Conditions.qml" }
+        Label {
+            objectName: "frost"
+            readonly property var frost: weather.days.find(d => d.low <= 0)
+            visible: root.placed && !!frost
             Layout.fillWidth: true
-            source: "qrc:/SunToday.qml"
+            horizontalAlignment: Text.AlignLeft
+            wrapMode: Text.Wrap
+            color: "#5f9fd0"
+            text: frost && translator.language ? qsTr("Frost on %1: down to %2. Cover anything tender.").arg(weather.dayName(frost.date, "dddd")).arg(dayWeather.degrees(frost.low)) : ""
         }
-
-        Loader {
-            active: root.visible && weather.days.length > 0
-            visible: active
+        Part { source: "qrc:/NextHours.qml" }
+        GridLayout {
+            id: air
+            readonly property bool wide: column.width >= 960
+            readonly property bool rain: weather.radar.enabled
+            visible: root.placed
             Layout.fillWidth: true
-            source: "qrc:/Barometer.qml"
+            columns: wide && rain ? 2 : 1
+            columnSpacing: 48
+            rowSpacing: 24
+            // Beside each other without the radar, over each other with it.
+            GridLayout {
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignTop
+                columns: air.wide && !air.rain ? 2 : 1
+                columnSpacing: 48
+                rowSpacing: 20
+                Part { active: root.visible && root.placed; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; source: "qrc:/SunToday.qml" }
+                Part { Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop; source: "qrc:/Barometer.qml" }
+            }
+            Radar {
+                visible: root.placed && air.rain
+                Layout.fillWidth: !air.wide
+                Layout.preferredWidth: air.wide ? 500 : -1
+                Layout.alignment: Qt.AlignTop
+            }
         }
 
-        Radar {
-            visible: root.placed && weather.radar.enabled
+        // Then the days ahead.
+        Part { Layout.topMargin: 12; source: "qrc:/Graphs.qml" }
+
+        Title {
+            Layout.topMargin: 12
+            small: true
+            text: qsTr("Weather sites")
+        }
+        Flow {
             Layout.fillWidth: true
+            spacing: 8
+            Repeater {
+                model: [{ name: "Pivotal Weather", url: "https://www.pivotalweather.com" },
+                        { name: "Windy", url: "https://www.windy.com" },
+                        { name: "National Weather Service", url: "https://www.weather.gov" }].concat(weather.sites)
+                Row {
+                    id: entry
+                    required property int index
+                    required property var modelData
+                    PixelButton {
+                        text: entry.modelData.name
+                        onClicked: if (entry.modelData.url.startsWith("https://")) Qt.openUrlExternally(entry.modelData.url)
+                    }
+                    PixelButton {
+                        visible: fold.checked && entry.index >= 3
+                        text: qsTr("Remove")
+                        flat: true
+                        onClicked: weather.removeSite(entry.index - 3)
+                    }
+                }
+            }
         }
-
         PixelButton {
             id: fold
             objectName: "weatherSettings"
@@ -269,34 +319,6 @@ Flickable {
             }
         }
 
-        Title {
-            small: true
-            text: qsTr("Weather sites")
-        }
-        Flow {
-            Layout.fillWidth: true
-            spacing: 8
-            Repeater {
-                model: [{ name: "Pivotal Weather", url: "https://www.pivotalweather.com" },
-                        { name: "Windy", url: "https://www.windy.com" },
-                        { name: "National Weather Service", url: "https://www.weather.gov" }].concat(weather.sites)
-                Row {
-                    id: entry
-                    required property int index
-                    required property var modelData
-                    PixelButton {
-                        text: entry.modelData.name
-                        onClicked: if (entry.modelData.url.startsWith("https://")) Qt.openUrlExternally(entry.modelData.url)
-                    }
-                    PixelButton {
-                        visible: fold.checked && entry.index >= 3
-                        text: qsTr("Remove")
-                        flat: true
-                        onClicked: weather.removeSite(entry.index - 3)
-                    }
-                }
-            }
-        }
         Text_ {
             readonly property var credit: ({ "Open-Meteo": ["Open-Meteo.com", "https://open-meteo.com/", ", CC BY 4.0"], "OpenWeather": ["OpenWeather", "https://openweathermap.org/", ""],
                 "Pirate Weather": ["Pirate Weather", "https://pirateweather.net/", ""], "NWS": ["National Weather Service", "https://www.weather.gov/", ""] })[weather.source]

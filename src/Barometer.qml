@@ -162,8 +162,9 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
-            Title {
+            Label {
                 objectName: "pressureGoing"
+                font.pixelSize: 20
                 visible: text !== ""
                 text: ({ falling: qsTr("Falling"), rising: qsTr("Rising"), steady: qsTr("Steady") })[root.going] || ""
             }

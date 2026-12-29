@@ -93,6 +93,7 @@ ColumnLayout {
             }
             PixelSlider {
                 Layout.fillWidth: true
+                Layout.preferredWidth: 1
                 from: 0
                 to: Math.max(1, root.frames.length - 1)
                 enabled: root.frames.length > 1
@@ -117,10 +118,17 @@ ColumnLayout {
                 repeat: true
                 onTriggered: root.index = (root.index + 1) % root.frames.length
             }
-            PixelButton {
-                flat: true
-                text: qsTr("Weather data by RainViewer")
-                onClicked: Qt.openUrlExternally("https://www.rainviewer.com/")
+            Label {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                horizontalAlignment: Text.AlignLeft
+                wrapMode: Text.Wrap
+                opacity: 0.65
+                font.pixelSize: 12
+                textFormat: Text.StyledText
+                linkColor: theme.accent
+                text: qsTr("Weather data by %1").arg('<a href="https://www.rainviewer.com/">RainViewer</a>')
+                onLinkActivated: link => Qt.openUrlExternally(link)
             }
         }
     }

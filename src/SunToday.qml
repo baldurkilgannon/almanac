@@ -18,7 +18,6 @@ ColumnLayout {
     RowLayout {
         visible: light.usual
         Layout.fillWidth: true
-        Layout.maximumWidth: 820
         spacing: 16
         component Time: ColumnLayout {
             property string name
