@@ -8,12 +8,14 @@ Item {
     id: root
 
     property var days: []
+    // Larger, to be read across a room.
+    property bool tv: false
     readonly property real column: days.length ? width / days.length : 0
     readonly property var warmth: days.reduce((list, d) => list.concat([d.high, d.low]), []).filter(t => t !== undefined)
     readonly property real warmest: Math.max(...warmth)
     readonly property real coldest: Math.min(...warmth)
     // The sky in words only where the longest of them fits.
-    readonly property bool wordy: column >= 100
+    readonly property bool wordy: !tv && column >= 100
     readonly property int crest: wordy ? 100 : 82
     readonly property int foot: crest + 78
 
@@ -27,7 +29,7 @@ Item {
         return column < 64 ? amount : weather.imperial ? qsTr("%1 in").arg(amount) : qsTr("%1 mm").arg(amount)
     }
 
-    implicitHeight: foot + 34
+    implicitHeight: foot + (tv ? 39 : 34)
 
     Canvas {
         anchors.fill: parent
@@ -77,7 +79,7 @@ Item {
             component Line: Label {
                 width: day.width
                 horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: 11
+                font.pixelSize: root.tv ? 14 : 11
             }
             Rectangle {
                 anchors.fill: parent
@@ -95,21 +97,21 @@ Item {
             Line { visible: root.wordy; y: 60; opacity: 0.7; text: dayWeather.words(day.modelData.code) }
             Line {
                 visible: day.modelData.high !== undefined
-                y: visible ? root.depth(day.modelData.high) - 22 : 0
-                font.pixelSize: 13
+                y: visible ? root.depth(day.modelData.high) - (root.tv ? 27 : 22) : 0
+                font.pixelSize: root.tv ? 17 : 13
                 text: root.degrees(day.modelData.high)
             }
             Line {
                 visible: day.modelData.low !== undefined
                 readonly property bool frost: day.modelData.low <= 0
                 y: visible ? root.depth(day.modelData.low) + 6 : 0
-                font.pixelSize: 13
+                font.pixelSize: root.tv ? 17 : 13
                 color: frost ? "#5f9fd0" : theme.foreground
                 opacity: frost ? 1 : 0.65
                 text: root.degrees(day.modelData.low)
             }
             Line { y: root.foot; visible: day.modelData.chance >= 10; color: "#5f9fd0"; text: visible ? qsTr("%1%").arg(root.number(day.modelData.chance)) : "" }
-            Line { y: root.foot + 16; color: "#5f9fd0"; text: root.rain(day.modelData.rain) }
+            Line { y: root.foot + (root.tv ? 18 : 16); color: "#5f9fd0"; text: root.rain(day.modelData.rain) }
         }
     }
 }

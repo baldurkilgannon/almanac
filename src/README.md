@@ -7,7 +7,7 @@ Each part of the app has one folder with both, and the calculations it uses.
 
 | Folder | What is in it | Start with |
 |---|---|---|
-| `today` | The Today page: the calendar, the wheel of the year, its festivals, and the tree with its weather and light | `AlmanacPage.qml` |
+| `today` | The Today page: the calendar, the wheel of the year, its festivals, the tree with its weather and light, and the picture for a television | `AlmanacPage.qml`, `Tv.qml` |
 | `weather` | Forecasts and where they come from, the graphs, the barometer, finding a town | `WeatherPage.qml`, `weather.cpp` |
 | `rainmap` | The world map, drawn in C++, and the rain radar over it | `MapPage.qml`, `worldmap.cpp`, `radar.cpp` |
 | `garden` | Your plants, the day's work, and what grows in which climate | `GardenPage.qml` |

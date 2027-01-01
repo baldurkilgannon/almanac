@@ -11,10 +11,12 @@ Item {
     required property var points
     required property var names
     property string chosen
+    // On a television: smaller with larger names, which reach past it at the sides.
+    property bool tv: false
     signal picked(string key)
 
     readonly property real middle: width / 2
-    readonly property real rim: width / 2 - 58
+    readonly property real rim: tv ? 66 : width / 2 - 58
     readonly property color ink: theme.foreground
     readonly property color hand: theme.accent
     // Winter, spring, summer, autumn, a quarter each about its own solstice or equinox.
@@ -168,7 +170,7 @@ Item {
                 anchors.centerIn: parent
                 text: root.names[name.modelData.key].name
                 color: name.modelData.key === root.chosen || hover.hovered ? theme.accent : theme.foreground
-                font.pixelSize: 13
+                font.pixelSize: root.tv ? 14 : 13
             }
             HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: root.picked(name.modelData.key) }

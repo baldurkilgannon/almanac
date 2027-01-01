@@ -17,7 +17,7 @@ what you turn on: [what it asks for](#what-is-sent-where).
 | ![Fishing](docs/fishing.png) **Fishing** with light, feeding times and tides | ![Night sky](docs/sky.png) **Night sky** all round you |
 
 **On this page:** [What it stands for](#what-it-stands-for) · [Install](#install) · [The first start](#the-first-start) ·
-[What is in it](#what-is-in-it) · [Good to know](#good-to-know) · [Shortcuts](#shortcuts) · [What is sent where](#what-is-sent-where) ·
+[What is in it](#what-is-in-it) · [On a television](#on-a-television) · [Good to know](#good-to-know) · [Shortcuts](#shortcuts) · [What is sent where](#what-is-sent-where) ·
 [Build](#build) · [Credits and license](#credits-and-license)
 
 ## What it stands for
@@ -148,6 +148,36 @@ On [Omarchy](https://omarchy.org) it also follows the desktop's theme as it chan
 its town if you say so, and sets the tarot, horoscope and moon plugins on the bar. The bar and Almanac show the
 same card and horoscope. Everything but the bar's own settings works the same without Omarchy.
 
+## On a television
+
+![The day on one screen: the date, the Moon, the next twelve hours, the week, a Douglas fir in the rain, the card of the day and the wheel of the year](docs/tv.png)
+
+    almanac --tv today.png
+
+This saves the day on one screen as a picture, for a display without a mouse or keyboard, and exits. Run it
+from a timer and let the display show the file. `--size 3840x2160` gives another size than 1920x1080; a
+16:9 one fits best.
+
+It uses the town, theme, style and fonts you chose in Almanac, and leaves out the card if you hid
+the tarot. The card is face up here and stays face down in the
+window until you turn it over. If the forecast is an hour old it waits up to 20 seconds for a new one. Without one
+it uses the last one saved and says how old it is.
+
+The picture is written whole or not at all, so a display never reads half of one. The exit code is 0 when it is
+saved. Otherwise the old picture stays and the reason is on stderr: no town picked yet, no forecast that reaches today, or
+a file that can't be written.
+
+It needs no screen, graphics card, D-Bus or keyring, so it runs in a container. Give that one a
+home folder with these from yours:
+
+- `~/.config/almanac`: the town and how it looks.
+- `~/.config/omarchy` and `~/.local/state/omarchy`: only to follow Omarchy's theme. Or pick a theme in
+  Settings.
+
+`~/.cache/almanac` and `~/.local/state/almanac` should be writable and kept between runs, so that there is a
+last forecast to fall back on and services aren't asked more than they need to be. A forecast source with a
+key finds no keyring there and can only use the last one saved; Open-Meteo and the National Weather Service need none.
+
 ## Good to know
 
 Almanac is for information and enjoyment, and comes without any warranty, as the [license](LICENSE) says.
@@ -194,7 +224,7 @@ for Search or Enter and need at least two characters. Neither keeps a search his
 | Service | What starts a request and what it sends | What Almanac keeps |
 | --- | --- | --- |
 | [Open-Meteo town search](https://geocoding-api.open-meteo.com) | One request per submitted town name, up to 80 characters. | Matches in memory. Picking a town saves it in `~/.config/almanac/place.json`. |
-| [Open-Meteo forecast](https://api.open-meteo.com) | Picking a town sends its coordinates to two decimal places. Opening or returning to the window checks for a forecast at least an hour old, dated in the future or saved without hours. One request if needed. Try again can ask sooner. | The last good forecast, ten days of it by the hour, including the past week's rain, in `weather.json` in the app cache. Times follow the town's clock. |
+| [Open-Meteo forecast](https://api.open-meteo.com) | Picking a town sends its coordinates to two decimal places. Opening or returning to the window checks for a forecast at least an hour old, dated in the future or saved without hours. One request if needed. Try again can ask sooner. `almanac --tv` checks the same way each time it runs. | The last good forecast, ten days of it by the hour, including the past week's rain, in `weather.json` in the app cache. Times follow the town's clock. |
 | Other forecast sources | Choosing one under Weather, Sources and sharing: Open-Meteo with a customer key, [OpenWeather](https://openweathermap.org), [Pirate Weather](https://pirateweather.net) or the [US National Weather Service](https://www.weather.gov). It then gets the forecast requests above instead, same rounding, plus your key if it needs one. At most 100 requests a day go to a source with a key. | The forecast, as above. The key goes in Windows Credential Manager or in your Linux keyring through `secret-tool`. If it cannot be saved, the key is forgotten when the app closes. Daily counts are in `~/.local/state/almanac/requests.json`. |
 | [RainViewer](https://www.rainviewer.com) radar | Off until you turn it on. While Weather or Rain map is in view it asks for the list of pictures at most every ten minutes, and then for up to twelve squares of the part of the map you look at: the newest rain, and where radars reach. Play asks for the hour before as well. A square is 150 to 300 km wide, or more from further out, so it tells roughly where you look, not your town. The map itself is never asked for. At most 90 requests a minute. | The list and rain squares in `radar` in the app cache, for a day, and where radars reach for a month. Forgetting your town deletes them. Free for personal use. |
 | [Open-Meteo archive](https://archive-api.open-meteo.com) | The same checks ask once for twenty complete years of daily lows, highs and rain if the town has no estimates of frost, zone and climate. Same rounding. | Just the estimates in the same cache, until the town changes or the cache is cleared. |

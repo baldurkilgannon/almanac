@@ -27,7 +27,9 @@
   "%1 to %2, highest in the %3": "%1 to %2, highest in the %3",
   "%1 – %2": "%1 – %2",
   "%1%": "%1%",
+  "%1% lit": "%1% lit",
   "%1's %2": "%1's %2",
+  "%1, %2": "%1, %2",
   "%1, %2% lit": "%1, %2% lit",
   "%1° up": "%1° up",
   "%Ln cards missing": {
@@ -285,6 +287,8 @@
   "Cottonwood": "Cottonwood",
   "Could not save the forecast.": "Could not save the forecast.",
   "Could not set the town in Omarchy.": "Could not set the town in Omarchy.",
+  "Could not write %1.": "Could not write %1.",
+  "Couldn't get a forecast, and there is no saved one for today.": "Couldn't get a forecast, and there is no saved one for today.",
   "Couldn't get the tides. Almanac tries again after a while.": "Couldn't get the tides. Almanac tries again after a while.",
   "Couldn't get the weather. Wait a while and try again.": "Couldn't get the weather. Wait a while and try again.",
   "Couldn't load the sightings. Wait a while and try again.": "Couldn't load the sightings. Wait a while and try again.",
@@ -689,6 +693,7 @@
   "No tide station within 80 km (50 miles) of this town. Search for one on a coast you know.": "No tide station within 80 km (50 miles) of this town. Search for one on a coast you know.",
   "No town by that name.": "No town by that name.",
   "No town by that name. Try another spelling, or the nearest larger town.": "No town by that name. Try another spelling, or the nearest larger town.",
+  "No town is set in %1. Open Almanac, pick your town, and try again.": "No town is set in %1. Open Almanac, pick your town, and try again.",
   "No watering: it is too cold, and wet soil may freeze.": "No watering: it is too cold, and wet soil may freeze.",
   "No watering: rain is on the way.": "No watering: rain is on the way.",
   "No watering: the week's rain is enough for most beds. Pots may still need some.": "No watering: the week's rain is enough for most beds. Pots may still need some.",
@@ -1113,6 +1118,7 @@
   "The page, knight, queen and king of each suit. They can stand for a person, or for a way of going about things.": "The page, knight, queen and king of each suit. They can stand for a person, or for a way of going about things.",
   "The pale band across a dark sky is our own galaxy seen from inside. In Greek myth it is milk spilled by Hera. It is brightest towards Sagittarius, in the summer months of the north.": "The pale band across a dark sky is our own galaxy seen from inside. In Greek myth it is milk spilled by Hera. It is brightest towards Sagittarius, in the summer months of the north.",
   "The past hour of rain": "The past hour of rain",
+  "The picture could not be drawn.": "The picture could not be drawn.",
   "The point of the zodiac rising in the east at the moment of birth, also called the rising sign. It is how you come across. It moves through all twelve signs in a day, so it needs an exact birth time.": "The point of the zodiac rising in the east at the moment of birth, also called the rising sign. It is how you come across. It moves through all twelve signs in a day, so it needs an exact birth time.",
   "The reminder comes as a desktop notification, also when Almanac is closed. It goes by the forecast Almanac fetched last.": "The reminder comes as a desktop notification, also when Almanac is closed. It goes by the forecast Almanac fetched last.",
   "The second Monday of October. The federal holiday marks the arrival of Christopher Columbus in 1492. Many states and cities keep Indigenous Peoples' Day instead.": "The second Monday of October. The federal holiday marks the arrival of Christopher Columbus in 1492. Many states and cities keep Indigenous Peoples' Day instead.",
@@ -1161,6 +1167,14 @@
   "Thinking, talking and short trips. Never far from the Sun, so it is always in the same sign as the Sun or the one next to it.": "Thinking, talking and short trips. Never far from the Sun, so it is always in the same sign as the Sun or the one next to it.",
   "Thirsty": "Thirsty",
   "This forecast came without the air pressure.": "This forecast came without the air pressure.",
+  "This forecast is %Ln days old": {
+    "one": "This forecast is %Ln day old",
+    "other": "This forecast is %Ln days old"
+  },
+  "This forecast is %Ln hours old": {
+    "one": "This forecast is %Ln hour old",
+    "other": "This forecast is %Ln hours old"
+  },
   "This is a rule of thumb. If the soil is damp a finger deep, wait.": "This is a rule of thumb. If the soil is damp a finger deep, wait.",
   "This needs an hourly forecast for the day.": "This needs an hourly forecast for the day.",
   "This one is folklore. The frost dates come first.": "This one is folklore. The frost dates come first.",
@@ -1223,6 +1237,7 @@
   "Uranus": "Uranus",
   "Ursids": "Ursids",
   "Use %1": "Use %1",
+  "Use it like this: %1": "Use it like this: %1",
   "Use the deck": "Use the deck",
   "Use the nearest": "Use the nearest",
   "Use the theme's": "Use the theme's",

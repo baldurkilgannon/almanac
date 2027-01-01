@@ -22,6 +22,7 @@
 #include "dictionary/photos.h"
 #include "app/reminders.h"
 #include "settings/theme.h"
+#include "today/tv.h"
 #include "app/translator.h"
 #include "outdoors/outdoors.h"
 #include "outdoors/tides.h"
@@ -64,6 +65,11 @@ int main(int argc, char *argv[]) {
     // `almanac --wait`: see Reminders.
     if (argc == 2 && qstrcmp(argv[1], "--wait") == 0)
         return withoutWindow(argc, argv, true);
+    // `almanac --tv <file.png>`: see Tv.
+    const QStringList arguments(argv, argv + argc);
+    const bool tv = Tv::asked(arguments);
+    if (tv)
+        Tv::prepare(Tv::read(arguments));
     QGuiApplication app(argc, argv);
     app.setApplicationName("almanac");
     app.setApplicationVersion(ALMANAC_VERSION);
@@ -78,6 +84,8 @@ int main(int argc, char *argv[]) {
 
     QQuickStyle::setStyle("Material");
     loadFonts();
+    if (tv)
+        return Tv::run(Tv::read(app.arguments()));
 
     // Installed before anything is translated, and every qsTr() binding is
     // re-evaluated when the desktop's language changes.

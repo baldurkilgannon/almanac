@@ -10,7 +10,9 @@ RowLayout {
     required property real now
     // A smaller card with only its keywords.
     property bool brief: false
-    property real size: brief ? 132 : 280
+    // On a television: face up whatever was turned over here, and nothing to press.
+    property bool tv: false
+    property real size: tv ? 116 : brief ? 132 : 280
     readonly property int day: Daily.dayNumber(new Date(now))
     readonly property var drawn: Daily.draw(day)
     readonly property bool reversed: drawn.reversed && backend.plugins.tarot.settings.reversals !== false
@@ -19,7 +21,7 @@ RowLayout {
     readonly property var words: Object.assign({}, backend.cardTexts, deck ? deck.readings : {})
     readonly property string name: words[drawn.id + ".name"] || drawn.id
     function reading(key) { return words[drawn.id + "." + side + "." + key] || "" }
-    readonly property bool turned: look.turnedDay === day
+    readonly property bool turned: tv || look.turnedDay === day
     readonly property string side: reversed ? "down" : "up"
 
     visible: !!deck
@@ -30,7 +32,7 @@ RowLayout {
         horizontalAlignment: Text.AlignLeft
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
-        lineHeight: 1.25
+        lineHeight: root.tv ? 1.1 : 1.25
     }
 
     Rectangle {
@@ -67,7 +69,7 @@ RowLayout {
         Layout.fillWidth: true
         Layout.alignment: root.brief ? Qt.AlignVCenter : Qt.AlignTop
         spacing: root.brief ? 6 : 10
-        Label { font.pixelSize: 12; opacity: 0.65; text: qsTr("Card of the day") }
+        Label { font.pixelSize: root.tv ? 14 : 12; opacity: 0.65; text: qsTr("Card of the day") }
         Title {
             objectName: root.brief ? "dayCardNameSmall" : "dayCardName"
             Layout.fillWidth: true

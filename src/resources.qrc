@@ -38,6 +38,7 @@
         <file alias="Daylight.qml">today/Daylight.qml</file>
         <file alias="MonthCalendar.qml">today/MonthCalendar.qml</file>
         <file alias="Tree.qml">today/Tree.qml</file>
+        <file alias="Tv.qml">today/Tv.qml</file>
         <file alias="Year.js">today/Year.js</file>
         <file alias="YearWheel.qml">today/YearWheel.qml</file>
 
@@ -117,6 +118,7 @@
         <!-- sky -->
         <file alias="MeteorArea.qml">sky/MeteorArea.qml</file>
         <file alias="Moon.js">sky/Moon.js</file>
+        <file alias="MoonDisc.qml">sky/MoonDisc.qml</file>
         <file alias="MoonPage.qml">sky/MoonPage.qml</file>
         <file alias="Sky.mjs">sky/Sky.mjs</file>
         <file alias="SkyData.js">sky/SkyData.js</file>

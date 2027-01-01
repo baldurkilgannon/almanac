@@ -94,6 +94,8 @@ public:
     double rainBefore() const { return m_rainBefore; }
     double updated() const { return m_updated; }
     bool zoned() const;
+    // The name of the town's time zone, or empty.
+    QByteArray zone() const { return m_zone.isValid() ? m_zone.id() : QByteArray(); }
     QVariantList past() const { return m_past; }
     QVariantMap climate() const { return m_climate; }
     bool busy() const { return m_waiting > 0; }

@@ -13,6 +13,9 @@ Item {
     property real now: 0
     // Without a town, the middle of the time zone will do.
     property bool south: false
+    // On a television its name is larger, and this far from the edge.
+    property bool tv: false
+    property real inset: 12
     readonly property bool placed: !!weather.place.name
     readonly property var place: placed ? weather.place : ({ latitude: south ? -35 : 40, longitude: -new Date(now).getTimezoneOffset() / 4 })
     readonly property bool southern: place.latitude < 0
@@ -87,8 +90,8 @@ Item {
     Label {
         objectName: "treeName"
         visible: root.measured
-        anchors { right: parent.right; bottom: parent.bottom; margins: 12 }
-        font.pixelSize: 11
+        anchors { right: parent.right; bottom: parent.bottom; margins: 12; rightMargin: root.inset }
+        font.pixelSize: root.tv ? 14 : 11
         color: theme.foreground
         style: Text.Outline
         styleColor: theme.background
